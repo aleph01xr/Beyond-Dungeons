@@ -65,11 +65,12 @@ export function drawPixelCircleOutline(
 }
 
 /**
- * Creates a quantized 4-band stepped + Bayer-dithered pixel-art torchlight glow canvas.
- * Replaces blurry radial gradients with authentic 16-bit pixel lighting pools.
+ * Creates a compact, clean 1:1 pixel-art torchlight glow canvas (64x64).
+ * Uses 5 gentle hole-free stepped bands so light fades smoothly into dungeon stone
+ * without static/checkerboard noise or a harsh oversized circle.
  */
 export function createSteppedTorchGlowCanvas(): HTMLCanvasElement {
-  const size = 136;
+  const size = 64;
   const c = document.createElement('canvas');
   c.width = size;
   c.height = size;
@@ -79,34 +80,27 @@ export function createSteppedTorchGlowCanvas(): HTMLCanvasElement {
 
   const half = size / 2;
   const step = 2;
-  const bands: readonly { maxR: number; color: string; dither?: boolean }[] = [
-    { maxR: 20, color: 'rgba(255, 224, 130, 0.24)' },
-    { maxR: 36, color: 'rgba(255, 196, 98, 0.16)' },
-    { maxR: 52, color: 'rgba(245, 158, 11, 0.10)', dither: true },
-    { maxR: 66, color: 'rgba(217, 119, 6, 0.06)', dither: true },
-  ];
 
   for (let y = 0; y < size; y += step) {
     for (let x = 0; x < size; x += step) {
       const dx = x + step * 0.5 - half;
-      const dy = y + step * 0.5 - half;
+      const dy = (y + step * 0.5 - half) * 0.94;
       const dist = Math.hypot(dx, dy);
-      if (dist > 66) continue;
-      for (let b = 0; b < bands.length; b++) {
-        if (dist <= bands[b].maxR) {
-          if (bands[b].dither && ((x / step + y / step) & 1) === 1) {
-            // 50% checkerboard dither for crisp retro pixel falloff
-            if (b < bands.length - 1) {
-              ctx.fillStyle = bands[b].color;
-              ctx.fillRect(x, y, step, step);
-            }
-            break;
-          }
-          ctx.fillStyle = bands[b].color;
-          ctx.fillRect(x, y, step, step);
-          break;
-        }
+
+      if (dist <= 6) {
+        ctx.fillStyle = 'rgba(255, 240, 170, 0.24)';
+      } else if (dist <= 11) {
+        ctx.fillStyle = 'rgba(255, 206, 108, 0.14)';
+      } else if (dist <= 16) {
+        ctx.fillStyle = 'rgba(245, 165, 36, 0.085)';
+      } else if (dist <= 22) {
+        ctx.fillStyle = 'rgba(234, 128, 16, 0.045)';
+      } else if (dist <= 28) {
+        ctx.fillStyle = 'rgba(217, 119, 6, 0.02)';
+      } else {
+        continue;
       }
+      ctx.fillRect(x, y, step, step);
     }
   }
   return c;
@@ -903,4 +897,544 @@ export function drawOverworldFontZonePixel(
   // Floating faceted pixel crystal obelisk at center
   const bobCrystal = Math.round(Math.sin(now * 0.004) * 3);
   drawPixelCrystalSpire(ctx, zx, zy + bobCrystal, darkColor, baseColor, hiColor, '#FFFFFF');
+}
+
+export interface DungeonBiomePalette {
+  voidBg: string;
+  floorA: string;
+  floorB: string;
+  moss: string;
+  wallTop: string;
+  wallFace: string;
+  pillar: string;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.startsWith('#') ? hex.slice(1) : hex;
+  if (clean.length !== 6) return [64, 68, 82];
+  const n = parseInt(clean, 16);
+  if (Number.isNaN(n)) return [64, 68, 82];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixHex(hexA: string, hexB: string, t: number): string {
+  const [r1, g1, b1] = parseHexRgb(hexA);
+  const [r2, g2, b2] = parseHexRgb(hexB);
+  const r = Math.round(r1 + (r2 - r1) * t);
+  const g = Math.round(g1 + (g2 - g1) * t);
+  const b = Math.round(b1 + (b2 - b1) * t);
+  return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+}
+
+/**
+ * Renders 2.5D neighbor-aware 16-bit pixel-art dungeon floors, chunky 2px-aligned
+ * ashlar masonry walls, clean perimeter parapets, cast floor shadows, and fluted pillars.
+ */
+export function renderDungeonTileMap(
+  ctx: CanvasRenderingContext2D,
+  map: DungeonMap,
+  palette: DungeonBiomePalette
+): void {
+  const tileAt = (cx: number, cy: number): number => {
+    if (cx < 0 || cy < 0 || cx >= map.width || cy >= map.height) return 0;
+    return map.tiles[cy * map.width + cx];
+  };
+  const isFloorCode = (c: number) => c === 1 || c === 3 || c === 5;
+
+  // Harmonious stone tones derived from each biome palette (never stark black grid lines)
+  const wallMortar = mixHex(palette.wallFace, palette.voidBg, 0.28);
+  const wallBrickA = mixHex(palette.wallFace, palette.wallTop, 0.48);
+  const wallBrickB = mixHex(palette.wallFace, palette.wallTop, 0.30);
+  const wallBrickHi = mixHex(palette.wallTop, '#FFFFFF', 0.16);
+  const wallCapMid = palette.wallTop;
+  const wallCapDark = mixHex(palette.wallTop, palette.voidBg, 0.46);
+  const wallCapFleck = mixHex(wallCapDark, palette.wallTop, 0.22);
+  const floorMortar = mixHex(palette.floorB, palette.voidBg, 0.18);
+  const floorBase = mixHex(palette.floorA, palette.floorB, 0.5);
+  const floorSlabA = palette.floorA;
+  const floorSlabB = palette.floorB;
+  const floorSlabWarm = mixHex(palette.floorA, palette.wallTop, 0.16);
+  const floorSlabCool = mixHex(palette.floorB, palette.voidBg, 0.10);
+  const floorHi = mixHex(palette.floorA, '#FFFFFF', 0.09);
+  const roomTrimColor = mixHex(palette.wallTop, palette.floorA, 0.58);
+  const pillarShadow = mixHex(palette.wallFace, palette.voidBg, 0.24);
+  const pillarHi = mixHex(palette.pillar, '#FFFFFF', 0.20);
+
+  // Build fast room lookup grid so start/shrine/treasure/boss chambers get bespoke floor inlays
+  const roomByTile = new Array<typeof map.rooms[number] | null>(map.width * map.height).fill(null);
+  for (const r of map.rooms || []) {
+    const x0 = Math.max(0, r.x);
+    const y0 = Math.max(0, r.y);
+    const x1 = Math.min(map.width - 1, r.x + r.w - 1);
+    const y1 = Math.min(map.height - 1, r.y + r.h - 1);
+    for (let ry = y0; ry <= y1; ry++) {
+      for (let rx = x0; rx <= x1; rx++) {
+        roomByTile[ry * map.width + rx] = r;
+      }
+    }
+  }
+
+  for (let ty = 0; ty < map.height; ty++) {
+    for (let tx = 0; tx < map.width; tx++) {
+      const code = map.tiles[ty * map.width + tx];
+      if (code === 0) continue;
+      const px = tx * TILE_SIZE;
+      const py = ty * TILE_SIZE;
+      const hash = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
+
+      const n = tileAt(tx, ty - 1);
+      const s = tileAt(tx, ty + 1);
+      const w = tileAt(tx - 1, ty);
+      const e = tileAt(tx + 1, ty);
+      const nw = tileAt(tx - 1, ty - 1);
+
+      if (code === 1 || code === 5) {
+        // 1. Multi-slab 2px-aligned cut flagstone floor (breaks up repetitive 32x32 grid)
+        ctx.fillStyle = floorMortar;
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+        const slabColor = (offset: number) => {
+          const v = (hash + offset) % 5;
+          return v === 0
+            ? floorSlabA
+            : v === 1
+              ? floorSlabB
+              : v === 2
+                ? floorSlabWarm
+                : v === 3
+                  ? floorBase
+                  : floorSlabCool;
+        };
+
+        const pattern = (hash >>> 3) & 3;
+        if (pattern === 0) {
+          // 2x2 asymmetric cut flagstones
+          const sx = (tx & 1) === 0 ? 18 : 14;
+          const sy = (ty & 1) === 0 ? 14 : 18;
+          ctx.fillStyle = slabColor(0);
+          ctx.fillRect(px, py, sx - 2, sy - 2);
+          ctx.fillStyle = slabColor(1);
+          ctx.fillRect(px + sx, py, TILE_SIZE - sx - 2, sy - 2);
+          ctx.fillStyle = slabColor(2);
+          ctx.fillRect(px, py + sy, sx - 2, TILE_SIZE - sy - 2);
+          ctx.fillStyle = slabColor(3);
+          ctx.fillRect(px + sx, py + sy, TILE_SIZE - sx - 2, TILE_SIZE - sy - 2);
+          // Subtle top-left bevel highlight on select slabs
+          if (hash % 3 === 0) {
+            ctx.fillStyle = floorHi;
+            ctx.fillRect(px, py, Math.max(4, sx - 4), 2);
+          }
+        } else if (pattern === 1) {
+          // Wide ashlar horizontal slabs (breaks square monotony)
+          ctx.fillStyle = slabColor(0);
+          ctx.fillRect(px, py, TILE_SIZE - 2, 14);
+          ctx.fillStyle = slabColor(2);
+          ctx.fillRect(px, py + 16, 12, 14);
+          ctx.fillStyle = slabColor(4);
+          ctx.fillRect(px + 14, py + 16, 16, 14);
+          if (hash % 2 === 0) {
+            ctx.fillStyle = floorHi;
+            ctx.fillRect(px + 2, py, 10, 2);
+          }
+        } else if (pattern === 2) {
+          // Vertical runner + 2 offset cobbles
+          ctx.fillStyle = slabColor(1);
+          ctx.fillRect(px, py, 14, TILE_SIZE - 2);
+          ctx.fillStyle = slabColor(3);
+          ctx.fillRect(px + 16, py, 14, 16);
+          ctx.fillStyle = slabColor(0);
+          ctx.fillRect(px + 16, py + 18, 14, 12);
+          if (hash % 4 === 0) {
+            ctx.fillStyle = floorHi;
+            ctx.fillRect(px + 16, py, 8, 2);
+          }
+        } else {
+          // Single grand floor slab with corner relief
+          ctx.fillStyle = slabColor(0);
+          ctx.fillRect(px, py, TILE_SIZE - 2, TILE_SIZE - 2);
+          ctx.fillStyle = floorHi;
+          ctx.fillRect(px + 2, py + 2, 12, 2);
+          ctx.fillRect(px + 2, py + 2, 2, 8);
+          if (hash % 2 === 0) {
+            ctx.fillStyle = floorMortar;
+            ctx.fillRect(px + 10, py + 14, 10, 2);
+            ctx.fillRect(px + 14, py + 16, 2, 6);
+          }
+        }
+
+        // 2. Room-Aware Architectural Floor Trim & Centerpiece Inlays
+        const room = roomByTile[ty * map.width + tx];
+        if (room && room.w >= 5 && room.h >= 5) {
+          const onRoomBorder =
+            tx === room.x || tx === room.x + room.w - 1 || ty === room.y || ty === room.y + room.h - 1;
+          const distCenter = Math.hypot(tx - room.cx, ty - room.cy);
+
+          if (onRoomBorder) {
+            ctx.fillStyle = roomTrimColor;
+            if (ty === room.y) ctx.fillRect(px, py + 2, TILE_SIZE, 2);
+            if (ty === room.y + room.h - 1) ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 2);
+            if (tx === room.x) ctx.fillRect(px + 2, py, 2, TILE_SIZE);
+            if (tx === room.x + room.w - 1) ctx.fillRect(px + TILE_SIZE - 4, py, 2, TILE_SIZE);
+          }
+
+          if (room.type === 'boss' && distCenter <= 2.4 && distCenter >= 1.1) {
+            // Carved boss arena ritual ring border
+            ctx.fillStyle = map.biome === 'ember' ? 'rgba(234, 88, 12, 0.24)' : 'rgba(168, 85, 247, 0.20)';
+            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+            ctx.fillStyle = roomTrimColor;
+            ctx.fillRect(px + 12, py + 12, 8, 8);
+          } else if (room.type === 'shrine' && Math.abs(tx - room.cx) <= 1 && Math.abs(ty - room.cy) <= 1) {
+            // Sacred emerald sanctum floor inlay around shrine
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            if (tx === room.cx || ty === room.cy) {
+              ctx.fillStyle = 'rgba(110, 231, 183, 0.24)';
+              ctx.fillRect(px + 10, py + 10, 12, 12);
+            }
+          } else if (room.type === 'treasure' && Math.abs(tx - room.cx) <= 1 && Math.abs(ty - room.cy) <= 1) {
+            // Gilded treasury stone rug
+            ctx.fillStyle = 'rgba(180, 83, 9, 0.20)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+            ctx.fillRect(px + 6, py + 6, 4, 4);
+            ctx.fillRect(px + TILE_SIZE - 10, py + TILE_SIZE - 10, 4, 4);
+          } else if (room.type === 'start' && distCenter <= 1.5) {
+            // Entrance sanctuary compass medallion
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+            ctx.fillStyle = floorHi;
+            ctx.fillRect(px + 12, py + 12, 8, 8);
+          }
+        }
+
+        // 3. Biome-Specific Pixel Floor Details
+        if (map.biome === 'hymns') {
+          if (hash % 10 === 0) {
+            ctx.fillStyle = '#D4AF37';
+            ctx.fillRect(px + 14, py + 8, 4, 16);
+            ctx.fillRect(px + 8, py + 12, 16, 4);
+            ctx.fillStyle = '#FEF08A';
+            ctx.fillRect(px + 14, py + 12, 4, 4);
+          } else if (hash % 6 === 0) {
+            ctx.fillStyle = 'rgba(212, 175, 55, 0.36)';
+            ctx.fillRect(px + 6, py + 10, 12, 2);
+            ctx.fillRect(px + 6, py + 14, 18, 2);
+            ctx.fillRect(px + 6, py + 18, 10, 2);
+          }
+        } else if (map.biome === 'wardengate' || map.biome === 'nave') {
+          if ((tx + ty) % 3 === 0) {
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, 2);
+            ctx.fillRect(px + 14, py + 14, 4, 4);
+          }
+        } else if (map.biome === 'catacombs') {
+          if (hash % 17 === 0) {
+            // Recessed cast-iron crypt drainage grate
+            ctx.fillStyle = wallMortar;
+            ctx.fillRect(px + 8, py + 8, 16, 16);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px + 10, py + 8, 2, 16);
+            ctx.fillRect(px + 14, py + 8, 2, 16);
+            ctx.fillRect(px + 18, py + 8, 2, 16);
+            ctx.fillRect(px + 22, py + 8, 2, 16);
+          }
+        } else if (map.biome === 'ember' && hash % 9 === 0) {
+          // Glowing magma seam in basalt flagstones
+          ctx.fillStyle = '#EA580C';
+          ctx.fillRect(px + 8, py + 14, 8, 2);
+          ctx.fillRect(px + 14, py + 16, 6, 2);
+          ctx.fillStyle = '#FACC15';
+          ctx.fillRect(px + 12, py + 14, 4, 2);
+        } else if (map.biome === 'astral' && hash % 8 === 0) {
+          // Starlit silver-blue celestial constellation dots
+          ctx.fillStyle = '#38BDF8';
+          ctx.fillRect(px + 8, py + 10, 2, 2);
+          ctx.fillRect(px + 18, py + 20, 2, 2);
+          ctx.fillStyle = '#BAE6FD';
+          ctx.fillRect(px + 12, py + 14, 4, 2);
+        } else if (map.biome === 'void' && hash % 8 === 0) {
+          // Void rift crystal fleck
+          ctx.fillStyle = '#A855F7';
+          ctx.fillRect(px + 10, py + 12, 4, 2);
+          ctx.fillRect(px + 12, py + 14, 2, 4);
+        } else if (map.biome === 'reliquary' && hash % 9 === 0) {
+          ctx.fillStyle = '#D97706';
+          ctx.fillRect(px + 6, py + 6, 4, 2);
+          ctx.fillRect(px + 20, py + 22, 4, 2);
+        } else if (map.biome === 'scripture' && hash % 9 === 0) {
+          ctx.fillStyle = palette.moss;
+          ctx.fillRect(px + 8, py + 12, 12, 2);
+          ctx.fillRect(px + 12, py + 8, 2, 10);
+        }
+
+        // 4. Organic Wall-Edge Moss & Scattered Rubble Chips
+        if ((n === 2 || w === 2 || e === 2) && hash % 3 === 0) {
+          if (map.biome === 'courtyard' || map.biome === 'catacombs' || map.biome === 'reliquary') {
+            ctx.fillStyle = palette.moss;
+            const mx = w === 2 ? px + 2 : px + 6;
+            const my = n === 2 ? py + 4 : py + 18;
+            ctx.fillRect(mx, my, 6, 4);
+            ctx.fillRect(mx + 4, my + 2, 4, 4);
+          } else {
+            ctx.fillStyle = wallBrickB;
+            ctx.fillRect(px + 6, py + 8, 4, 2);
+            ctx.fillRect(px + 20, py + 22, 2, 2);
+          }
+        } else if (hash % 7 === 0) {
+          // Subtle stepped fracture chip
+          ctx.fillStyle = floorMortar;
+          ctx.fillRect(px + 18, py + 8, 4, 2);
+          ctx.fillRect(px + 20, py + 10, 4, 2);
+        }
+
+        // 5. 2.5D Cast Wall Shadows onto walkable floor (stepped 2px blocks)
+        if (n === 2) {
+          ctx.fillStyle = 'rgba(0,0,0,0.30)';
+          ctx.fillRect(px, py, TILE_SIZE, 4);
+          ctx.fillStyle = 'rgba(0,0,0,0.14)';
+          ctx.fillRect(px, py + 4, TILE_SIZE, 2);
+        }
+        if (w === 2) {
+          ctx.fillStyle = 'rgba(0,0,0,0.16)';
+          ctx.fillRect(px, py, 4, TILE_SIZE);
+        }
+        if (n !== 2 && w !== 2 && nw === 2) {
+          ctx.fillStyle = 'rgba(0,0,0,0.14)';
+          ctx.fillRect(px, py, 4, 4);
+        }
+      } else if (code === 2) {
+        const nWall = n === 2;
+        const sWall = s === 2;
+        const wWall = w === 2;
+        const eWall = e === 2;
+        const sFloor = isFloorCode(s);
+        const nFloor = isFloorCode(n);
+        const wFloor = isFloorCode(w);
+        const eFloor = isFloorCode(e);
+
+        if (sFloor) {
+          // EXPOSED SOUTH-FACING DUNGEON WALL (2px-aligned Parapet Cap + 2 Ashlar Stone Courses)
+          // 1. Parapet stone cap (py .. py+10)
+          ctx.fillStyle = wallCapMid;
+          ctx.fillRect(px, py, TILE_SIZE, 10);
+
+          if (!nWall) {
+            ctx.fillStyle = wallMortar;
+            ctx.fillRect(px, py, TILE_SIZE, 2);
+            ctx.fillStyle = wallBrickHi;
+            ctx.fillRect(px + (wWall ? 0 : 2), py + 2, TILE_SIZE - (wWall ? 0 : 2) - (eWall ? 0 : 2), 2);
+          }
+          if (!wWall) {
+            ctx.fillStyle = wallMortar;
+            ctx.fillRect(px, py, 2, TILE_SIZE);
+          }
+          if (!eWall) {
+            ctx.fillStyle = wallMortar;
+            ctx.fillRect(px + TILE_SIZE - 2, py, 2, TILE_SIZE);
+          }
+          // Bright pixel parapet brow lip
+          ctx.fillStyle = wallBrickHi;
+          ctx.fillRect(px + (wWall ? 0 : 2), py + 8, TILE_SIZE - (wWall ? 0 : 2) - (eWall ? 0 : 2), 2);
+
+          // 2. Front Cut-Stone Masonry (py+10 .. py+32): soft stone mortar + 2 chunky 2px-aligned courses
+          ctx.fillStyle = wallMortar;
+          ctx.fillRect(px, py + 10, TILE_SIZE, 22);
+
+          const leftInset = wWall ? 0 : 2;
+          const rightInset = eWall ? 0 : 2;
+          const splitTop = tx % 2 === 0 ? 16 : 12;
+          const splitBot = tx % 2 === 0 ? 10 : 20;
+
+          // Upper stone course (py+12 .. py+20, 8px tall)
+          const u1W = Math.max(4, splitTop - leftInset);
+          const u2X = splitTop + 2;
+          const u2W = Math.max(4, TILE_SIZE - rightInset - u2X);
+          ctx.fillStyle = hash % 3 === 0 ? wallBrickB : wallBrickA;
+          ctx.fillRect(px + leftInset, py + 12, u1W, 8);
+          ctx.fillStyle = wallBrickHi;
+          ctx.fillRect(px + leftInset, py + 12, u1W, 2);
+
+          ctx.fillStyle = hash % 2 === 0 ? wallBrickA : wallBrickB;
+          ctx.fillRect(px + u2X, py + 12, u2W, 8);
+          ctx.fillStyle = wallBrickHi;
+          ctx.fillRect(px + u2X, py + 12, u2W, 2);
+
+          // Lower staggered stone course (py+22 .. py+30, 8px tall)
+          const l1W = Math.max(4, splitBot - leftInset);
+          const l2X = splitBot + 2;
+          const l2W = Math.max(4, TILE_SIZE - rightInset - l2X);
+          ctx.fillStyle = hash % 2 === 0 ? wallBrickB : wallBrickA;
+          ctx.fillRect(px + leftInset, py + 22, l1W, 8);
+          ctx.fillStyle = palette.wallFace;
+          ctx.fillRect(px + leftInset, py + 28, l1W, 2);
+
+          ctx.fillStyle = hash % 4 === 0 ? wallBrickB : wallBrickA;
+          ctx.fillRect(px + l2X, py + 22, l2W, 8);
+          ctx.fillStyle = palette.wallFace;
+          ctx.fillRect(px + l2X, py + 28, l2W, 2);
+
+          // 3. Stone plinth base edge (py+30 .. py+32)
+          ctx.fillStyle = palette.wallFace;
+          ctx.fillRect(px + leftInset, py + 30, TILE_SIZE - leftInset - rightInset, 2);
+
+          // 4. Crisp 2px Biome Wall Reliefs
+          if (map.biome === 'hymns' || map.biome === 'wardengate') {
+            ctx.fillStyle = '#D4AF37';
+            ctx.fillRect(px + leftInset, py + 10, TILE_SIZE - leftInset - rightInset, 2);
+            if (hash % 4 === 0) {
+              ctx.fillStyle = '#D97706';
+              ctx.fillRect(px + 14, py + 18, 4, 6);
+              ctx.fillStyle = '#FBBF24';
+              ctx.fillRect(px + 12, py + 14, 8, 4);
+              ctx.fillStyle = '#FFFBEB';
+              ctx.fillRect(px + 14, py + 12, 4, 2);
+            } else if (hash % 5 === 0) {
+              ctx.fillStyle = wallMortar;
+              ctx.fillRect(px + 12, py + 16, 8, 12);
+              ctx.fillStyle = '#D4AF37';
+              ctx.fillRect(px + 12, py + 16, 8, 2);
+            }
+          } else if (map.biome === 'ember' && hash % 5 === 0) {
+            ctx.fillStyle = '#EA580C';
+            ctx.fillRect(px + 10, py + 16, 4, 2);
+            ctx.fillRect(px + 12, py + 18, 2, 4);
+            ctx.fillStyle = '#FACC15';
+            ctx.fillRect(px + 12, py + 16, 2, 2);
+          } else if ((map.biome === 'void' || map.biome === 'astral') && hash % 5 === 0) {
+            ctx.fillStyle = map.biome === 'void' ? '#C084FC' : '#38BDF8';
+            ctx.fillRect(px + 14, py + 14, 4, 2);
+            ctx.fillRect(px + 14, py + 16, 4, 2);
+            ctx.fillRect(px + 14, py + 18, 4, 2);
+          } else if ((map.biome === 'nave' || map.biome === 'scripture') && hash % 4 === 0) {
+            ctx.fillStyle = palette.moss;
+            ctx.fillRect(px + 6, py + 12, 20, 2);
+            ctx.fillRect(px + 12, py + 16, 8, 8);
+          } else if (hash % 5 === 0) {
+            ctx.fillStyle = palette.moss;
+            ctx.fillRect(px + 6, py + 12, 6, 4);
+            ctx.fillRect(px + 8, py + 16, 4, 2);
+            ctx.fillRect(px + 20, py + 12, 4, 4);
+          } else if (hash % 7 === 0) {
+            ctx.fillStyle = '#64748B';
+            ctx.fillRect(px + 22, py + 16, 4, 4);
+            ctx.fillStyle = wallMortar;
+            ctx.fillRect(px + 24, py + 18, 2, 2);
+          }
+        } else {
+          // INTERIOR WALL MASS OR SIDE / SOUTH PARAPET WALL (ZERO BLACK CROSSBARS)
+          const enclosed = nWall && sWall && wWall && eWall;
+          ctx.fillStyle = enclosed ? wallCapDark : wallCapMid;
+          ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          if (enclosed) {
+            // Subtle muted stone mottling (no crossing lines)
+            if (hash % 5 === 0) {
+              ctx.fillStyle = wallCapFleck;
+              ctx.fillRect(px + 6, py + 8, 8, 4);
+              ctx.fillRect(px + 18, py + 20, 6, 4);
+            }
+          } else {
+            // Clean 2px stone parapet rims along edges bordering non-wall tiles
+            if (!nWall) {
+              ctx.fillStyle = wallMortar;
+              ctx.fillRect(px, py, TILE_SIZE, 2);
+              ctx.fillStyle = wallBrickHi;
+              ctx.fillRect(px + (wWall ? 0 : 2), py + 2, TILE_SIZE - (wWall ? 0 : 2) - (eWall ? 0 : 2), 2);
+            }
+            if (!sWall) {
+              ctx.fillStyle = wallMortar;
+              ctx.fillRect(px, py + TILE_SIZE - 2, TILE_SIZE, 2);
+              ctx.fillStyle = palette.wallFace;
+              ctx.fillRect(px + (wWall ? 0 : 2), py + TILE_SIZE - 4, TILE_SIZE - (wWall ? 0 : 2) - (eWall ? 0 : 2), 2);
+            }
+            if (!wWall) {
+              ctx.fillStyle = wallMortar;
+              ctx.fillRect(px, py, 2, TILE_SIZE);
+              ctx.fillStyle = wFloor ? wallBrickHi : mixHex(wallCapMid, '#FFFFFF', 0.1);
+              ctx.fillRect(px + 2, py + (nWall ? 0 : 2), 2, TILE_SIZE - (nWall ? 0 : 2) - (sWall ? 0 : 2));
+              if (wFloor) {
+                ctx.fillStyle = wallBrickB;
+                ctx.fillRect(px + 4, py + 8, 2, 6);
+                ctx.fillRect(px + 4, py + 20, 2, 6);
+              }
+            }
+            if (!eWall) {
+              ctx.fillStyle = wallMortar;
+              ctx.fillRect(px + TILE_SIZE - 2, py, 2, TILE_SIZE);
+              ctx.fillStyle = palette.wallFace;
+              ctx.fillRect(px + TILE_SIZE - 4, py + (nWall ? 0 : 2), 2, TILE_SIZE - (nWall ? 0 : 2) - (sWall ? 0 : 2));
+              if (eFloor) {
+                ctx.fillStyle = wallBrickB;
+                ctx.fillRect(px + TILE_SIZE - 6, py + 8, 2, 6);
+                ctx.fillRect(px + TILE_SIZE - 6, py + 20, 2, 6);
+              }
+            }
+            if (nFloor) {
+              ctx.fillStyle = wallBrickHi;
+              ctx.fillRect(px + (wWall ? 0 : 2), py + 2, TILE_SIZE - (wWall ? 0 : 2) - (eWall ? 0 : 2), 2);
+            }
+            if (hash % 5 === 0) {
+              ctx.fillStyle = wallBrickB;
+              ctx.fillRect(px + 10, py + 12, 8, 4);
+            }
+            if (hash % 7 === 0) {
+              ctx.fillStyle = palette.moss;
+              ctx.fillRect(px + 8, py + 8, 4, 4);
+            }
+          }
+        }
+      } else if (code === 3) {
+        // 2.5D Fluted Carved Dungeon Pillar (2px-aligned pixel art)
+        ctx.fillStyle = (tx + ty) % 2 === 0 ? palette.floorA : palette.floorB;
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = floorMortar;
+        ctx.fillRect(px, py + TILE_SIZE - 2, TILE_SIZE, 2);
+        ctx.fillRect(px + TILE_SIZE - 2, py, 2, TILE_SIZE);
+
+        // Grounded stepped cast shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.fillRect(px + 4, py + 24, TILE_SIZE - 6, 6);
+        ctx.fillRect(px + 6, py + 30, TILE_SIZE - 10, 2);
+
+        // Stepped stone plinth base
+        ctx.fillStyle = wallMortar;
+        ctx.fillRect(px + 4, py + 20, TILE_SIZE - 8, 8);
+        ctx.fillStyle = pillarShadow;
+        ctx.fillRect(px + 6, py + 24, TILE_SIZE - 12, 4);
+        ctx.fillStyle = wallCapMid;
+        ctx.fillRect(px + 4, py + 20, TILE_SIZE - 8, 4);
+        ctx.fillStyle = wallBrickHi;
+        ctx.fillRect(px + 6, py + 20, TILE_SIZE - 12, 2);
+
+        // Fluted stone shaft
+        ctx.fillStyle = wallMortar;
+        ctx.fillRect(px + 6, py + 8, TILE_SIZE - 12, 12);
+        ctx.fillStyle = palette.pillar;
+        ctx.fillRect(px + 8, py + 10, TILE_SIZE - 16, 10);
+        ctx.fillStyle = pillarHi;
+        ctx.fillRect(px + 8, py + 10, 2, 10);
+        ctx.fillRect(px + 14, py + 10, 2, 10);
+        ctx.fillStyle = pillarShadow;
+        ctx.fillRect(px + 12, py + 10, 2, 10);
+        ctx.fillRect(px + 20, py + 10, 4, 10);
+
+        // Carved stone capital crown
+        ctx.fillStyle = wallMortar;
+        ctx.fillRect(px + 4, py + 2, TILE_SIZE - 8, 8);
+        ctx.fillStyle = palette.pillar;
+        ctx.fillRect(px + 6, py + 4, TILE_SIZE - 12, 6);
+        ctx.fillStyle = pillarHi;
+        ctx.fillRect(px + 6, py + 2, TILE_SIZE - 12, 2);
+
+        if (map.biome === 'hymns' || map.biome === 'wardengate') {
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(px + 10, py + 4, 12, 2);
+          ctx.fillRect(px + 12, py + 6, 8, 2);
+        } else if (map.biome === 'astral' || map.biome === 'void' || map.biome === 'nave') {
+          ctx.fillStyle = palette.moss;
+          ctx.fillRect(px + 12, py + 6, 8, 2);
+        }
+      }
+    }
+  }
 }

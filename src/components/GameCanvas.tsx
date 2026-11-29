@@ -16,6 +16,7 @@ import {
   createSteppedTorchGlowCanvas,
   drawOverworldFontZonePixel,
   drawOverworldPixelLandmarks,
+  renderDungeonTileMap,
   renderOverworldTileMap,
 } from '../client/pixelArtWorld.ts';
 import {
@@ -689,6 +690,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
     if (isOverworld) {
       renderOverworldTileMap(ctx, map);
+    } else if (!isTavern) {
+      renderDungeonTileMap(ctx, map, palette);
     } else {
       for (let ty = 0; ty < map.height; ty++) {
         for (let tx = 0; tx < map.width; tx++) {
@@ -698,7 +701,6 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           const py = ty * TILE_SIZE;
           const hash = ((tx * 73856093) ^ (ty * 19349663)) >>> 0;
 
-          if (isTavern) {
           if (code === 1) {
             // Polished Oak Wooden Planks
             ctx.fillStyle = (ty % 2 === 0) ? '#5C3A21' : '#52331C';
@@ -786,84 +788,12 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             // Iron bracket
             ctx.fillStyle = '#1E242B';
             ctx.fillRect(px + 2, py + 12, TILE_SIZE - 4, 6);
+            // Gilded Angelic Wing Relief
             ctx.fillStyle = '#64748B';
             ctx.fillRect(px + 6, py + 14, 2, 2);
             ctx.fillRect(px + 24, py + 14, 2, 2);
           }
-        } else {
-          if (code === 1 || code === 5) {
-            ctx.fillStyle = (tx + ty) % 2 === 0 ? palette.floorA : palette.floorB;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-
-            ctx.fillStyle = 'rgba(0,0,0,0.16)';
-            ctx.fillRect(px, py + TILE_SIZE - 2, TILE_SIZE, 2);
-            ctx.fillRect(px + TILE_SIZE - 2, py, 2, TILE_SIZE);
-
-            if (map.biome === 'hymns') {
-              if (hash % 10 === 0) {
-                // Sacred Inlaid Gilded Prayer Cross
-                ctx.fillStyle = '#D4AF37';
-                ctx.fillRect(px + 14, py + 8, 4, 16);
-                ctx.fillRect(px + 8, py + 12, 16, 4);
-                ctx.fillStyle = '#FEF08A';
-                ctx.fillRect(px + 15, py + 13, 2, 2);
-              } else if (hash % 6 === 0) {
-                // Holy Hymn Inscription / Gilded Gold Leaf
-                ctx.fillStyle = 'rgba(212, 175, 55, 0.45)';
-                ctx.fillRect(px + 6, py + 10, 12, 2);
-                ctx.fillRect(px + 6, py + 15, 18, 2);
-                ctx.fillRect(px + 6, py + 20, 10, 2);
-              }
-            } else if (map.biome === 'wardengate') {
-              // Clean polished sanctuary marble tile without clutter
-            } else if (hash % 11 === 0) {
-              ctx.fillStyle = palette.moss;
-              ctx.fillRect(px + 4, py + 4, 8, 6);
-              ctx.fillRect(px + 8, py + 8, 6, 4);
-            } else if (hash % 7 === 0) {
-              ctx.fillStyle = 'rgba(255,255,255,0.05)';
-              ctx.fillRect(px + 6, py + 6, 10, 4);
-            }
-          } else if (code === 2) {
-            ctx.fillStyle = palette.wallFace;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            ctx.fillStyle = palette.wallTop;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE - 8);
-            ctx.fillStyle = 'rgba(255,255,255,0.12)';
-            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, 3);
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.fillRect(px, py + TILE_SIZE - 3, TILE_SIZE, 3);
-
-            // Sacred Wall Sconces with warm holy candle flames for hymns & wardengate biomes
-            if ((map.biome === 'hymns' || map.biome === 'wardengate') && hash % 4 === 0) {
-              ctx.fillStyle = '#D97706';
-              ctx.fillRect(px + 14, py + 10, 4, 6);
-              ctx.fillStyle = '#FBBF24';
-              ctx.fillRect(px + 13, py + 6, 6, 4);
-              ctx.fillStyle = '#FFFBEB';
-              ctx.fillRect(px + 15, py + 5, 2, 2);
-            }
-          } else if (code === 3) {
-            ctx.fillStyle = palette.floorA;
-            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-            ctx.fillStyle = 'rgba(0,0,0,0.35)';
-            ctx.fillRect(px + 3, py + 22, TILE_SIZE - 6, 8);
-            ctx.fillStyle = palette.wallFace;
-            ctx.fillRect(px + 4, py + 4, TILE_SIZE - 8, TILE_SIZE - 8);
-            ctx.fillStyle = palette.pillar;
-            ctx.fillRect(px + 4, py + 2, TILE_SIZE - 8, 16);
-            ctx.fillStyle = 'rgba(255,255,255,0.18)';
-            ctx.fillRect(px + 6, py + 4, TILE_SIZE - 12, 3);
-
-            // Gilded Angelic Wing Relief on hymns & wardengate pillars
-            if (map.biome === 'hymns' || map.biome === 'wardengate') {
-              ctx.fillStyle = '#FEF08A';
-              ctx.fillRect(px + 10, py + 8, 12, 3);
-              ctx.fillRect(px + 12, py + 11, 8, 2);
-            }
-          }
         }
-      }
       }
     }
 
@@ -2858,33 +2788,57 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       }
       particleManager.spawnBiomeAmbientMotes(map.biome, worldView, now);
 
-      // Torches
-      const flicker = 0.88 + Math.sin(now * 0.009) * 0.12;
+      // Torches (Pass A: crisp 1:1 additive warm light pools; Pass B: solid pixel sconces & flames)
+      const glowHalf = torchGlowCanvas.width / 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       for (const t of map.torches) {
         if (
-          t.x < worldView.left - 90 ||
-          t.x > worldView.right + 90 ||
-          t.y < worldView.top - 90 ||
-          t.y > worldView.bottom + 90
+          t.x < worldView.left - 48 ||
+          t.x > worldView.right + 48 ||
+          t.y < worldView.top - 48 ||
+          t.y > worldView.bottom + 48
         ) {
           continue;
         }
-        const glowRadius = 68 * flicker;
+        const phase = t.x * 0.17 + t.y * 0.31;
+        const flickerAlpha =
+          0.86 +
+          Math.sin(now * 0.011 + phase) * 0.09 +
+          Math.cos(now * 0.023 + phase * 1.7) * 0.05;
+        ctx.globalAlpha = Math.max(0.7, Math.min(1, flickerAlpha));
         ctx.drawImage(
           torchGlowCanvas,
-          t.x - glowRadius,
-          t.y - glowRadius,
-          glowRadius * 2,
-          glowRadius * 2
+          Math.round(t.x - glowHalf),
+          Math.round(t.y - 5 - glowHalf)
         );
+      }
+      ctx.restore();
 
-        ctx.fillStyle = '#5C4033';
-        ctx.fillRect(t.x - 2, t.y - 2, 4, 8);
+      for (const t of map.torches) {
+        if (
+          t.x < worldView.left - 48 ||
+          t.x > worldView.right + 48 ||
+          t.y < worldView.top - 48 ||
+          t.y > worldView.bottom + 48
+        ) {
+          continue;
+        }
+        const tx = Math.round(t.x);
+        const ty = Math.round(t.y);
+        const phase = t.x * 0.17 + t.y * 0.31;
+        const tipShift = Math.sin(now * 0.018 + phase) > 0 ? 1 : 0;
+        ctx.fillStyle = '#3B2820';
+        ctx.fillRect(tx - 2, ty - 2, 4, 8);
+        ctx.fillStyle = '#78716C';
+        ctx.fillRect(tx - 3, ty + 1, 6, 2);
+        ctx.fillStyle = '#EA580C';
+        ctx.fillRect(tx - 3, ty - 7, 6, 5);
         ctx.fillStyle = '#F59E0B';
-        ctx.fillRect(t.x - 3, t.y - 7, 6, 5);
+        ctx.fillRect(tx - 2, ty - 8, 4, 5);
         ctx.fillStyle = '#FEF08A';
-        ctx.fillRect(t.x - 1, t.y - 6, 2, 3);
-        particleManager.spawnTorchEmbers(t.x, t.y, now, map.biome);
+        ctx.fillRect(tx - 1 + tipShift, ty - 9, 2, 4);
+        particleManager.spawnTorchEmbers(tx, ty, now, map.biome);
       }
 
       // Field Zones (viewport-culled)

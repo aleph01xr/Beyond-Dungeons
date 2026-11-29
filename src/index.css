@@ -209,4 +209,64 @@
   animation: emberDrift 4s ease-in-out infinite;
 }
 
+.pixel-plaque {
+  background-color: #242230;
+  border: 3px solid #121118;
+  box-shadow:
+    inset 0 2px 0 0 #5b5870,
+    inset 2px 0 0 0 #4d4b60,
+    inset -2px 0 0 0 #191822,
+    inset 0 -2px 0 0 #15141d,
+    3px 3px 0 0 #09080e;
+  image-rendering: pixelated;
+}
+
+.pixel-banner-plaque {
+  background-color: #22202d;
+  border: 4px solid #0e0d14;
+  box-shadow:
+    inset 0 3px 0 0 #66637c,
+    inset 3px 0 0 0 #56536b,
+    inset -3px 0 0 0 #181722,
+    inset 0 -3px 0 0 #14131c,
+    6px 6px 0 0 #050508;
+  image-rendering: pixelated;
+}
+
+@keyframes floorPlateReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pixelSparkRise {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateY(-72px);
+    opacity: 0;
+  }
+}
+
+.animate-floor-plate {
+  animation: floorPlateReveal 360ms steps(6, end) forwards;
+}
+
+.animate-pixel-spark {
+  animation: pixelSparkRise 3.2s steps(16, end) infinite;
+}
+
 

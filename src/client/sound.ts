@@ -1694,6 +1694,64 @@ class RetroAudioEngine {
     });
   }
 
+  public playFloorTransition(floor: number, biome?: string): void {
+    const bus = this.acquireSpatialBus({}, 85, {
+      minDistance: 160,
+      maxDistance: 1100,
+      panSpread: 540,
+    });
+    if (!bus) return;
+    const { ctx, route, doneVoice } = bus;
+    const dest = route.destination;
+    const now = ctx.currentTime;
+    const resolvedBiome = (biome || '').toLowerCase();
+    const isDark = resolvedBiome === 'void' || resolvedBiome === 'catacombs' || floor === 2 || floor === 4;
+    const isSacred =
+      resolvedBiome === 'astral' ||
+      resolvedBiome === 'hymns' ||
+      resolvedBiome === 'nave' ||
+      resolvedBiome === 'wardengate' ||
+      floor >= 5;
+
+    // Deep stone-portal sub rumble + ancient fifth chord
+    const rootHz = isDark ? 98.0 : isSacred ? 130.81 : 110.0; // G2 / C3 / A2
+    const fifthHz = rootHz * 1.498;
+    const octaveHz = rootHz * 2;
+    const colorHz = isDark ? rootHz * 2.378 : rootHz * 3.0; // minor 3rd upper or radiant fifth
+
+    const releaseAll = () => {
+      doneVoice();
+      route.release();
+    };
+
+    this.scheduleTone(ctx, dest, now, {
+      type: 'sine',
+      from: rootHz,
+      to: rootHz * 0.78,
+      duration: 0.85,
+      peak: 0.085,
+    });
+    this.scheduleTone(ctx, dest, now + 0.04, {
+      type: 'triangle',
+      from: fifthHz,
+      duration: 0.65,
+      peak: 0.055,
+    });
+    this.scheduleTone(ctx, dest, now + 0.14, {
+      type: 'triangle',
+      from: octaveHz,
+      duration: 0.58,
+      peak: 0.048,
+    });
+    this.scheduleTone(ctx, dest, now + 0.26, {
+      type: 'sine',
+      from: colorHz,
+      duration: 0.72,
+      peak: 0.042,
+      onClean: releaseAll,
+    });
+  }
+
   // ==========================================
   // BOSS ABILITY SFX — FLOORS 1 TO 10
   // ==========================================

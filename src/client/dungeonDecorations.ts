@@ -32,8 +32,6 @@ function measureDecoTextCached(ctx: CanvasRenderingContext2D, font: string, text
 
 type OffscreenDecoSprites = {
   portalVortex: HTMLCanvasElement;
-  shrineRay: HTMLCanvasElement;
-  shrineCrystalAura: HTMLCanvasElement;
   fireGlow: HTMLCanvasElement;
   candleGlow: HTMLCanvasElement;
 };
@@ -55,36 +53,12 @@ function getDecoSprites(): OffscreenDecoSprites | null {
     }
     return c;
   };
-  const makeLinearY = (w: number, h: number, stops: readonly [number, string][]): HTMLCanvasElement => {
-    const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
-    const gCtx = c.getContext('2d');
-    if (gCtx) {
-      const g = gCtx.createLinearGradient(0, h, 0, 0);
-      for (const [offset, color] of stops) g.addColorStop(offset, color);
-      gCtx.fillStyle = g;
-      gCtx.fillRect(0, 0, w, h);
-    }
-    return c;
-  };
   cachedDecoSprites = {
     portalVortex: makeRadial(28, 2, [
       [0, '#FFFFFF'],
       [0.3, '#7DD3FC'],
       [0.7, '#6366F1'],
       [1, '#1E1B4B'],
-    ]),
-    shrineRay: makeLinearY(32, 54, [
-      [0, 'rgba(52, 211, 153, 0.22)'],
-      [0.6, 'rgba(110, 231, 183, 0.1)'],
-      [1, 'rgba(167, 243, 208, 0)'],
-    ]),
-    shrineCrystalAura: makeRadial(24, 1, [
-      [0, '#FFFFFF'],
-      [0.35, '#6EE7B7'],
-      [0.7, '#10B981'],
-      [1, 'rgba(16, 185, 129, 0)'],
     ]),
     fireGlow: makeRadial(256, 6, [
       [0, 'rgba(251, 191, 36, 0.35)'],
@@ -498,7 +472,8 @@ export function drawRelicVault(
 }
 
 /**
- * Draws the Mystic Shrine (Active: Levitating Sacred Crystal, blessing god-rays & altar. Used: Peaceful cooled stone).
+ * Draws the Mystic Shrine (Active: 2.5D Carved Stone Sanctum Archway, Braziers & Pixel Crystal.
+ * Used: Consecrated stone monument with cooled basins and rising incense).
  */
 export function drawMysticShrine(
   ctx: CanvasRenderingContext2D,
@@ -507,186 +482,273 @@ export function drawMysticShrine(
 ): void {
   const x = Math.round(prop.x);
   const y = Math.round(prop.y);
+  const active = !prop.opened;
 
-  if (!prop.opened) {
-    // ==============================================================
-    // ACTIVE MYSTIC SHRINE
-    // ==============================================================
-    // 1. Soft blessing god-rays / vertical aura
-    const sprites = getDecoSprites();
-    if (sprites) {
-      ctx.drawImage(sprites.shrineRay, x - 16, y - 46, 32, 54);
-    } else {
-      const rayGrad = ctx.createLinearGradient(x, y + 8, x, y - 46);
-      rayGrad.addColorStop(0, 'rgba(52, 211, 153, 0.22)');
-      rayGrad.addColorStop(0.6, 'rgba(110, 231, 183, 0.1)');
-      rayGrad.addColorStop(1, 'rgba(167, 243, 208, 0)');
-      ctx.fillStyle = rayGrad;
-      ctx.fillRect(x - 16, y - 46, 32, 54);
+  // 1. Grounded Contact Shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+  ctx.fillRect(x - 24, y + 6, 48, 8);
+  ctx.fillRect(x - 21, y + 14, 42, 2);
+
+  // 2. Stepped 2.5D Sanctum Stone Dais (Lower + Upper Platform)
+  // Lower step outline & riser
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 23, y + 1, 46, 11);
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(x - 22, y + 6, 44, 5);
+  // Lower step top slab
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x - 22, y + 2, 44, 4);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 21, y + 2, 42, 1);
+  // Stone block seams on lower riser
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 11, y + 6, 1, 5);
+  ctx.fillRect(x + 10, y + 6, 1, 5);
+
+  // Upper dais step
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 18, y - 6, 36, 10);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x - 17, y - 1, 34, 4);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 17, y - 5, 34, 4);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 16, y - 5, 32, 1);
+
+  // Front carved sanctuary steps
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 9, y + 1, 18, 11);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 8, y + 2, 16, 3);
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillRect(x - 8, y + 2, 16, 1);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 8, y + 6, 16, 3);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 8, y + 6, 16, 1);
+  ctx.fillStyle = '#1E293B';
+  ctx.fillRect(x - 8, y + 9, 16, 2);
+
+  // Inlaid rune band on upper dais apron
+  ctx.fillStyle = active ? '#10B981' : '#1E293B';
+  ctx.fillRect(x - 15, y, 4, 2);
+  ctx.fillRect(x + 11, y, 4, 2);
+  if (active) {
+    ctx.fillStyle = '#6EE7B7';
+    ctx.fillRect(x - 14, y, 2, 1);
+    ctx.fillRect(x + 12, y, 2, 1);
+  }
+
+  // 3. Carved Stone Back-Stele & Sanctum Archway
+  // Back monolith frame
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 15, y - 35, 30, 31);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x - 14, y - 34, 28, 29);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 13, y - 33, 26, 26);
+
+  // Dark carved inner sanctum alcove behind crystal
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 10, y - 28, 20, 22);
+  ctx.fillStyle = active ? '#062019' : '#161E2E';
+  ctx.fillRect(x - 9, y - 27, 18, 20);
+  // Subtle stone masonry lines inside alcove
+  ctx.fillStyle = active ? '#0B3328' : '#1E293B';
+  ctx.fillRect(x - 8, y - 21, 16, 1);
+  ctx.fillRect(x - 8, y - 14, 16, 1);
+
+  // Active sacred vertical light beam inside alcove (crisp 1:1 stepped pixel column)
+  if (active) {
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+    ctx.fillRect(x - 6, y - 27, 12, 20);
+    ctx.fillStyle = 'rgba(110, 231, 183, 0.24)';
+    ctx.fillRect(x - 3, y - 27, 6, 20);
+  }
+
+  // 4. Stepped Temple Cornice, Pediment & Keystone Crest
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 20, y - 36, 40, 6);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 19, y - 35, 38, 4);
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillRect(x - 19, y - 35, 38, 1);
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x - 19, y - 32, 38, 1);
+
+  // Upper temple crown / pediment
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 14, y - 40, 28, 5);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 13, y - 39, 26, 3);
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillRect(x - 12, y - 39, 24, 1);
+
+  // Center keystone crest & engraved gem
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 5, y - 43, 10, 8);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 4, y - 42, 8, 6);
+  ctx.fillStyle = '#E2E8F0';
+  ctx.fillRect(x - 3, y - 42, 6, 1);
+  ctx.fillStyle = active ? '#34D399' : '#334155';
+  ctx.fillRect(x - 2, y - 40, 4, 3);
+  if (active) {
+    ctx.fillStyle = '#ECFDF5';
+    ctx.fillRect(x - 1, y - 40, 2, 1);
+  }
+
+  // 5. Twin Fluted Stone Columns (left & right framing the alcove)
+  for (const dir of [-1, 1] as const) {
+    const cx = dir < 0 ? x - 18 : x + 11;
+    // Column outline
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(cx, y - 31, 7, 29);
+    // Plinth & capital blocks
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(cx + 1, y - 30, 5, 3);
+    ctx.fillRect(cx + 1, y - 6, 5, 3);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(cx + 1, y - 30, 5, 1);
+    ctx.fillRect(cx + 1, y - 6, 5, 1);
+    // Fluted column shaft
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx + 1, y - 27, 5, 21);
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(cx + 2, y - 27, 1, 21);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(cx + 4, y - 27, 2, 21);
+    // Glowing rune collar on pillar
+    ctx.fillStyle = active ? '#10B981' : '#1E293B';
+    ctx.fillRect(cx + 1, y - 18, 5, 2);
+    if (active) {
+      ctx.fillStyle = '#A7F3D0';
+      ctx.fillRect(cx + 2, y - 18, 2, 1);
     }
+  }
 
-    // 2. Stepped Temple Altar Plinth
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(x - 18, y + 6, 36, 6);
+  // 6. Central Altar Pedestal & Sacred Consecration Basin
+  ctx.fillStyle = '#0F172A';
+  ctx.fillRect(x - 10, y - 12, 20, 10);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(x - 9, y - 11, 18, 8);
+  ctx.fillStyle = '#64748B';
+  ctx.fillRect(x - 9, y - 11, 18, 2);
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillRect(x - 8, y - 11, 16, 1);
+  // Basin front relief emblem
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(x - 7, y - 8, 14, 4);
+  ctx.fillStyle = active ? '#34D399' : '#1F2937';
+  ctx.fillRect(x - 2, y - 7, 4, 2);
 
-    ctx.fillStyle = '#1F2937';
-    ctx.fillRect(x - 18, y + 4, 36, 4);
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(x - 16, y + 1, 32, 4);
-
-    // Central Altar Block with Sacred Basin
-    ctx.fillStyle = '#4B5563';
-    ctx.fillRect(x - 14, y - 10, 28, 12);
-    ctx.fillStyle = '#6B7280';
-    ctx.fillRect(x - 12, y - 8, 24, 8);
-
-    // Fluted Column Pillars on left & right
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(x - 15, y - 16, 5, 18);
-    ctx.fillRect(x + 10, y - 16, 5, 18);
-    ctx.fillStyle = '#9CA3AF';
-    ctx.fillRect(x - 14, y - 15, 3, 16);
-    ctx.fillRect(x + 11, y - 15, 3, 16);
-    // Pillar capitals
-    ctx.fillStyle = '#E5E7EB';
-    ctx.fillRect(x - 16, y - 18, 7, 3);
-    ctx.fillRect(x + 9, y - 18, 7, 3);
-
-    // Sacred Inscribed Basin rim
-    ctx.fillStyle = '#10B981';
-    ctx.fillRect(x - 8, y - 10, 16, 2);
-    ctx.fillStyle = '#34D399';
-    ctx.fillRect(x - 6, y - 9, 12, 1);
-
-    // 3. Levitating Celestial Blessing Crystal / Sacred Relic
-    const crystalBob = Math.sin(now * 0.005) * 4;
-    const cy = y - 24 + crystalBob;
-
-    // Glowing holy aura around crystal
-    if (sprites) {
-      ctx.drawImage(sprites.shrineCrystalAura, x - 12, cy - 12, 24, 24);
+  // 7. Flanking Mini Sanctum Braziers on Dais Wings
+  const brazierBeat = Math.floor(now / 140) % 2;
+  for (const bx of [x - 22, x + 17]) {
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(bx, y - 3, 5, 5);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(bx + 1, y - 2, 3, 3);
+    if (active) {
+      ctx.fillStyle = '#10B981';
+      ctx.fillRect(bx + 1, y - 6, 3, 3);
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(bx + 2, y - 7 - brazierBeat, 1, 3);
     } else {
-      const crystalAura = ctx.createRadialGradient(x, cy, 1, x, cy, 12);
-      crystalAura.addColorStop(0, '#FFFFFF');
-      crystalAura.addColorStop(0.35, '#6EE7B7');
-      crystalAura.addColorStop(0.7, '#10B981');
-      crystalAura.addColorStop(1, 'rgba(16, 185, 129, 0)');
-      ctx.fillStyle = crystalAura;
-      ctx.beginPath();
-      ctx.arc(x, cy, 12, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#1F2937';
+      ctx.fillRect(bx + 1, y - 3, 3, 1);
     }
+  }
 
-    // Geometric Diamond Crystal Facets
-    ctx.save();
-    ctx.translate(x, cy);
-    const cSpin = Math.sin(now * 0.003) * 0.25;
-    ctx.rotate(cSpin);
-    // Top pyramid
+  if (active) {
+    // 8. Pure Pixel-Art Levitating Blessing Crystal & Stepped Pixel Halo
+    const crystalBob = Math.round(Math.sin(now * 0.005) * 2);
+    const cy = y - 21 + crystalBob;
+
+    // Stepped 1:1 pixel aura around crystal (zero blurry gradient)
+    ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+    ctx.fillRect(x - 9, cy - 9, 18, 18);
+    ctx.fillStyle = 'rgba(110, 231, 183, 0.24)';
+    ctx.fillRect(x - 6, cy - 7, 12, 14);
+
+    // Crisp stepped pixel diamond crystal (10x16 silhouette with #064E3B rim)
+    ctx.fillStyle = '#064E3B';
+    ctx.fillRect(x - 1, cy - 9, 2, 18);
+    ctx.fillRect(x - 3, cy - 7, 6, 14);
+    ctx.fillRect(x - 5, cy - 4, 10, 8);
+
+    // Upper left bright facet
     ctx.fillStyle = '#A7F3D0';
-    ctx.beginPath();
-    ctx.moveTo(0, -9);
-    ctx.lineTo(6, -2);
-    ctx.lineTo(-6, -2);
-    ctx.closePath();
-    ctx.fill();
-    // Shaded side
+    ctx.fillRect(x - 1, cy - 7, 1, 7);
+    ctx.fillRect(x - 3, cy - 5, 2, 5);
+    ctx.fillRect(x - 4, cy - 3, 1, 3);
+    // Upper right mid-bright facet
     ctx.fillStyle = '#34D399';
-    ctx.beginPath();
-    ctx.moveTo(0, -9);
-    ctx.lineTo(6, -2);
-    ctx.lineTo(0, -2);
-    ctx.closePath();
-    ctx.fill();
-    // Bottom inverted pyramid
+    ctx.fillRect(x, cy - 7, 1, 7);
+    ctx.fillRect(x + 1, cy - 5, 2, 5);
+    ctx.fillRect(x + 3, cy - 3, 1, 3);
+    // Lower left emerald facet
+    ctx.fillStyle = '#10B981';
+    ctx.fillRect(x - 3, cy, 3, 4);
+    ctx.fillRect(x - 1, cy + 4, 1, 3);
+    // Lower right deep facet
     ctx.fillStyle = '#059669';
-    ctx.beginPath();
-    ctx.moveTo(0, 9);
-    ctx.lineTo(6, -2);
-    ctx.lineTo(-6, -2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#047857';
-    ctx.beginPath();
-    ctx.moveTo(0, 9);
-    ctx.lineTo(6, -2);
-    ctx.lineTo(0, -2);
-    ctx.closePath();
-    ctx.fill();
-    // Specular sparkle center
+    ctx.fillRect(x, cy, 3, 4);
+    ctx.fillRect(x, cy + 4, 1, 3);
+    // Specular pixel glint
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(-1, -3, 2, 2);
-    ctx.restore();
+    ctx.fillRect(x - 2, cy - 4, 2, 2);
 
-    // 4. Rotating Sacred Glyph Ring around Crystal
-    ctx.save();
-    ctx.translate(x, cy);
-    ctx.rotate(-now * 0.002);
-    ctx.strokeStyle = '#6EE7B7';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 14, 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    // 2 small orbiting holy motes
-    ctx.fillStyle = '#FDE047';
-    ctx.fillRect(13, -1, 2, 2);
-    ctx.fillRect(-15, -1, 2, 2);
-    ctx.restore();
+    // 2 orbiting 1:1 pixel star motes on isometric ellipse path
+    for (let m = 0; m < 2; m++) {
+      const ang = -now * 0.0024 + m * Math.PI;
+      const mx = Math.round(x + Math.cos(ang) * 12);
+      const my = Math.round(cy + Math.sin(ang) * 4);
+      ctx.fillStyle = '#FDE047';
+      ctx.fillRect(mx - 1, my, 3, 1);
+      ctx.fillRect(mx, my - 1, 1, 3);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(mx, my, 1, 1);
+    }
 
-    // 5. Interactive Prompt Badge
+    // 9. Crisp Pixel-Art Prompt Plaque
     ctx.save();
-    const font4 = '700 10px "JetBrains Mono", monospace';
+    const font4 = '700 10px "Pixelify Sans", monospace';
     ctx.font = font4;
     ctx.textAlign = 'center';
     const label = '[E] COMMUNE WITH SHRINE';
-    const tw = measureDecoTextCached(ctx, font4, label);
-    ctx.fillStyle = 'rgba(6, 44, 33, 0.9)';
-    ctx.fillRect(x - tw / 2 - 6, y - 44 + crystalBob, tw + 12, 16);
-    ctx.strokeStyle = '#34D399';
-    ctx.lineWidth = 1.2;
-    ctx.strokeRect(x - tw / 2 - 6, y - 44 + crystalBob, tw + 12, 16);
+    const tw = Math.ceil(measureDecoTextCached(ctx, font4, label));
+    const bx = Math.round(x - tw / 2 - 6);
+    const by = Math.round(y - 58 + crystalBob);
+    const bw = tw + 12;
+    const bh = 15;
+    ctx.fillStyle = '#021812';
+    ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    ctx.fillStyle = 'rgba(6, 44, 33, 0.94)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#34D399';
+    ctx.fillRect(bx, by, bw, 1);
+    ctx.fillRect(bx, by + bh - 1, bw, 1);
+    ctx.fillRect(bx, by, 1, bh);
+    ctx.fillRect(bx + bw - 1, by, 1, bh);
     ctx.fillStyle = '#A7F3D0';
-    ctx.fillText(label, x, y - 32 + crystalBob);
+    ctx.fillText(label, x, by + 11);
     ctx.restore();
-
   } else {
-    // ==============================================================
-    // USED / DEPLETED MYSTIC SHRINE
-    // ==============================================================
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.fillRect(x - 18, y + 6, 36, 6);
+    // Cooled cracked crystal shard resting on basin + gentle 2px incense wisps
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(x - 3, y - 15, 6, 4);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(x - 2, y - 16, 4, 3);
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(x - 1, y - 16, 1, 2);
 
-    ctx.fillStyle = '#1F2937';
-    ctx.fillRect(x - 18, y + 4, 36, 4);
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(x - 16, y + 1, 32, 4);
-
-    ctx.fillStyle = '#4B5563';
-    ctx.fillRect(x - 14, y - 10, 28, 12);
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(x - 12, y - 8, 24, 8);
-
-    // Pillars
-    ctx.fillStyle = '#374151';
-    ctx.fillRect(x - 15, y - 16, 5, 18);
-    ctx.fillRect(x + 10, y - 16, 5, 18);
-    ctx.fillStyle = '#4B5563';
-    ctx.fillRect(x - 14, y - 15, 3, 16);
-    ctx.fillRect(x + 11, y - 15, 3, 16);
-
-    // Extinguished chalice / stone basin
-    ctx.fillStyle = '#1F2937';
-    ctx.fillRect(x - 6, y - 14, 12, 4);
-    ctx.fillStyle = '#111827';
-    ctx.fillRect(x - 4, y - 13, 8, 2);
-
-    // Soft rising incense smoke
     for (let s = 0; s < 2; s++) {
       const st = (now * 0.0012 + s * 0.5) % 1;
-      const sx = x + Math.sin(now * 0.003 + s) * 4;
-      const sy = y - 15 - st * 18;
-      ctx.fillStyle = `rgba(156, 163, 175, ${0.4 * (1 - st)})`;
-      ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
+      const sx = x + Math.round(Math.sin(now * 0.003 + s) * 3);
+      const sy = y - 18 - Math.round(st * 18);
+      ctx.fillStyle = `rgba(156, 163, 175, ${0.42 * (1 - st)})`;
+      ctx.fillRect(sx, sy, 2, 2);
     }
   }
 }
@@ -708,37 +770,109 @@ export function drawDungeonProp(
   }
 
   if (prop.kind === 'crate') {
-    // Weathered pine storage crate with iron nails & cross-braces
-    ctx.fillStyle = 'rgba(0,0,0,0.38)';
-    ctx.fillRect(x - 11, y + 8, 22, 4);
+    // 2.5D Top-Down Pixel-Art Supply Crate with raised frame, overhang shadow, forged iron brackets & 3 deterministic builds
+    const variant = Math.abs(Math.round(prop.x * 7 + prop.y * 13)) % 3;
 
-    // Dark wood background
-    ctx.fillStyle = '#5A3825';
-    ctx.fillRect(x - 11, y - 11, 22, 20);
+    // Grounded contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.40)';
+    ctx.fillRect(x - 12, y + 7, 24, 5);
+    ctx.fillRect(x - 10, y + 12, 20, 1);
 
-    // Horizontal planks
-    ctx.fillStyle = '#825237';
-    ctx.fillRect(x - 10, y - 10, 20, 5);
-    ctx.fillRect(x - 10, y - 3, 20, 5);
-    ctx.fillRect(x - 10, y + 4, 20, 4);
+    // Outer 1px crisp dark timber silhouette
+    ctx.fillStyle = '#1A110B';
+    ctx.fillRect(x - 12, y - 13, 24, 23);
 
-    // Corner iron braces
-    ctx.fillStyle = '#4A4E69';
-    ctx.fillRect(x - 11, y - 11, 4, 4);
-    ctx.fillRect(x + 7, y - 11, 4, 4);
-    ctx.fillRect(x - 11, y + 5, 4, 4);
-    ctx.fillRect(x + 7, y + 5, 4, 4);
+    // 1) Top Lid Face (y-12 .. y-2)
+    // Raised outer wood frame rim
+    ctx.fillStyle = variant === 2 ? '#A47148' : '#9C6644';
+    ctx.fillRect(x - 11, y - 12, 22, 10);
+    // Top bevel highlight
+    ctx.fillStyle = '#C6936B';
+    ctx.fillRect(x - 11, y - 12, 22, 1);
+    ctx.fillRect(x - 11, y - 12, 1, 10);
 
-    // Diagonal support beam
-    ctx.fillStyle = '#6E452E';
-    for (let d = 0; d < 8; d++) {
-      ctx.fillRect(x - 8 + d * 2, y - 8 + d * 2, 2, 3);
+    // Recessed planked inner lid panel
+    ctx.fillStyle = '#6B3F26';
+    ctx.fillRect(x - 9, y - 10, 18, 7);
+    ctx.fillStyle = '#7E4C30';
+    ctx.fillRect(x - 9, y - 10, 18, 2);
+    ctx.fillRect(x - 9, y - 6, 18, 2);
+    // Plank seams
+    ctx.fillStyle = '#3E2315';
+    ctx.fillRect(x - 9, y - 8, 18, 1);
+    ctx.fillRect(x - 9, y - 4, 18, 1);
+
+    // 2) Lid Overhang Cast Shadow (3D lip separating top face & front wall)
+    ctx.fillStyle = '#2D180D';
+    ctx.fillRect(x - 11, y - 2, 22, 1);
+
+    // 3) Front Vertical Wall Face (y-1 .. y+8)
+    ctx.fillStyle = '#56321E';
+    ctx.fillRect(x - 11, y - 1, 22, 10);
+    // Front vertical wood slats
+    ctx.fillStyle = '#643B24';
+    ctx.fillRect(x - 8, y, 4, 8);
+    ctx.fillRect(x - 2, y, 4, 8);
+    ctx.fillRect(x + 4, y, 4, 8);
+    // Vertical slat grooves & bottom rim shadow
+    ctx.fillStyle = '#381F12';
+    ctx.fillRect(x - 3, y, 1, 8);
+    ctx.fillRect(x + 3, y, 1, 8);
+    ctx.fillRect(x - 11, y + 7, 22, 2);
+
+    // 4) Structural Bracing & Iron Hardware Variants
+    if (variant === 0) {
+      // Stepped diagonal cross-batten on lid + front brace
+      for (let d = 0; d < 7; d++) {
+        ctx.fillStyle = '#4A2B19';
+        ctx.fillRect(x - 8 + d * 2, y - 9 + d, 3, 2);
+        ctx.fillStyle = '#9C6644';
+        ctx.fillRect(x - 8 + d * 2, y - 10 + d, 3, 1);
+
+        ctx.fillStyle = '#3E2315';
+        ctx.fillRect(x - 7 + d * 2, y + 1 + d, 3, 2);
+        ctx.fillStyle = '#7E4C30';
+        ctx.fillRect(x - 7 + d * 2, y + d, 3, 1);
+      }
+    } else if (variant === 1) {
+      // Twin forged iron strapping bands wrapping over top & front + brass lock clasp
+      for (const sx of [x - 7, x + 4]) {
+        ctx.fillStyle = '#1E293B';
+        ctx.fillRect(sx, y - 12, 3, 21);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(sx + 1, y - 12, 1, 20);
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillRect(sx + 1, y - 12, 1, 1);
+        ctx.fillRect(sx + 1, y, 1, 1);
+      }
+      // Brass center clasp at front overhang
+      ctx.fillStyle = '#B45309';
+      ctx.fillRect(x - 2, y - 3, 4, 5);
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(x - 1, y - 2, 2, 3);
+    } else {
+      // Horizontal center reinforcement bar + ochre guild supply sigil
+      ctx.fillStyle = '#7E4C30';
+      ctx.fillRect(x - 10, y + 2, 20, 3);
+      ctx.fillStyle = '#9C6644';
+      ctx.fillRect(x - 10, y + 2, 20, 1);
+      ctx.fillStyle = '#3E2315';
+      ctx.fillRect(x - 10, y + 5, 20, 1);
+      // Ochre cargo mark on lid
+      ctx.fillStyle = '#D97706';
+      ctx.fillRect(x - 1, y - 8, 2, 3);
+      ctx.fillRect(x - 2, y - 7, 4, 1);
     }
 
-    // Iron rivets
-    ctx.fillStyle = '#C9ADA7';
-    ctx.fillRect(x - 10, y - 10, 1, 1);
-    ctx.fillRect(x + 9, y - 10, 1, 1);
+    // 5) Forged Iron Corner Brackets & Specular Rivets on all 4 visible corners
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(x - 11, y - 12, 3, 3);
+    ctx.fillRect(x + 8, y - 12, 3, 3);
+    ctx.fillRect(x - 11, y + 6, 3, 3);
+    ctx.fillRect(x + 8, y + 6, 3, 3);
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillRect(x - 10, y - 11, 1, 1);
+    ctx.fillRect(x + 9, y - 11, 1, 1);
     ctx.fillRect(x - 10, y + 7, 1, 1);
     ctx.fillRect(x + 9, y + 7, 1, 1);
 

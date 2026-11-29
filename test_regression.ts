@@ -14115,6 +14115,253 @@ async function runRegressionTests() {
     assert.ok(voiceSrc.includes('const mmY = isMobileScreen ? 52 : 74;'), 'VoiceHUD must track GameCanvas mobile minimap Y offset');
   });
 
+  await test('152. Dungeon Floor Transition Effect: Dark Curtain Fade, Entering Floor X Plate, Biome Themes & Descent SFX', async () => {
+    const introSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CinematicIntroOverlay.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const soundSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/sound.ts'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+
+    // 1. CinematicIntroOverlay implements 3-phase curtain transition, Entering Floor banner, all 10 biome themes, and Space/tap skip
+    assert.ok(
+      introSrc.includes("useState<'fadeIn' | 'hold' | 'fadeOut'>('fadeIn')"),
+      'Floor transition must animate through fadeIn -> hold -> fadeOut curtain phases'
+    );
+    assert.ok(introSrc.includes('ENTERING FLOOR {floor}'), 'Floor transition must display clear ENTERING FLOOR banner');
+    assert.ok(introSrc.includes('resolveFloorTheme') && introSrc.includes("wardengate") && introSrc.includes("catacombs"), 'Floor transition must theme all 10 dungeon biomes');
+    assert.ok(introSrc.includes('pointer-events-none duration-500'), 'Fade-out phase must release pointer events so players can move immediately');
+    assert.ok(introSrc.includes('if (e.repeat) return;'), 'Keyboard skip must ignore held key auto-repeat');
+
+    // 2. DungeonRunView synchronizes map.floor === currentFloor, remounts by transitionId key, and plays descent SFX
+    assert.ok(runViewSrc.includes('if (map.floor !== currentFloor || map.floor <= 0)'), 'DungeonRunView must synchronize map.floor and snapshot.floor before transitioning');
+    assert.ok(runViewSrc.includes('key={cinematicIntro.transitionId}'), 'Overlay must remount cleanly via transitionId key on floor changes');
+    assert.ok(runViewSrc.includes('sfx.playFloorTransition(map.floor, map.biome)'), 'DungeonRunView must trigger floor transition SFX');
+
+    // 3. SoundManager & index.css provide playFloorTransition & pixel-art transition keyframes
+    assert.ok(soundSrc.includes('public playFloorTransition(floor: number, biome?: string)'), 'SoundManager must define playFloorTransition');
+    assert.ok(
+      cssSrc.includes('@keyframes floorPlateReveal') &&
+        cssSrc.includes('@keyframes pixelSparkRise') &&
+        cssSrc.includes('.pixel-plaque') &&
+        cssSrc.includes('.pixel-banner-plaque'),
+      'index.css must define pixel plaque styles and stepped floor transition keyframes'
+    );
+
+    // 4. Both the Floor Transition Overlay and top-left Floor Title HUD use pure 16-bit pixel-art plaques & crispEdges SVG sprites
+    assert.ok(
+      introSrc.includes('pixel-banner-plaque') &&
+        introSrc.includes('shapeRendering="crispEdges"') &&
+        !introSrc.includes('radial-gradient') &&
+        !introSrc.includes('rotate-45'),
+      'CinematicIntroOverlay must render pure pixel-art stone plaques, crispEdges ornaments, and zero smooth radial/rotated CSS'
+    );
+    assert.ok(
+      runViewSrc.includes('pixel-plaque flex items-center') &&
+        runViewSrc.includes('FLOOR {snapshot.floor}:') &&
+        runViewSrc.includes('shapeRendering="crispEdges"'),
+      'DungeonRunView top-left floor title HUD must render inside a pixel-plaque with crispEdges emblem and Pixelify Sans'
+    );
+  });
+
+  await test('153. Compact 1:1 Stepped Pixel Torchlight Glow & Per-Torch Alpha Flicker', async () => {
+    const pixelWorldSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/pixelArtWorld.ts'), 'utf8');
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+
+    assert.ok(
+      pixelWorldSrc.includes('const size = 64;') &&
+        pixelWorldSrc.includes("ctx.fillStyle = 'rgba(255, 240, 170, 0.24)'") &&
+        pixelWorldSrc.includes("ctx.fillStyle = 'rgba(217, 119, 6, 0.02)'") &&
+        !pixelWorldSrc.includes('bayer4['),
+      'createSteppedTorchGlowCanvas must generate a clean 64x64 5-band stepped pixel glow without noisy dither holes'
+    );
+    assert.ok(
+      canvasSrc.includes("ctx.globalCompositeOperation = 'lighter';") &&
+        canvasSrc.includes('const glowHalf = torchGlowCanvas.width / 2;') &&
+        canvasSrc.includes('ctx.globalAlpha = Math.max(0.7, Math.min(1, flickerAlpha));') &&
+        canvasSrc.includes('const phase = t.x * 0.17 + t.y * 0.31;') &&
+        canvasSrc.includes('const tipShift = Math.sin(now * 0.018 + phase) > 0 ? 1 : 0;'),
+      'GameCanvas must draw torchGlowCanvas 1:1 unscaled with lighter blending, per-torch alpha flicker, and animated flame tip'
+    );
+  });
+
+  await test('154. 2.5D Pixel-Art Mystic Shrine Sanctum & 3-Variant Timber Crates (Zero Smooth Arcs/Rotations)', async () => {
+    const { drawMysticShrine, drawDungeonProp } = await import('./src/client/dungeonDecorations.ts');
+    const decoSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/dungeonDecorations.ts'), 'utf8');
+
+    assert.ok(
+      !decoSrc.includes('shrineRay') && !decoSrc.includes('shrineCrystalAura'),
+      'Shrine must no longer use smooth gradient sprites'
+    );
+
+    const makeTracker = () => {
+      let fillRects = 0;
+      let arcs = 0;
+      let rotates = 0;
+      const noop = () => {};
+      const ctx = {
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: () => { rotates++; },
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        arc: () => { arcs++; },
+        ellipse: () => { arcs++; },
+        fillRect: () => { fillRects++; },
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+        fillText: noop,
+        drawImage: noop,
+        measureText: (txt: string) => ({ width: txt.length * 6 }),
+        font: '',
+        textAlign: 'center',
+        textBaseline: 'middle',
+        fillStyle: '#fff',
+        strokeStyle: '#fff',
+        lineWidth: 1,
+        globalAlpha: 1,
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, stats: () => ({ fillRects, arcs, rotates }) };
+    };
+
+    const activeShrine = makeTracker();
+    drawMysticShrine(activeShrine.ctx, { id: 's_a', kind: 'shrine', x: 160, y: 160, opened: false, value: 0 }, 5000);
+    const activeStats = activeShrine.stats();
+    assert.ok(activeStats.fillRects >= 70, `Expected rich architectural pixel shrine fillRects (got ${activeStats.fillRects})`);
+    assert.strictEqual(activeStats.arcs, 0, 'Shrine must use pure stepped pixel shapes with zero smooth arcs/ellipses');
+    assert.strictEqual(activeStats.rotates, 0, 'Shrine crystal must use pure stepped pixels with zero canvas rotation');
+
+    const usedShrine = makeTracker();
+    drawMysticShrine(usedShrine.ctx, { id: 's_u', kind: 'shrine', x: 160, y: 160, opened: true, value: 0 }, 5000);
+    assert.ok(usedShrine.stats().fillRects >= 55, 'Depleted shrine must preserve full sanctum monument architecture');
+
+    for (let variantIdx = 0; variantIdx < 3; variantIdx++) {
+      const crateT = makeTracker();
+      drawDungeonProp(crateT.ctx, { id: `c_${variantIdx}`, kind: 'crate', x: 100 + variantIdx, y: 100, opened: false, value: 0 }, 5000);
+      assert.ok(crateT.stats().fillRects >= 25, `Crate variant ${variantIdx} must render 2.5D lid, front wall, overhang & hardware`);
+      assert.strictEqual(crateT.stats().arcs, 0);
+    }
+  });
+
+  await test('155. 2.5D Neighbor-Aware Dungeon Walls, Ashlar Courses, Floor Shadows & Fluted Pillars', async () => {
+    const { renderDungeonTileMap } = await import('./src/client/pixelArtWorld.ts');
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    assert.ok(canvasSrc.includes('renderDungeonTileMap(ctx, map, palette)'), 'GameCanvas must delegate dungeon maps to renderDungeonTileMap');
+
+    // Construct a 6x6 test dungeon room with enclosed wall core, south-facing front wall, side parapet walls, floor & pillar
+    const tiles = [
+      2, 2, 2, 2, 2, 2,
+      2, 2, 2, 2, 2, 2,
+      2, 1, 1, 1, 1, 2,
+      2, 1, 3, 1, 1, 2,
+      2, 1, 1, 1, 1, 2,
+      2, 2, 2, 2, 2, 2,
+    ];
+    let fillRects = 0;
+    let arcs = 0;
+    const noop = () => {};
+    const mockCtx = {
+      fillRect: () => { fillRects++; },
+      arc: () => { arcs++; },
+      ellipse: () => { arcs++; },
+      fillStyle: '#000',
+    } as unknown as CanvasRenderingContext2D;
+
+    renderDungeonTileMap(
+      mockCtx,
+      {
+        width: 6,
+        height: 6,
+        floor: 1,
+        seed: 101,
+        biome: 'catacombs',
+        biomeTitle: 'Catacombs',
+        tiles,
+        rooms: [],
+        portalPos: { x: 112, y: 112 },
+        portalActive: false,
+        torches: [],
+      },
+      {
+        voidBg: '#0E111B',
+        floorA: '#283044',
+        floorB: '#232A3C',
+        moss: '#2D4A5E',
+        wallTop: '#454F6B',
+        wallFace: '#202638',
+        pillar: '#5B688A',
+      }
+    );
+    const pixelWorldSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/pixelArtWorld.ts'), 'utf8');
+    assert.ok(
+      !pixelWorldSrc.includes('#05060A'),
+      'Dungeon walls must use harmonious biome stone shading instead of harsh black lines'
+    );
+    assert.ok(fillRects >= 140, `Expected detailed multi-course ashlar wall & pillar pixel fillRects (got ${fillRects})`);
+    assert.strictEqual(arcs, 0, 'Dungeon walls & pillars must render purely with crisp pixel rectangles');
+  });
+
+  await test('156. Multi-Slab Pixel Flagstone Floors, Room Architectural Inlays & Biome Floor Details', async () => {
+    const { renderDungeonTileMap } = await import('./src/client/pixelArtWorld.ts');
+
+    const w = 10;
+    const h = 10;
+    const tiles = new Array(w * h).fill(1);
+    for (let i = 0; i < w; i++) {
+      tiles[i] = 2;
+      tiles[(h - 1) * w + i] = 2;
+      tiles[i * w] = 2;
+      tiles[i * w + (w - 1)] = 2;
+    }
+
+    const runBiome = (biome: 'catacombs' | 'ember' | 'astral' | 'hymns', roomType: 'boss' | 'shrine' | 'treasure' | 'start') => {
+      let rects = 0;
+      let arcs = 0;
+      const mockCtx = {
+        fillRect: () => { rects++; },
+        arc: () => { arcs++; },
+        ellipse: () => { arcs++; },
+        fillStyle: '#000',
+      } as unknown as CanvasRenderingContext2D;
+      renderDungeonTileMap(
+        mockCtx,
+        {
+          width: w,
+          height: h,
+          floor: 2,
+          biome,
+          biomeTitle: biome,
+          seed: 77,
+          tiles,
+          rooms: [{ id: 1, x: 1, y: 1, w: 8, h: 8, cx: 4, cy: 4, type: roomType, cleared: false, discovered: true }],
+          portalPos: { x: 144, y: 144 },
+          portalActive: false,
+          torches: [],
+        },
+        {
+          voidBg: '#0E111B',
+          floorA: '#283044',
+          floorB: '#232A3C',
+          moss: '#2D4A5E',
+          wallTop: '#454F6B',
+          wallFace: '#202638',
+          pillar: '#5B688A',
+        }
+      );
+      assert.strictEqual(arcs, 0, `${biome}/${roomType} floors must remain 100% crisp pixel rectangles`);
+      return rects;
+    };
+
+    const rectsBoss = runBiome('ember', 'boss');
+    const rectsShrine = runBiome('catacombs', 'shrine');
+    const rectsTreasure = runBiome('hymns', 'treasure');
+    const rectsStart = runBiome('astral', 'start');
+    assert.ok(rectsBoss >= 500 && rectsShrine >= 500 && rectsTreasure >= 500 && rectsStart >= 500, 'Multi-slab room floors must render rich flagstone & inlay detail');
+  });
+
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);
   if (passed !== total) {
     throw new Error(`Some regression tests failed: ${passed}/${total}`);

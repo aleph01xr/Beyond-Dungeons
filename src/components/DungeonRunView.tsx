@@ -193,15 +193,19 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
     return () => window.clearTimeout(t);
   }, [partyNotice]);
 
-  // Cinematic Chapter & Floor Introductions
+  // Cinematic Chapter & Floor Introductions (synchronized to map.floor to prevent stale biome races)
   const [cinematicIntro, setCinematicIntro] = useState<{
+    transitionId: number;
     floor: number;
+    biome: string;
     biomeTitle: string;
+    difficulty: DifficultyTier;
     isInitialChapterEntry: boolean;
   } | null>(null);
 
-  const lastSeenFloorRef = useRef<number>(-1);
+  const lastSeenFloorRef = useRef<number>(0);
   const hasSeenChapter1Ref = useRef<boolean>(false);
+  const transitionSeqRef = useRef<number>(0);
 
   const currentFloor = snapshot.floor !== undefined ? snapshot.floor : map.floor;
   const isTavern =
@@ -212,31 +216,38 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
     map.biome === 'overworld';
 
   useEffect(() => {
-    if (currentFloor === 0 || isOpenWorld) {
-      // In Tavern Hub or Open World: do not show dungeon Chapter 1 intro
+    if (currentFloor === 0 || map.floor === 0 || isOpenWorld) {
+      // In Tavern Hub or Open World: reset chapter/floor transition trackers
       hasSeenChapter1Ref.current = false;
-      lastSeenFloorRef.current = currentFloor;
+      lastSeenFloorRef.current = 0;
       setCinematicIntro(null);
       return;
     }
 
-    if (currentFloor === 1 && !hasSeenChapter1Ref.current) {
-      hasSeenChapter1Ref.current = true;
-      lastSeenFloorRef.current = 1;
+    // Wait until DungeonMap and Snapshot agree on the floor so biomeTitle/biome always match the new level
+    if (map.floor !== currentFloor || map.floor <= 0) {
+      return;
+    }
+
+    if (map.floor !== lastSeenFloorRef.current) {
+      const prevFloor = lastSeenFloorRef.current;
+      lastSeenFloorRef.current = map.floor;
+      const isInitialChapterEntry = map.floor === 1 && !hasSeenChapter1Ref.current;
+      if (map.floor === 1) {
+        hasSeenChapter1Ref.current = true;
+      }
+      transitionSeqRef.current += 1;
+      sfx.playFloorTransition(map.floor, map.biome);
       setCinematicIntro({
-        floor: 1,
-        biomeTitle: map.biomeTitle || 'Highkeep Outer Bailey',
-        isInitialChapterEntry: true,
-      });
-    } else if (currentFloor > 1 && currentFloor !== lastSeenFloorRef.current) {
-      lastSeenFloorRef.current = currentFloor;
-      setCinematicIntro({
-        floor: currentFloor,
-        biomeTitle: map.biomeTitle || `Floor ${currentFloor}`,
-        isInitialChapterEntry: false,
+        transitionId: transitionSeqRef.current,
+        floor: map.floor,
+        biome: map.biome,
+        biomeTitle: map.biomeTitle || `Floor ${map.floor}`,
+        difficulty: snapshot.difficulty,
+        isInitialChapterEntry: isInitialChapterEntry && prevFloor <= 0,
       });
     }
-  }, [currentFloor, isOpenWorld, map.biomeTitle]);
+  }, [currentFloor, isOpenWorld, map.biome, map.biomeTitle, map.floor, snapshot.difficulty]);
 
   const handleDismissIntro = useCallback(() => {
     setCinematicIntro(null);
@@ -751,55 +762,101 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       />
 
       {/* Top Header HUD */}
-      <header className="pointer-events-none fixed top-0 inset-x-0 z-10 flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-5 py-1.5 sm:py-3 bg-gradient-to-b from-[#111219]/90 to-transparent pt-safe">
-        {/* Left: Floor, Biome, Seed */}
-        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2 text-[10px] sm:text-sm font-mono tabular-nums text-[#D4D2E0] min-w-0 shrink">
+      <header className="pointer-events-none fixed top-0 inset-x-0 z-10 flex items-center justify-between gap-1.5 sm:gap-2 px-1.5 sm:px-5 py-1.5 sm:py-2.5 pt-safe">
+        {/* Left: Pixel-Art Floor / Region Title Plaque */}
+        <div className="pointer-events-auto pixel-plaque flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 text-xs sm:text-sm font-display tabular-nums text-[#E4E2F0] min-w-0 shrink">
+          {/* Crisp 16x16 Pixel Mode Icon */}
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            shapeRendering="crispEdges"
+            className="pixelated shrink-0"
+            aria-hidden="true"
+          >
+            {isTavern ? (
+              <>
+                <rect x="4" y="3" width="7" height="2" fill="#FEF08A" />
+                <rect x="4" y="5" width="7" height="8" fill="#B45309" />
+                <rect x="5" y="6" width="5" height="6" fill="#D97706" />
+                <rect x="11" y="6" width="2" height="5" fill="#92400E" />
+                <rect x="4" y="13" width="7" height="1" fill="#78350F" />
+              </>
+            ) : isOpenWorld ? (
+              <>
+                <rect x="11" y="2" width="2" height="2" fill="#E2E8F0" />
+                <rect x="9" y="4" width="2" height="2" fill="#E2E8F0" />
+                <rect x="7" y="6" width="2" height="2" fill="#CBD5E1" />
+                <rect x="3" y="2" width="2" height="2" fill="#FCA5A5" />
+                <rect x="5" y="4" width="2" height="2" fill="#FCA5A5" />
+                <rect x="5" y="8" width="2" height="2" fill="#CBD5E1" />
+                <rect x="9" y="8" width="2" height="2" fill="#CBD5E1" />
+                <rect x="3" y="10" width="3" height="2" fill="#D9AA52" />
+                <rect x="10" y="10" width="3" height="2" fill="#D9AA52" />
+                <rect x="2" y="12" width="2" height="2" fill="#92400E" />
+                <rect x="12" y="12" width="2" height="2" fill="#92400E" />
+              </>
+            ) : (
+              <>
+                <rect x="6" y="1" width="4" height="2" fill="#FDE047" />
+                <rect x="5" y="3" width="6" height="3" fill="#F59E0B" />
+                <rect x="7" y="4" width="2" height="2" fill="#FFFBEB" />
+                <rect x="4" y="6" width="8" height="2" fill="#94A3B8" />
+                <rect x="5" y="8" width="6" height="5" fill="#55535F" />
+                <rect x="6" y="9" width="4" height="4" fill="#181722" />
+                <rect x="3" y="13" width="10" height="2" fill="#67647A" />
+              </>
+            )}
+          </svg>
+
           {isTavern ? (
             <>
-              <span className="font-display text-xs sm:text-base text-[#FCD34D] font-bold whitespace-nowrap flex items-center gap-1">
-                <span></span> Tavern
+              <span className="font-display text-xs sm:text-base text-[#FCD34D] font-bold tracking-wide whitespace-nowrap [text-shadow:2px_2px_0_#09080E]">
+                TAVERN
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="hidden sm:inline text-emerald-400 font-semibold text-xs">Hub</span>
+              <span className="hidden sm:inline text-emerald-400 font-bold text-xs tracking-wide [text-shadow:1px_1px_0_#09080E]">
+                HUB
+              </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="hidden sm:inline text-[#BDBACF]">
+              <span className="hidden sm:inline text-[#BDBACF] text-xs">
                 {snapshot.players.length} {snapshot.players.length === 1 ? 'Adventurer' : 'Adventurers'}
               </span>
             </>
           ) : isOpenWorld ? (
             <>
-              <span className="hidden sm:inline font-display text-base text-white font-semibold whitespace-nowrap">
-                {map.biomeTitle || 'Verdant Borderlands'}
+              <span className="hidden sm:inline font-display text-base text-white font-bold tracking-wide whitespace-nowrap [text-shadow:2px_2px_0_#09080E]">
+                {(map.biomeTitle || 'Verdant Borderlands').toUpperCase()}
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
               <span
-                className="hidden sm:inline font-semibold text-xs whitespace-nowrap"
+                className="hidden sm:inline font-bold text-xs whitespace-nowrap [text-shadow:1px_1px_0_#09080E]"
                 style={{ color: currentOverworldRegion?.accentColor || '#A7F3D0' }}
               >
-                {currentOverworldRegion?.name || 'Borderlands'}
+                {(currentOverworldRegion?.name || 'Borderlands').toUpperCase()}
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="text-[#FCA5A5] font-bold text-[10px] sm:text-xs whitespace-nowrap">
+              <span className="text-[#FCA5A5] font-bold text-[11px] sm:text-xs whitespace-nowrap [text-shadow:1px_1px_0_#09080E]">
                 <span className="sm:hidden">PVP</span>
                 <span className="hidden sm:inline">OPEN PVP</span>
               </span>
               <span aria-hidden="true" className="text-[#78768A]">·</span>
-              <span className="text-[#FCD34D] font-mono text-[10px] sm:text-xs font-bold whitespace-nowrap">
-                {me?.level >= MAX_LEVEL ? 'MAX' : `Lv.${me?.level || 1}`}
+              <span className="text-[#FCD34D] text-[11px] sm:text-xs font-bold whitespace-nowrap [text-shadow:1px_1px_0_#09080E]">
+                {me?.level >= MAX_LEVEL ? 'MAX' : `LV.${me?.level || 1}`}
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="hidden sm:inline text-[#BDBACF] whitespace-nowrap">
+              <span className="hidden sm:inline text-[#BDBACF] text-xs whitespace-nowrap">
                 {snapshot.players.length} Online
               </span>
               <span aria-hidden="true" className="hidden md:inline text-[#78768A]">·</span>
-              <span className="hidden md:inline text-[#FB7185] font-semibold whitespace-nowrap">
+              <span className="hidden md:inline text-[#FB7185] font-bold text-xs whitespace-nowrap">
                 PvP Kills {me?.kills || 0}
               </span>
               {activeOverworldFont && (
                 <>
                   <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
                   <span
-                    className={`hidden lg:inline font-mono tabular-nums font-semibold whitespace-nowrap ${
+                    className={`hidden lg:inline tabular-nums text-xs font-bold whitespace-nowrap ${
                       activeOverworldFont.ownerId === 'contested'
                         ? 'text-rose-400'
                         : 'text-amber-300'
@@ -815,26 +872,28 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
             </>
           ) : (
             <>
-              <span className="font-display text-[11px] sm:text-base text-white font-semibold flex items-center gap-1 leading-tight whitespace-nowrap">
-                <span className="hidden sm:inline">Floor {snapshot.floor}:</span>
-                <span className="sm:hidden font-bold">F{snapshot.floor}</span>
-                <span className="hidden sm:inline truncate max-w-none">{map.biomeTitle}</span>
+              <span className="font-display text-xs sm:text-base text-[#FDE68A] font-bold flex items-center gap-1.5 leading-none whitespace-nowrap tracking-wide [text-shadow:2px_2px_0_#09080E]">
+                <span className="hidden sm:inline">FLOOR {snapshot.floor}:</span>
+                <span className="sm:hidden">F{snapshot.floor}</span>
+                <span className="hidden sm:inline text-white truncate max-w-none">
+                  {map.biomeTitle.toUpperCase()}
+                </span>
               </span>
               <span aria-hidden="true" className="text-[#78768A]">·</span>
-              <span className="text-[#FCD34D] font-mono text-[10px] sm:text-xs font-bold whitespace-nowrap">
-                {me?.level >= MAX_LEVEL ? 'MAX' : `Lv.${me?.level || 1}`}
+              <span className="text-[#FCD34D] text-[11px] sm:text-xs font-bold whitespace-nowrap [text-shadow:1px_1px_0_#09080E]">
+                {me?.level >= MAX_LEVEL ? 'MAX' : `LV.${me?.level || 1}`}
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="hidden sm:inline">{snapshot.difficulty}</span>
+              <span className="hidden sm:inline text-xs text-[#C9C7D8] uppercase">{snapshot.difficulty}</span>
               <span aria-hidden="true" className="text-[#78768A]">·</span>
-              <span className="tabular-nums">{formatTime(snapshot.elapsedSec)}</span>
+              <span className="tabular-nums text-[11px] sm:text-xs text-[#E4E2F0]">{formatTime(snapshot.elapsedSec)}</span>
               {(snapshot.combatRoomsTotal ?? 0) > 0 && (
                 <>
                   <span aria-hidden="true" className="hidden md:inline text-[#78768A]">·</span>
                   <span
-                    className={`hidden md:inline font-mono tabular-nums ${
+                    className={`hidden md:inline tabular-nums text-xs ${
                       (snapshot.combatRoomsCleared ?? 0) >= (snapshot.combatRoomsTotal ?? 0)
-                        ? 'text-emerald-400 font-semibold'
+                        ? 'text-emerald-400 font-bold'
                         : 'text-[#BDBACF]'
                     }`}
                   >
@@ -845,7 +904,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               {(snapshot.guardiansRemaining ?? 0) > 0 && (
                 <>
                   <span aria-hidden="true" className="hidden md:inline text-[#78768A]">·</span>
-                  <span className="hidden md:inline font-mono tabular-nums text-amber-400 font-semibold">
+                  <span className="hidden md:inline tabular-nums text-xs text-amber-400 font-bold">
                     Guardians {snapshot.guardiansRemaining}
                   </span>
                 </>
@@ -853,21 +912,21 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               {snapshot.bossDefeated ? (
                 <>
                   <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                  <span className="hidden lg:inline font-mono text-emerald-400 font-semibold">
+                  <span className="hidden lg:inline text-xs text-emerald-400 font-bold">
                     Portal Open
                   </span>
                 </>
               ) : !snapshot.bossRoomCleared && (snapshot.bossWards ?? 0) === 0 && snapshot.floor > 0 ? (
                 <>
                   <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                  <span className="hidden lg:inline font-mono text-rose-400 font-semibold">
+                  <span className="hidden lg:inline text-xs text-rose-400 font-bold">
                     Boss Vulnerable
                   </span>
                 </>
               ) : (snapshot.bossWards ?? 0) > 0 ? (
                 <>
                   <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                  <span className="hidden lg:inline font-mono tabular-nums text-amber-300">
+                  <span className="hidden lg:inline tabular-nums text-xs text-amber-300 font-bold">
                     Wards {snapshot.bossWards}
                   </span>
                 </>
@@ -884,7 +943,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 return (
                   <>
                     <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                    <span className="hidden lg:inline font-mono text-[#93C5FD]">
+                    <span className="hidden lg:inline text-xs text-[#93C5FD]">
                       {parts.join(' / ')}
                     </span>
                   </>
@@ -2751,11 +2810,14 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
         />
       )}
 
-      {/* Cinematic Chapter I & Floor Intro Overlay */}
+      {/* Cinematic Chapter I & Floor Descent Transition Overlay */}
       {cinematicIntro && (
         <CinematicIntroOverlay
+          key={cinematicIntro.transitionId}
           floor={cinematicIntro.floor}
+          biome={cinematicIntro.biome}
           biomeTitle={cinematicIntro.biomeTitle}
+          difficulty={cinematicIntro.difficulty}
           isInitialChapterEntry={cinematicIntro.isInitialChapterEntry}
           onComplete={handleDismissIntro}
         />
