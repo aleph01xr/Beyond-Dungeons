@@ -210,6 +210,7 @@ export function inferDamageCategoryFromProjectileStyle(
   if (style === 'frost_lance') return 'frost';
   if (
     style === 'arcane' ||
+    style === 'astral_nova' ||
     style === 'voidorb' ||
     style === 'arcane_orb' ||
     style === 'arcane_barrage'
@@ -440,7 +441,7 @@ export const RELIC_CATALOG: RelicDef[] = [
     id: 'keen_arrowhead',
     name: 'Keen Arrowhead',
     category: 'Offense',
-    summary: '+20% Crit Chance (45% cap).',
+    summary: '+20% Crit Chance.',
     accent: '#DFC15E',
   },
   {
@@ -563,6 +564,26 @@ export interface OverworldRegion {
   accentColor: string;
 }
 
+export type DungeonDecalKind =
+  | 'crack_branch'
+  | 'crack_shatter'
+  | 'debris_rubble'
+  | 'debris_bones'
+  | 'debris_shards'
+  | 'cobweb_corner'
+  | 'cobweb_span';
+
+export interface DungeonDecal {
+  id: string;
+  roomId: number;
+  kind: DungeonDecalKind;
+  x: number;
+  y: number;
+  orientation: 0 | 1 | 2 | 3;
+  variant: number;
+  scale?: 1 | 2;
+}
+
 export interface DungeonMap {
   floor: number;
   seed: number;
@@ -575,6 +596,7 @@ export interface DungeonMap {
   torches: { x: number; y: number }[];
   portalPos: { x: number; y: number };
   portalActive: boolean;
+  decals?: DungeonDecal[];
   spawnPoints?: { x: number; y: number }[];
   regions?: OverworldRegion[];
 }
@@ -787,6 +809,7 @@ export interface ProjectileState {
     | 'frost_lance'
     | 'arcane_orb'
     | 'arcane_barrage'
+    | 'astral_nova'
     | 'cyclone_arrow';
   x: number;
   y: number;
@@ -817,7 +840,20 @@ export interface ProjectileState {
 
 export interface PropState {
   id: string;
-  kind: 'crate' | 'keg' | 'spike_trap' | 'chest' | 'relic_chest' | 'shrine' | 'coin' | 'potion' | 'warden_gate' | 'totem';
+  kind:
+    | 'crate'
+    | 'keg'
+    | 'spike_trap'
+    | 'flame_jet'
+    | 'poison_vent'
+    | 'arcane_snare'
+    | 'chest'
+    | 'relic_chest'
+    | 'shrine'
+    | 'coin'
+    | 'potion'
+    | 'warden_gate'
+    | 'totem';
   x: number;
   y: number;
   opened: boolean;
@@ -867,6 +903,8 @@ export interface FieldZoneState {
     | 'black_sun_burst'
     | 'galeburst_nova'
     | 'cinderflare_blast'
+    | 'runebound_blast'
+    | 'chronostar_blast'
     | 'seraphim_holy_burst'
     | 'sacred_retribution'
     | 'bulwark_dash_shockwave'

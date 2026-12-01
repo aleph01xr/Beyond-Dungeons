@@ -232,13 +232,12 @@ export function computePlayerCritChance(
     resolveEquippedWeaponForClass(p.heroClass, p.equippedWeapon)?.modifiers;
   const vMods = resolveEquippedVestmentForClass(p.heroClass, p.equippedVestment)?.modifiers;
   const relics = p.relics || [];
-  return Math.min(
-    0.45,
+  return (
     0.1 +
-      Math.max(0, p.dexterity || 0) * 0.003 +
-      (relics.includes('keen_arrowhead') ? 0.2 : 0) +
-      (wMods?.critChanceBonus || 0) +
-      (vMods?.critChanceBonus || 0)
+    Math.max(0, p.dexterity || 0) * 0.003 +
+    (relics.includes('keen_arrowhead') ? 0.2 : 0) +
+    (wMods?.critChanceBonus || 0) +
+    (vMods?.critChanceBonus || 0)
   );
 }
 
@@ -250,6 +249,102 @@ export function computePlayerCritMultiplier(
     weaponModsOverride ??
     resolveEquippedWeaponForClass(p.heroClass, p.equippedWeapon)?.modifiers;
   return CRIT_DAMAGE_MULTIPLIER + (wMods?.critMultBonus || 0);
+}
+
+export const ATTACK_SPEED_CAP_BONUS = 0.75; // +75% base Attack Speed cap (1.75x)
+export const ATTACK_SPEED_CAP_MULT = 1 + ATTACK_SPEED_CAP_BONUS;
+
+export interface PlayerAttackSpeedBreakdown {
+  rawBaseMult: number;
+  cappedBaseMult: number;
+  isBaseCapped: boolean;
+  momentumBonus: number;
+  crimsonFrenzyBonus: number;
+  hasteMult: number;
+  bypassMult: number;
+  effectiveMult: number;
+  frostbiteActive: boolean;
+  netMultWithStatuses: number;
+  attackSpeedBonusPct: number;
+  capPct: number;
+  bypassActive: boolean;
+  bypassSources: string[];
+}
+
+export function computePlayerAttackSpeedBreakdown(
+  p: Pick<
+    CombatPlayerSubject,
+    | 'heroClass'
+    | 'dexterity'
+    | 'floorBlessings'
+    | 'equippedWeapon'
+    | 'equippedVestment'
+    | 'rangerMomentum'
+    | 'crimsonFrenzyMs'
+    | 'hasteMs'
+    | 'statuses'
+  >,
+  weaponDefOverride?: WeaponDef | null
+): PlayerAttackSpeedBreakdown {
+  const swiftStacks = countFloorBlessingStacks(p.floorBlessings, 'swiftness');
+  const dexSpeedMult = (1 + Math.max(0, p.dexterity || 0) * 0.004) * (1 + swiftStacks * 0.08);
+  const wDef =
+    weaponDefOverride !== undefined
+      ? weaponDefOverride
+      : resolveEquippedWeaponForClass(p.heroClass, p.equippedWeapon);
+  const weaponAttackSpeedMult = wDef?.modifiers.attackSpeedMult ?? 1.0;
+  const vestmentAttackSpeedBonus =
+    resolveEquippedVestmentForClass(p.heroClass, p.equippedVestment)?.modifiers.attackSpeedBonus ||
+    0;
+
+  // Base attack speed (DEX, Swiftness blessings, weapon cadence, vestment flat bonus) is capped at +75% (1.75x)
+  const rawBaseMult = dexSpeedMult * weaponAttackSpeedMult * (1 + vestmentAttackSpeedBonus);
+  const cappedBaseMult = Math.min(ATTACK_SPEED_CAP_MULT, rawBaseMult);
+  const isBaseCapped = rawBaseMult > ATTACK_SPEED_CAP_MULT + 1e-6;
+
+  // Conditional sources can bypass the 75% Attack Speed cap:
+  // 1) Shadowweave Momentum (continuous unbroken movement)
+  // 2) Crimson Frenzy (Crimson War Axe active Tactical buff)
+  // 3) Active Haste Surge (Dash / Sanctified Pulse / War Font)
+  const momentumBonus =
+    resolveActiveVestmentPassive(p.heroClass, p.equippedVestment) === 'momentum' &&
+    (p.rangerMomentum || 0) > 0
+      ? (Math.min(ARMAMENT_TUNING.passives.momentum.cap, p.rangerMomentum || 0) /
+          ARMAMENT_TUNING.passives.momentum.cap) *
+        ARMAMENT_TUNING.passives.momentum.maxAttackSpeedBonusPct
+      : 0;
+  const crimsonFrenzyBonus = isCrimsonFrenzyActive(p)
+    ? ARMAMENT_TUNING.weapons.crimson.frenzyAttackSpeedBonusPct
+    : 0;
+  const hasHaste = (p.hasteMs || 0) > 0;
+  const hasteMult = hasHaste ? 1.25 : 1.0;
+
+  const bypassSources: string[] = [];
+  if (crimsonFrenzyBonus > 0) bypassSources.push('Crimson Frenzy');
+  if (momentumBonus > 0) bypassSources.push('Momentum');
+  if (hasHaste) bypassSources.push('Haste');
+
+  const bypassMult = (1 + momentumBonus + crimsonFrenzyBonus) * hasteMult;
+  const effectiveMult = cappedBaseMult * bypassMult;
+  const frostbiteActive = Boolean(p.statuses && p.statuses.some((s) => s.type === 'frostbite'));
+  const netMultWithStatuses = frostbiteActive ? effectiveMult / 1.25 : effectiveMult;
+
+  return {
+    rawBaseMult,
+    cappedBaseMult,
+    isBaseCapped,
+    momentumBonus,
+    crimsonFrenzyBonus,
+    hasteMult,
+    bypassMult,
+    effectiveMult,
+    frostbiteActive,
+    netMultWithStatuses,
+    attackSpeedBonusPct: Number(((netMultWithStatuses - 1) * 100).toFixed(1)),
+    capPct: Math.round(ATTACK_SPEED_CAP_BONUS * 100),
+    bypassActive: bypassSources.length > 0 && netMultWithStatuses > ATTACK_SPEED_CAP_MULT + 1e-6,
+    bypassSources,
+  };
 }
 
 export function computePlayerAttackSpeedMult(
@@ -265,31 +360,8 @@ export function computePlayerAttackSpeedMult(
   >,
   weaponDefOverride?: WeaponDef | null
 ): number {
-  const swiftStacks = countFloorBlessingStacks(p.floorBlessings, 'swiftness');
-  const dexSpeedMult = (1 + Math.max(0, p.dexterity || 0) * 0.004) * (1 + swiftStacks * 0.08);
-  const wDef =
-    weaponDefOverride !== undefined
-      ? weaponDefOverride
-      : resolveEquippedWeaponForClass(p.heroClass, p.equippedWeapon);
-  const weaponAttackSpeedMult = wDef?.modifiers.attackSpeedMult ?? 1.0;
-  const vestmentAttackSpeedBonus =
-    resolveEquippedVestmentForClass(p.heroClass, p.equippedVestment)?.modifiers.attackSpeedBonus ||
-    0;
-  const momentumBonus =
-    resolveActiveVestmentPassive(p.heroClass, p.equippedVestment) === 'momentum' &&
-    (p.rangerMomentum || 0) > 0
-      ? (Math.min(ARMAMENT_TUNING.passives.momentum.cap, p.rangerMomentum || 0) /
-          ARMAMENT_TUNING.passives.momentum.cap) *
-        ARMAMENT_TUNING.passives.momentum.maxAttackSpeedBonusPct
-      : 0;
-  const crimsonFrenzyBonus = isCrimsonFrenzyActive(p)
-    ? ARMAMENT_TUNING.weapons.crimson.frenzyAttackSpeedBonusPct
-    : 0;
-  return (
-    dexSpeedMult *
-    weaponAttackSpeedMult *
-    (1 + vestmentAttackSpeedBonus + momentumBonus + crimsonFrenzyBonus)
-  );
+  const bd = computePlayerAttackSpeedBreakdown(p, weaponDefOverride);
+  return bd.cappedBaseMult * (1 + bd.momentumBonus + bd.crimsonFrenzyBonus);
 }
 
 export function computePlayerAttackCooldownMs(
@@ -308,12 +380,8 @@ export function computePlayerAttackCooldownMs(
   weaponDefOverride?: WeaponDef | null
 ): number {
   const baseAttackCooldownMs = HERO_CLASSES[p.heroClass]?.attackCooldownMs || 400;
-  const atkSpeedMult = computePlayerAttackSpeedMult(p, weaponDefOverride);
-  let hasteFactor = ((p.hasteMs || 0) > 0 ? 0.8 : 1) / atkSpeedMult;
-  if (p.statuses && p.statuses.some((s) => s.type === 'frostbite')) {
-    hasteFactor *= 1.25;
-  }
-  return Math.max(100, Math.round(baseAttackCooldownMs * hasteFactor));
+  const bd = computePlayerAttackSpeedBreakdown(p, weaponDefOverride);
+  return Math.max(100, Math.round(baseAttackCooldownMs / Math.max(0.1, bd.netMultWithStatuses)));
 }
 
 export function computePlayerCdrBreakdown(

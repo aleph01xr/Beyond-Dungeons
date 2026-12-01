@@ -13,6 +13,17 @@ import type {
   HeroClassId,
   PlayerState,
 } from '../shared/types.ts';
+import {
+  drawPixelArc,
+  drawPixelChevron,
+  drawPixelConeSector,
+  drawPixelCornerBrackets,
+  drawPixelDisc,
+  drawPixelJaggedBolt,
+  drawPixelLine,
+  drawPixelOrientedRect,
+  drawPixelRing,
+} from './pixelSkillVfx.ts';
 
 function hexToRgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
@@ -31,13 +42,12 @@ function drawTargetBracket(
   color: string,
   now: number
 ): void {
-  const pulseR = r + 5 + Math.sin(now * 0.012) * 1.5;
+  const pulseStep = Math.sin(now * 0.012) > 0 ? 6 : 4;
+  const halfSpan = Math.round(r + pulseStep);
+  const armLen = Math.max(4, Math.min(8, Math.round(halfSpan * 0.42)));
   ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, y, pulseR, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.fillStyle = color;
+  drawPixelCornerBrackets(ctx, x, y, halfSpan, armLen, 2, 2);
   ctx.restore();
 }
 
@@ -85,81 +95,69 @@ export function drawAbilityTargetingIndicator(
     const actualDy = end.y - playerY;
     const actualLen = Math.hypot(actualDx, actualDy);
     const dirAngle = actualLen > 1 ? Math.atan2(actualDy, actualDx) : aim.aimAngle;
+    const cos = Math.cos(dirAngle);
+    const sin = Math.sin(dirAngle);
+    const perpX = -sin;
+    const perpY = cos;
 
     // Max dash range guide ring for variable-distance evasion dash
     if (spec.action === 'dash') {
-      ctx.save();
-      ctx.setLineDash([6, 6]);
-      ctx.strokeStyle = hexToRgba(primary, 0.28);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(playerX, playerY, spec.range, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      ctx.fillStyle = hexToRgba(primary, 0.3);
+      drawPixelRing(ctx, playerX, playerY, spec.range, 2, 2, 3, 3);
     }
 
-    // Trajectory corridor from player to collision-clamped landing point
-    ctx.save();
-    ctx.translate(playerX, playerY);
-    ctx.rotate(dirAngle);
-    const corridorHalfW = 11;
-    ctx.fillStyle = hexToRgba(primary, 0.2 * pulse);
-    ctx.fillRect(0, -corridorHalfW, actualLen, corridorHalfW * 2);
+    // Pixelated trajectory corridor from player to collision-clamped landing point
+    const corridorHalfW = 10;
+    const endPosX = playerX + cos * actualLen;
+    const endPosY = playerY + sin * actualLen;
+    if (actualLen > 4) {
+      ctx.fillStyle = hexToRgba(primary, 0.2 * pulse);
+      drawPixelOrientedRect(ctx, playerX, playerY, endPosX, endPosY, corridorHalfW, 2);
 
-    ctx.strokeStyle = hexToRgba(primary, 0.85);
-    ctx.lineWidth = 1.75;
-    ctx.beginPath();
-    ctx.moveTo(0, -corridorHalfW);
-    ctx.lineTo(actualLen, -corridorHalfW);
-    ctx.moveTo(0, corridorHalfW);
-    ctx.lineTo(actualLen, corridorHalfW);
-    ctx.stroke();
+      ctx.fillStyle = hexToRgba(primary, 0.88);
+      drawPixelLine(
+        ctx,
+        playerX + perpX * corridorHalfW,
+        playerY + perpY * corridorHalfW,
+        endPosX + perpX * corridorHalfW,
+        endPosY + perpY * corridorHalfW,
+        2,
+        2
+      );
+      drawPixelLine(
+        ctx,
+        playerX - perpX * corridorHalfW,
+        playerY - perpY * corridorHalfW,
+        endPosX - perpX * corridorHalfW,
+        endPosY - perpY * corridorHalfW,
+        2,
+        2
+      );
 
-    // Dashed center spine + animated chevrons
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = hexToRgba(secondary, 0.85);
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(actualLen, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
+      // Dashed center pixel spine + animated pixel chevrons
+      ctx.fillStyle = hexToRgba(secondary, 0.85);
+      drawPixelLine(ctx, playerX, playerY, endPosX, endPosY, 2, 2, 3, 2);
 
-    const step = 22;
-    const offset = ((now * 0.06) % step);
-    ctx.strokeStyle = hexToRgba(secondary, 0.9);
-    ctx.lineWidth = 2;
-    for (let d = 14 + offset; d < actualLen - 6; d += step) {
-      ctx.beginPath();
-      ctx.moveTo(d - 5, -5);
-      ctx.lineTo(d, 0);
-      ctx.lineTo(d - 5, 5);
-      ctx.stroke();
+      const step = 22;
+      const offset = (now * 0.06) % step;
+      ctx.fillStyle = hexToRgba(secondary, 0.95);
+      for (let d = 14 + offset; d < actualLen - 6; d += step) {
+        drawPixelChevron(ctx, playerX + cos * d, playerY + sin * d, dirAngle, 7, 2, 2);
+      }
     }
-    ctx.restore();
 
     // Bulwark Dash impact stun & shield wave rings at landing location
     if (spec.secondaryRadius && spec.secondaryRadius > spec.aoeRadius) {
-      ctx.save();
-      ctx.setLineDash([7, 5]);
-      ctx.strokeStyle = hexToRgba(secondary, 0.48);
-      ctx.lineWidth = 1.75;
-      ctx.beginPath();
-      ctx.arc(end.x, end.y, spec.secondaryRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      ctx.fillStyle = hexToRgba(secondary, 0.52);
+      drawPixelRing(ctx, end.x, end.y, spec.secondaryRadius, 2, 2, 4, 3);
     }
 
     if (spec.aoeRadius > 24) {
-      ctx.fillStyle = hexToRgba(primary, 0.14 * pulse);
-      ctx.beginPath();
-      ctx.arc(end.x, end.y, spec.aoeRadius, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = hexToRgba(primary, 0.15 * pulse);
+      drawPixelDisc(ctx, end.x, end.y, spec.aoeRadius, 4);
 
-      ctx.strokeStyle = hexToRgba(primary, 0.88);
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(end.x, end.y, spec.aoeRadius, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.fillStyle = hexToRgba(primary, 0.9);
+      drawPixelRing(ctx, end.x, end.y, spec.aoeRadius, 2, 2);
 
       for (const en of snap.enemies) {
         if (en.hp <= 0) continue;
@@ -177,101 +175,57 @@ export function drawAbilityTargetingIndicator(
       }
     }
 
-    // Landing destination marker
+    // Landing destination pixel marker
     ctx.fillStyle = hexToRgba(primary, 0.28);
-    ctx.strokeStyle = hexToRgba(secondary, 0.95);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(end.x, end.y, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
+    drawPixelDisc(ctx, end.x, end.y, 14, 2);
+    ctx.fillStyle = hexToRgba(secondary, 0.95);
+    drawPixelRing(ctx, end.x, end.y, 14, 2, 2);
     ctx.fillStyle = secondary;
-    ctx.beginPath();
-    ctx.arc(end.x, end.y, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    drawPixelDisc(ctx, end.x, end.y, 4, 2);
   } else if (spec.kind === 'cone_volley') {
     const offsets = spec.coneRayOffsets || [-0.28, -0.14, 0, 0.14, 0.28];
     const halfSpread = Math.abs(offsets[offsets.length - 1]) + 0.04;
     const minAng = aim.aimAngle - halfSpread;
     const maxAng = aim.aimAngle + halfSpread;
 
-    // Translucent cone sector
-    const grad = ctx.createRadialGradient(
-      playerX,
-      playerY,
-      16,
-      playerX,
-      playerY,
-      spec.range
-    );
-    grad.addColorStop(0, hexToRgba(primary, 0.22 * pulse));
-    grad.addColorStop(1, hexToRgba(primary, 0.04));
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(playerX, playerY);
-    ctx.arc(playerX, playerY, spec.range, minAng, maxAng);
-    ctx.closePath();
-    ctx.fill();
+    // Quantized 2-band pixel cone sector fill
+    ctx.fillStyle = hexToRgba(primary, 0.08 * pulse);
+    drawPixelConeSector(ctx, playerX, playerY, spec.range, minAng, maxAng, 4);
+    ctx.fillStyle = hexToRgba(primary, 0.14 * pulse);
+    drawPixelConeSector(ctx, playerX, playerY, spec.range * 0.55, minAng, maxAng, 4);
 
-    // Outer cone border & arc
-    ctx.strokeStyle = hexToRgba(primary, 0.72);
-    ctx.lineWidth = 1.75;
-    ctx.beginPath();
-    ctx.moveTo(
+    // Outer pixel cone borders & dashed arc
+    ctx.fillStyle = hexToRgba(primary, 0.78);
+    drawPixelLine(
+      ctx,
       playerX + Math.cos(minAng) * 16,
-      playerY + Math.sin(minAng) * 16
-    );
-    ctx.lineTo(
+      playerY + Math.sin(minAng) * 16,
       playerX + Math.cos(minAng) * spec.range,
-      playerY + Math.sin(minAng) * spec.range
+      playerY + Math.sin(minAng) * spec.range,
+      2,
+      2
     );
-    ctx.moveTo(
+    drawPixelLine(
+      ctx,
       playerX + Math.cos(maxAng) * 16,
-      playerY + Math.sin(maxAng) * 16
-    );
-    ctx.lineTo(
+      playerY + Math.sin(maxAng) * 16,
       playerX + Math.cos(maxAng) * spec.range,
-      playerY + Math.sin(maxAng) * spec.range
+      playerY + Math.sin(maxAng) * spec.range,
+      2,
+      2
     );
-    ctx.stroke();
+    drawPixelArc(ctx, playerX, playerY, spec.range, minAng, maxAng, 2, 2, 4, 3);
 
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.arc(playerX, playerY, spec.range, minAng, maxAng);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // 5 individual arrow trajectory lines + arrowheads
+    // 5 stepped arrow trajectory lines + pixel arrowheads
     for (const off of offsets) {
       const ang = aim.aimAngle + off;
       const sx = playerX + Math.cos(ang) * 16;
       const sy = playerY + Math.sin(ang) * 16;
       const tx = playerX + Math.cos(ang) * spec.range;
       const ty = playerY + Math.sin(ang) * spec.range;
-      ctx.strokeStyle = hexToRgba(secondary, off === 0 ? 0.92 : 0.65);
-      ctx.lineWidth = off === 0 ? 2.2 : 1.4;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(tx, ty);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Arrowhead tip
-      const headLen = 9;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(
-        tx - Math.cos(ang - 0.45) * headLen,
-        ty - Math.sin(ang - 0.45) * headLen
-      );
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(
-        tx - Math.cos(ang + 0.45) * headLen,
-        ty - Math.sin(ang + 0.45) * headLen
-      );
-      ctx.stroke();
+      ctx.fillStyle = hexToRgba(secondary, off === 0 ? 0.94 : 0.68);
+      drawPixelLine(ctx, sx, sy, tx, ty, 2, 2, 3, 2);
+      drawPixelChevron(ctx, tx - Math.cos(ang) * 3, ty - Math.sin(ang) * 3, ang, 10, 2, 2);
     }
 
     // Highlight enemies inside the volley cone
@@ -312,66 +266,60 @@ export function drawAbilityTargetingIndicator(
     const minAng = aim.aimAngle - halfSpread;
     const maxAng = aim.aimAngle + halfSpread;
 
-    const grad = ctx.createRadialGradient(
-      playerX,
-      playerY,
-      14,
-      playerX,
-      playerY,
-      spec.range
+    // Quantized stepped pixel cone bands (replaces smooth radial gradient)
+    ctx.fillStyle = hexToRgba(primary, 0.08 * pulse);
+    drawPixelConeSector(ctx, playerX, playerY, spec.range, minAng, maxAng, 4);
+    ctx.fillStyle = hexToRgba(secondary, 0.14 * pulse);
+    drawPixelConeSector(ctx, playerX, playerY, spec.range * 0.62, minAng, maxAng, 4);
+    ctx.fillStyle = hexToRgba(primary, 0.16 * pulse);
+    drawPixelConeSector(ctx, playerX, playerY, spec.range * 0.28, minAng, maxAng, 4);
+
+    // Cone edges & dashed outer pixel arc
+    ctx.fillStyle = hexToRgba(primary, 0.88);
+    drawPixelLine(
+      ctx,
+      playerX + Math.cos(minAng) * 14,
+      playerY + Math.sin(minAng) * 14,
+      playerX + Math.cos(minAng) * spec.range,
+      playerY + Math.sin(minAng) * spec.range,
+      2,
+      2
     );
-    grad.addColorStop(0, hexToRgba(primary, 0.28 * pulse));
-    grad.addColorStop(0.6, hexToRgba(secondary, 0.14 * pulse));
-    grad.addColorStop(1, hexToRgba(primary, 0.03));
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(playerX, playerY);
-    ctx.arc(playerX, playerY, spec.range, minAng, maxAng);
-    ctx.closePath();
-    ctx.fill();
+    drawPixelLine(
+      ctx,
+      playerX + Math.cos(maxAng) * 14,
+      playerY + Math.sin(maxAng) * 14,
+      playerX + Math.cos(maxAng) * spec.range,
+      playerY + Math.sin(maxAng) * spec.range,
+      2,
+      2
+    );
 
-    // Cone edges & arc
-    ctx.strokeStyle = hexToRgba(primary, 0.85);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(playerX + Math.cos(minAng) * 14, playerY + Math.sin(minAng) * 14);
-    ctx.lineTo(playerX + Math.cos(minAng) * spec.range, playerY + Math.sin(minAng) * spec.range);
-    ctx.moveTo(playerX + Math.cos(maxAng) * 14, playerY + Math.sin(maxAng) * 14);
-    ctx.lineTo(playerX + Math.cos(maxAng) * spec.range, playerY + Math.sin(maxAng) * spec.range);
-    ctx.stroke();
+    ctx.fillStyle = hexToRgba(secondary, 0.88);
+    drawPixelArc(ctx, playerX, playerY, spec.range, minAng, maxAng, 2, 2, 4, 3);
 
-    ctx.setLineDash([8, 5]);
-    ctx.strokeStyle = hexToRgba(secondary, 0.85);
-    ctx.beginPath();
-    ctx.arc(playerX, playerY, spec.range, minAng, maxAng);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Tactical cone interior accents (golden brace arcs for Bastion Counter, jagged arcs for Arcanist)
+    // Tactical cone interior accents
     if (player.heroClass === 'vanguard') {
       for (let arc = 0.45; arc <= 0.95; arc += 0.25) {
-        ctx.strokeStyle = hexToRgba(arc > 0.8 ? primary : secondary, 0.72);
-        ctx.lineWidth = arc > 0.8 ? 2.2 : 1.5;
-        ctx.beginPath();
-        ctx.arc(playerX, playerY, spec.range * arc, minAng, maxAng);
-        ctx.stroke();
+        ctx.fillStyle = hexToRgba(arc > 0.8 ? primary : secondary, 0.78);
+        drawPixelArc(ctx, playerX, playerY, spec.range * arc, minAng, maxAng, 2, 2);
       }
     } else {
       for (let r = 0; r < 3; r++) {
         const frac = r === 0 ? -0.55 : r === 1 ? 0 : 0.55;
         const rayAng = aim.aimAngle + frac * halfSpread;
-        ctx.strokeStyle = hexToRgba(r === 1 ? primary : secondary, r === 1 ? 0.85 : 0.6);
-        ctx.lineWidth = r === 1 ? 2 : 1.3;
-        ctx.beginPath();
-        ctx.moveTo(playerX + Math.cos(rayAng) * 18, playerY + Math.sin(rayAng) * 18);
-        for (let s = 1; s <= 5; s++) {
-          const d = (spec.range * s) / 5;
-          const j = s < 5 ? Math.sin(now * 0.02 + r * 5 + s * 2.7) * 9 : 0;
-          const px = playerX + Math.cos(rayAng) * d - Math.sin(rayAng) * j;
-          const py = playerY + Math.sin(rayAng) * d + Math.cos(rayAng) * j;
-          ctx.lineTo(px, py);
-        }
-        ctx.stroke();
+        drawPixelJaggedBolt(
+          ctx,
+          playerX + Math.cos(rayAng) * 18,
+          playerY + Math.sin(rayAng) * 18,
+          playerX + Math.cos(rayAng) * spec.range,
+          playerY + Math.sin(rayAng) * spec.range,
+          now,
+          r + 3,
+          8,
+          r === 1 ? 0.88 : 0.62,
+          2
+        );
       }
     }
 
@@ -417,59 +365,43 @@ export function drawAbilityTargetingIndicator(
       spec
     );
 
-    // Outer cast-range boundary ring around player
-    ctx.setLineDash([7, 6]);
-    ctx.strokeStyle = hexToRgba(primary, 0.36);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(playerX, playerY, spec.range, 0, Math.PI * 2);
-    ctx.stroke();
+    // Outer cast-range boundary pixel ring around player
+    ctx.fillStyle = hexToRgba(primary, 0.38);
+    drawPixelRing(ctx, playerX, playerY, spec.range, 2, 2, 4, 4);
 
-    // Dashed tether line from player to target center
+    // Dashed pixel tether line from player to target center
     if (target.distance > 6) {
-      ctx.strokeStyle = hexToRgba(secondary, 0.55);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(playerX, playerY);
-      ctx.lineTo(target.x, target.y);
-      ctx.stroke();
+      ctx.fillStyle = hexToRgba(secondary, 0.58);
+      drawPixelLine(ctx, playerX, playerY, target.x, target.y, 2, 2, 3, 3);
     }
-    ctx.setLineDash([]);
 
-    // Affected AoE ground zone circle
+    // Affected AoE ground zone pixel circle
     ctx.fillStyle = hexToRgba(primary, 0.18 * pulse);
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, spec.aoeRadius, 0, Math.PI * 2);
-    ctx.fill();
+    drawPixelDisc(ctx, target.x, target.y, spec.aoeRadius, 4);
 
-    ctx.strokeStyle = hexToRgba(primary, 0.92);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, spec.aoeRadius, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.fillStyle = hexToRgba(primary, 0.94);
+    drawPixelRing(ctx, target.x, target.y, spec.aoeRadius, 2, 2);
 
-    // Rotating inner rune ring
-    ctx.save();
-    ctx.translate(target.x, target.y);
-    ctx.rotate(now * 0.0014);
-    ctx.setLineDash([8, 6]);
-    ctx.strokeStyle = hexToRgba(secondary, 0.72);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, spec.aoeRadius * 0.72, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    // Rotating inner dashed pixel rune ring (via phaseBlocks, zero ctx.rotate)
+    ctx.fillStyle = hexToRgba(secondary, 0.78);
+    drawPixelRing(
+      ctx,
+      target.x,
+      target.y,
+      spec.aoeRadius * 0.72,
+      2,
+      2,
+      4,
+      3,
+      Math.floor(now * 0.012)
+    );
 
-    // Center reticle crosshair
-    ctx.strokeStyle = hexToRgba(secondary, 0.95);
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-8, 0);
-    ctx.lineTo(8, 0);
-    ctx.moveTo(0, -8);
-    ctx.lineTo(0, 8);
-    ctx.stroke();
-    ctx.restore();
+    // Center pixel reticle crosshair
+    const tx = Math.round(target.x / 2) * 2;
+    const ty = Math.round(target.y / 2) * 2;
+    ctx.fillStyle = hexToRgba(secondary, 0.95);
+    ctx.fillRect(tx - 8, ty - 1, 16, 2);
+    ctx.fillRect(tx - 1, ty - 8, 2, 16);
 
     // Highlight affected enemies / allies inside ground AoE
     const activeTac =
@@ -506,76 +438,48 @@ export function drawAbilityTargetingIndicator(
       }
     }
   } else if (spec.kind === 'self_aoe') {
-    // Self-centered AoE ring
-    ctx.fillStyle = hexToRgba(primary, 0.13 * pulse);
-    ctx.beginPath();
-    ctx.arc(playerX, playerY, spec.aoeRadius, 0, Math.PI * 2);
-    ctx.fill();
+    // Self-centered AoE pixel ring
+    ctx.fillStyle = hexToRgba(primary, 0.14 * pulse);
+    drawPixelDisc(ctx, playerX, playerY, spec.aoeRadius, 4);
 
-    ctx.strokeStyle = hexToRgba(primary, 0.88);
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(playerX, playerY, spec.aoeRadius, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.fillStyle = hexToRgba(primary, 0.9);
+    drawPixelRing(ctx, playerX, playerY, spec.aoeRadius, 2, 2);
 
-    // Inner rotating dashed ring
-    ctx.save();
-    ctx.translate(playerX, playerY);
-    ctx.rotate(-now * 0.001);
-    ctx.setLineDash([10, 7]);
-    ctx.strokeStyle = hexToRgba(secondary, 0.55);
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(0, 0, spec.aoeRadius * 0.86, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-    ctx.setLineDash([]);
+    // Inner counter-rotating dashed pixel ring
+    ctx.fillStyle = hexToRgba(secondary, 0.62);
+    drawPixelRing(
+      ctx,
+      playerX,
+      playerY,
+      spec.aoeRadius * 0.86,
+      2,
+      2,
+      5,
+      3,
+      Math.floor(-now * 0.01)
+    );
 
     // Arcanist Astral Nova 8-way starburst trajectory rays
     if (spec.radialRays && spec.radialRays > 0) {
+      ctx.fillStyle = hexToRgba(secondary, 0.8);
       for (let i = 0; i < spec.radialRays; i++) {
         const ang = (i * Math.PI * 2) / spec.radialRays;
         const sx = playerX + Math.cos(ang) * 14;
         const sy = playerY + Math.sin(ang) * 14;
         const tx = playerX + Math.cos(ang) * spec.aoeRadius;
         const ty = playerY + Math.sin(ang) * spec.aoeRadius;
-        ctx.strokeStyle = hexToRgba(secondary, 0.75);
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([6, 4]);
-        ctx.beginPath();
-        ctx.moveTo(sx, sy);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        const headLen = 8;
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(
-          tx - Math.cos(ang - 0.45) * headLen,
-          ty - Math.sin(ang - 0.45) * headLen
-        );
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(
-          tx - Math.cos(ang + 0.45) * headLen,
-          ty - Math.sin(ang + 0.45) * headLen
-        );
-        ctx.stroke();
+        drawPixelLine(ctx, sx, sy, tx, ty, 2, 2, 3, 2);
+        drawPixelChevron(ctx, tx - Math.cos(ang) * 3, ty - Math.sin(ang) * 3, ang, 8, 2, 2);
       }
     }
 
     // Secondary inner ring (Cleric Sanctified Pulse 135px Holy Sear inside 210px Heal)
     if (spec.secondaryRadius && spec.secondaryRadius > 0) {
       ctx.fillStyle = hexToRgba(secondary, 0.12 * pulse);
-      ctx.beginPath();
-      ctx.arc(playerX, playerY, spec.secondaryRadius, 0, Math.PI * 2);
-      ctx.fill();
+      drawPixelDisc(ctx, playerX, playerY, spec.secondaryRadius, 4);
 
-      ctx.strokeStyle = hexToRgba(secondary, 0.9);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(playerX, playerY, spec.secondaryRadius, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.fillStyle = hexToRgba(secondary, 0.92);
+      drawPixelRing(ctx, playerX, playerY, spec.secondaryRadius, 2, 2);
     }
 
     // Highlight affected enemies or allies
@@ -646,52 +550,49 @@ export function drawAbilityTargetingIndicator(
   } else if (spec.kind === 'line') {
     const lineLen = spec.range;
     const halfW = (spec.lineWidth ?? 20) / 2;
-
-    ctx.save();
-    ctx.translate(playerX, playerY);
-    ctx.rotate(aim.aimAngle);
+    const cos = Math.cos(aim.aimAngle);
+    const sin = Math.sin(aim.aimAngle);
+    const perpX = -sin;
+    const perpY = cos;
+    const startX = playerX + cos * 14;
+    const startY = playerY + sin * 14;
+    const endX = playerX + cos * lineLen;
+    const endY = playerY + sin * lineLen;
 
     ctx.fillStyle = hexToRgba(primary, 0.16 * pulse);
-    ctx.fillRect(14, -halfW, Math.max(20, lineLen - 14), halfW * 2);
+    drawPixelOrientedRect(ctx, startX, startY, endX, endY, halfW, 2);
 
-    ctx.strokeStyle = hexToRgba(primary, 0.85);
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(14, -halfW);
-    ctx.lineTo(lineLen, -halfW);
-    ctx.moveTo(14, halfW);
-    ctx.lineTo(lineLen, halfW);
-    ctx.stroke();
+    ctx.fillStyle = hexToRgba(primary, 0.88);
+    drawPixelLine(
+      ctx,
+      startX + perpX * halfW,
+      startY + perpY * halfW,
+      endX + perpX * halfW,
+      endY + perpY * halfW,
+      2,
+      2
+    );
+    drawPixelLine(
+      ctx,
+      startX - perpX * halfW,
+      startY - perpY * halfW,
+      endX - perpX * halfW,
+      endY - perpY * halfW,
+      2,
+      2
+    );
 
-    ctx.setLineDash([7, 5]);
-    ctx.strokeStyle = hexToRgba(secondary, 0.9);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(lineLen, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.fillStyle = hexToRgba(secondary, 0.9);
+    drawPixelLine(ctx, startX, startY, endX, endY, 2, 2, 3, 2);
 
     const step = 36;
     const offset = (now * 0.08) % step;
-    ctx.strokeStyle = hexToRgba(secondary, 0.9);
-    ctx.lineWidth = 2;
     for (let d = 24 + offset; d < lineLen - 10; d += step) {
-      ctx.beginPath();
-      ctx.moveTo(d - 5, -5);
-      ctx.lineTo(d, 0);
-      ctx.lineTo(d - 5, 5);
-      ctx.stroke();
+      drawPixelChevron(ctx, playerX + cos * d, playerY + sin * d, aim.aimAngle, 8, 2, 2);
     }
-
-    ctx.restore();
-
-    const endX = playerX + Math.cos(aim.aimAngle) * lineLen;
-    const endY = playerY + Math.sin(aim.aimAngle) * lineLen;
 
     if (spec.aoeRadius > 24 && (player.equippedScrollId === 'fireball' || spec.label === 'Cyclone Break')) {
       const isCyclone = spec.label === 'Cyclone Break';
-      // Snap AoE preview ring to first enemy along its path (plus carry distance for Cyclone Arrow)
       let blastX = endX;
       let blastY = endY;
       let closestHitDist = lineLen;
@@ -702,8 +603,8 @@ export function drawAbilityTargetingIndicator(
           if (d < closestHitDist) {
             closestHitDist = d;
             const carryDist = isCyclone ? Math.min(lineLen, d + 96) : d;
-            blastX = playerX + Math.cos(aim.aimAngle) * carryDist;
-            blastY = playerY + Math.sin(aim.aimAngle) * carryDist;
+            blastX = playerX + cos * carryDist;
+            blastY = playerY + sin * carryDist;
           }
         }
       }
@@ -715,36 +616,23 @@ export function drawAbilityTargetingIndicator(
             if (d < closestHitDist) {
               closestHitDist = d;
               const carryDist = isCyclone ? Math.min(lineLen, d + 96) : d;
-              blastX = playerX + Math.cos(aim.aimAngle) * carryDist;
-              blastY = playerY + Math.sin(aim.aimAngle) * carryDist;
+              blastX = playerX + cos * carryDist;
+              blastY = playerY + sin * carryDist;
             }
           }
         }
       }
       ctx.fillStyle = hexToRgba(primary, 0.14 * pulse);
-      ctx.beginPath();
-      ctx.arc(blastX, blastY, spec.aoeRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = hexToRgba(primary, 0.85);
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.arc(blastX, blastY, spec.aoeRadius, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      drawPixelDisc(ctx, blastX, blastY, spec.aoeRadius, 4);
+      ctx.fillStyle = hexToRgba(primary, 0.88);
+      drawPixelRing(ctx, blastX, blastY, spec.aoeRadius, 2, 2, 3, 2);
       if (isCyclone) {
-        ctx.save();
-        ctx.translate(blastX, blastY);
-        ctx.rotate(now * 0.008);
-        ctx.strokeStyle = hexToRgba(secondary, 0.82);
-        ctx.lineWidth = 1.6;
+        ctx.fillStyle = hexToRgba(secondary, 0.88);
+        const spinA = now * 0.008;
         for (let arm = 0; arm < 3; arm++) {
-          const a0 = (arm * Math.PI * 2) / 3;
-          ctx.beginPath();
-          ctx.arc(0, 0, spec.aoeRadius * 0.62, a0, a0 + 1.0);
-          ctx.stroke();
+          const a0 = spinA + (arm * Math.PI * 2) / 3;
+          drawPixelArc(ctx, blastX, blastY, spec.aoeRadius * 0.62, a0, a0 + 1.0, 2, 2);
         }
-        ctx.restore();
       }
     }
 
@@ -780,12 +668,17 @@ export function drawPrimaryAttackRangeIndicator(
   const strokeAlpha = engaged ? 0.2 : 0.1;
 
   ctx.save();
-  ctx.strokeStyle = `rgba(226, 232, 240, ${strokeAlpha})`;
-  ctx.lineWidth = engaged ? 1.25 : 1;
-  ctx.setLineDash([6, 9]);
-  ctx.beginPath();
-  ctx.arc(playerX, playerY, range, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  if (typeof ctx.fillRect === 'function') {
+    ctx.fillStyle = `rgba(226, 232, 240, ${strokeAlpha})`;
+    drawPixelRing(ctx, playerX, playerY, range, 2, 2, 3, 4);
+  } else {
+    ctx.strokeStyle = `rgba(226, 232, 240, ${strokeAlpha})`;
+    ctx.lineWidth = engaged ? 1.25 : 1;
+    ctx.setLineDash([6, 9]);
+    ctx.beginPath();
+    ctx.arc(playerX, playerY, range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.restore();
 }

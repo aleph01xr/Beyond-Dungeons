@@ -370,16 +370,6 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
                 <div className="stone-input p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="text-[#34D399] font-bold">Combat Projections Summary</div>
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 border"
-                      style={{
-                        color: stats.overallRank.color,
-                        borderColor: `${stats.overallRank.color}66`,
-                        backgroundColor: `${stats.overallRank.color}15`,
-                      }}
-                    >
-                      {stats.overallRank.label} ({stats.overallRank.score} PTS)
-                    </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs tabular-nums">
                     <div className="p-2 stone-plaque">

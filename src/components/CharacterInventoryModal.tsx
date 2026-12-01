@@ -103,9 +103,6 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
     syn.relicIds.every((id) => ownedRelics.includes(id))
   );
 
-  // Reassessed Class Performance Rating (role-calibrated D–S+ across Offense, Defense & Utility)
-  const overallRank = stats.overallRank;
-
   const handleEquipArmament = (slot: ArmamentSlot, itemId: string) => {
     sfx.playUiClick('confirm');
     onSendAdminCommand?.({ type: 'player:equip_armament', slot, itemId });
@@ -270,8 +267,8 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
             }`}
           >
             <span>Stats</span>
-            <span className="text-[10px] tabular-nums font-bold px-1.5 py-0.5 border border-[#353442] bg-[#181722]" style={{ color: overallRank.color }}>
-              {overallRank.label} · {stats.effectiveDps} DPS
+            <span className="text-[10px] tabular-nums font-bold px-1.5 py-0.5 border border-[#353442] bg-[#181722]" style={{ color: COMBAT_STAT_COLORS.dps }}>
+              {stats.effectiveDps} DPS
             </span>
           </button>
         </div>
@@ -1128,116 +1125,6 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
           {/* TAB 3: DETAILED STAT PROJECTIONS */}
           {activeTab === 'projections' && (
             <div className="space-y-6">
-              
-              {/* Reassessed Class Performance & Effective Combat Rating Banner */}
-              <div className="stone-plaque p-4 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <div className="text-[10px] font-mono uppercase text-[#A19FAF]">
-                      {heroDef.name} ({heroDef.roleBadge}) Performance Assessment · Rating {overallRank.score} PTS
-                    </div>
-                    <div className="flex items-baseline gap-3 mt-1 flex-wrap">
-                      <span className="text-2xl font-mono font-bold" style={{ color: overallRank.color }}>
-                        {stats.effectiveDps} <span className="text-xs font-normal text-[#A19FAF]">Eff. DPS / sec</span>
-                      </span>
-                      <span
-                        className="text-xs font-mono font-bold px-2.5 py-0.5 border"
-                        style={{
-                          color: overallRank.color,
-                          borderColor: `${overallRank.color}66`,
-                          backgroundColor: `${overallRank.color}15`,
-                        }}
-                      >
-                        {overallRank.label}
-                      </span>
-                      <span className="text-[11px] font-mono text-[#A19FAF]">
-                        (Primary: {stats.directDps}{stats.tacticalAbilityDps > 0 ? ` + Skill: ${stats.tacticalAbilityDps}` : ''}{stats.passiveCombatDps > 0 ? ` + Passive: ${stats.passiveCombatDps}` : ''}{stats.dotDpsContribution > 0 ? ` + DoT: ${stats.dotDpsContribution}` : ''})
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#A19FAF] mt-1 font-mono">
-                      Calibrated for {heroDef.role} performance across Offense ({stats.offenseRank.label}), Defense ({stats.defenseRank.label}), and Support/Utility ({stats.utilityRank.label}).
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 stone-input p-3 font-mono text-xs tabular-nums">
-                    <div>
-                      <span className="text-[#A19FAF] text-[10px] block uppercase">Dmg Mult</span>
-                      <span className="font-bold text-sm" style={{ color: COMBAT_STAT_COLORS.dps }}>{stats.damageMultiplier}x</span>
-                    </div>
-                    <div className="border-l border-[#353442] pl-4">
-                      <span className="text-[#A19FAF] text-[10px] block uppercase">Eff. HP</span>
-                      <span className="font-bold text-sm" style={{ color: COMBAT_STAT_COLORS.ehp }}>{stats.effectiveHp}</span>
-                    </div>
-                    <div className="border-l border-[#353442] pl-4">
-                      <span className="text-[#A19FAF] text-[10px] block uppercase">Crit Rate</span>
-                      <span className="font-bold text-sm" style={{ color: COMBAT_STAT_COLORS.crit }}>{stats.critChancePct}%</span>
-                    </div>
-                    <div className="border-l border-[#353442] pl-4">
-                      <span className="text-[#A19FAF] text-[10px] block uppercase">Atk CD</span>
-                      <span className="font-bold text-sm" style={{ color: COMBAT_STAT_COLORS.speed }}>{stats.attackCooldownMs}ms</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3-Pillar D–S+ Rank Breakdown */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
-                  <div className="stone-input p-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-[10px] uppercase text-[#A19FAF]">Offense</div>
-                      <div className="text-xs font-bold" style={{ color: COMBAT_STAT_COLORS.dps }}>{stats.effectiveDps} Eff. DPS</div>
-                    </div>
-                    <span
-                      className="text-[11px] font-bold px-2 py-0.5 border"
-                      style={{
-                        color: stats.offenseRank.color,
-                        borderColor: `${stats.offenseRank.color}66`,
-                        backgroundColor: `${stats.offenseRank.color}15`,
-                      }}
-                    >
-                      {stats.offenseRank.label}
-                    </span>
-                  </div>
-
-                  <div className="stone-input p-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-[10px] uppercase text-[#A19FAF]">Defense</div>
-                      <div className="text-xs font-bold" style={{ color: COMBAT_STAT_COLORS.ehp }}>{stats.effectiveHp} EHP</div>
-                    </div>
-                    <span
-                      className="text-[11px] font-bold px-2 py-0.5 border"
-                      style={{
-                        color: stats.defenseRank.color,
-                        borderColor: `${stats.defenseRank.color}66`,
-                        backgroundColor: `${stats.defenseRank.color}15`,
-                      }}
-                    >
-                      {stats.defenseRank.label}
-                    </span>
-                  </div>
-
-                  <div className="stone-input p-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-[10px] uppercase text-[#A19FAF]">Support &amp; Tempo</div>
-                      <div className="text-xs font-bold text-white">
-                        {stats.selfShieldPerSec > 0
-                          ? `${stats.healingPerSec} HP/s · ${stats.selfShieldPerSec} Shd/s`
-                          : `${stats.healingPerSec} HP/s · ${stats.cooldownReductionPct}% CDR`}
-                      </div>
-                    </div>
-                    <span
-                      className="text-[11px] font-bold px-2 py-0.5 border"
-                      style={{
-                        color: stats.utilityRank.color,
-                        borderColor: `${stats.utilityRank.color}66`,
-                        backgroundColor: `${stats.utilityRank.color}15`,
-                      }}
-                    >
-                      {stats.utilityRank.label}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
               {/* Grid of Stat Categories */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -1251,6 +1138,13 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                   </h3>
 
                   <div className="space-y-2 font-mono text-xs tabular-nums">
+                    <div className="flex items-center justify-between p-2 stone-input gap-2">
+                      <span className="text-[#A19FAF]">Effective DPS</span>
+                      <span className="font-bold text-right" style={{ color: COMBAT_STAT_COLORS.dps }}>
+                        {stats.effectiveDps}/s ({stats.damageMultiplier}x Dmg)
+                      </span>
+                    </div>
+
                     <div className="flex items-center justify-between p-2 stone-input">
                       <span className="text-[#A19FAF]">Primary ({stats.primaryStatName})</span>
                       <span className="font-bold" style={{ color: getPrimaryStatColor(stats.scalingAttribute) }}>
@@ -1318,20 +1212,20 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between p-2 stone-input">
+                    <div className="flex items-center justify-between p-2 stone-input gap-2">
                       <span className="text-[#A19FAF]">
                         {stats.isChargedWeapon ? 'Draw Cycle' : 'Attack Speed'}
                       </span>
-                      <span className="font-bold" style={{ color: COMBAT_STAT_COLORS.speed }}>
+                      <span className="font-bold text-right" style={{ color: COMBAT_STAT_COLORS.speed }}>
                         {stats.isChargedWeapon
-                          ? `${stats.effectiveAttackCycleMs} ms (${stats.attacksPerSecond}/s)`
-                          : `${stats.attackCooldownMs} ms (${stats.attacksPerSecond}/s)`}
+                          ? `${stats.effectiveAttackCycleMs} ms (${stats.attacksPerSecond}/s · ${stats.attackSpeedBonusPct >= 0 ? '+' : ''}${stats.attackSpeedBonusPct}% / ${stats.attackSpeedBypassActive ? `Overcap: ${stats.attackSpeedBypassSources.join(' + ')}` : `Cap ${stats.attackSpeedCapPct}%`})`
+                          : `${stats.attackCooldownMs} ms (${stats.attacksPerSecond}/s · ${stats.attackSpeedBonusPct >= 0 ? '+' : ''}${stats.attackSpeedBonusPct}% / ${stats.attackSpeedBypassActive ? `Overcap: ${stats.attackSpeedBypassSources.join(' + ')}` : `Cap ${stats.attackSpeedCapPct}%`})`}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between p-2 stone-input">
                       <span className="text-[#A19FAF]">Crit Chance</span>
-                      <span className="font-bold" style={{ color: COMBAT_STAT_COLORS.crit }}>{stats.critChancePct}% (Cap 45%)</span>
+                      <span className="font-bold" style={{ color: COMBAT_STAT_COLORS.crit }}>{stats.critChancePct}%</span>
                     </div>
 
                     <div className="flex items-center justify-between p-2 stone-input">

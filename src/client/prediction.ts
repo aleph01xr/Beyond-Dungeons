@@ -1,6 +1,7 @@
 import {
   computePlayerMoveSpeed,
   hasMovementInput,
+  moveWithCollision,
   stepPlayerMovement,
 } from '../shared/playerMovement.ts';
 import type {
@@ -43,6 +44,10 @@ export class LocalPredictionController {
   private predVy = 0;
   private errorOffsetX = 0;
   private errorOffsetY = 0;
+  private backstepVx = 0;
+  private backstepVy = 0;
+  private backstepMs = 0;
+  private backstepTotalMs = 0;
   private pendingSteps: PredictedMoveStep[] = [];
 
   public reset(): void {
@@ -55,7 +60,21 @@ export class LocalPredictionController {
     this.predVy = 0;
     this.errorOffsetX = 0;
     this.errorOffsetY = 0;
+    this.backstepVx = 0;
+    this.backstepVy = 0;
+    this.backstepMs = 0;
+    this.backstepTotalMs = 0;
     this.pendingSteps.length = 0;
+  }
+
+  public triggerBackstep(shotAngle: number, distancePx = 8, durationMs = 80): void {
+    if (!this.initialized || distancePx <= 0.5) return;
+    const safeDurMs = Math.max(40, durationMs);
+    const initSpeed = distancePx / ((safeDurMs / 1000) * 0.6);
+    this.backstepVx = -Math.cos(shotAngle) * initSpeed;
+    this.backstepVy = -Math.sin(shotAngle) * initSpeed;
+    this.backstepMs = safeDurMs;
+    this.backstepTotalMs = safeDurMs;
   }
 
   public getPosition(): { x: number; y: number } | null {
@@ -137,6 +156,10 @@ export class LocalPredictionController {
       this.predVy = 0;
       this.errorOffsetX = 0;
       this.errorOffsetY = 0;
+      this.backstepVx = 0;
+      this.backstepVy = 0;
+      this.backstepMs = 0;
+      this.backstepTotalMs = 0;
       this.pendingSteps.length = 0;
       return {
         x: this.predX,
@@ -240,6 +263,28 @@ export class LocalPredictionController {
         timeMs: nowMs,
         npcs,
       });
+      if (this.backstepMs > 0) {
+        const dtMs = dtSec * 1000;
+        const stepMs = Math.min(dtMs, this.backstepMs);
+        const stepSec = Math.min(dtSec, stepMs / 1000);
+        const ratio = this.backstepTotalMs > 0 ? this.backstepMs / this.backstepTotalMs : 0;
+        const decay = 0.2 + 0.8 * ratio;
+        moveWithCollision(
+          map,
+          props,
+          simEntity,
+          this.backstepVx * decay * stepSec,
+          this.backstepVy * decay * stepSec,
+          9,
+          npcs
+        );
+        this.backstepMs = Math.max(0, this.backstepMs - dtMs);
+        if (this.backstepMs <= 0) {
+          this.backstepVx = 0;
+          this.backstepVy = 0;
+          this.backstepTotalMs = 0;
+        }
+      }
       this.predX = simEntity.x;
       this.predY = simEntity.y;
       this.predVx = simEntity.vx;

@@ -19,6 +19,7 @@ import {
 import {
   computeEclipseChargeProfile,
   computePlayerAttackCooldownMs,
+  computePlayerAttackSpeedBreakdown,
   computePlayerCcTenacity,
   computePlayerCdrBreakdown,
   computePlayerCritChance,
@@ -106,6 +107,10 @@ export interface PlayerStatProjections {
   attackCooldownMs: number; // Recovery cooldown between attacks
   attacksPerSecond: number; // e.g. 3.42 attacks/sec (accounts for draw time on charged weapons)
   dexSpeedBonusPct: number;
+  attackSpeedBonusPct: number; // Net effective Attack Speed % (capped at 75% base, overcapped by Frenzy/Momentum/Haste)
+  attackSpeedCapPct: number;
+  attackSpeedBypassActive: boolean;
+  attackSpeedBypassSources: string[];
 
   // Critical Strike Stats
   critChancePct: number; // e.g. 34.0%
@@ -254,6 +259,7 @@ export function calculatePlayerStatProjections(p: PlayerState, floor = 1): Playe
   // 5. Attack Speed & Cadence (accounts for draw time on charged weapons)
   const baseAttackCooldownMs = def.attackCooldownMs;
   const dexSpeedBonusPct = Number((dex * 0.4).toFixed(1));
+  const atkSpeedBreakdown = computePlayerAttackSpeedBreakdown(p, weaponProfile.weaponDef);
   const attackCooldownMs = computePlayerAttackCooldownMs(p, weaponProfile.weaponDef);
   const effectiveAttackCycleMs = attackCooldownMs + chargeTimeMs;
   const attacksPerSecond = Number((1000 / effectiveAttackCycleMs).toFixed(2));
@@ -306,7 +312,7 @@ export function calculatePlayerStatProjections(p: PlayerState, floor = 1): Playe
     weaponMods.galeburstTriggerHits && weaponMods.galeburstDamageRatio
       ? weaponMods.galeburstDamageRatio / weaponMods.galeburstTriggerHits
       : 0;
-  const critRatio = critChancePct / 100;
+  const critRatio = Math.min(1, Math.max(0, critChancePct / 100));
   const avgDamagePerHit = scaledHitDamage * (1 - critRatio) + critHitDamage * critRatio;
   const totalPerShotDmg = avgDamagePerHit * (1 + extraProjectileFactor + galeburstFactor);
   const rawDirectDps = totalPerShotDmg * attacksPerSecond;
@@ -644,6 +650,10 @@ export function calculatePlayerStatProjections(p: PlayerState, floor = 1): Playe
     attackCooldownMs,
     attacksPerSecond,
     dexSpeedBonusPct,
+    attackSpeedBonusPct: atkSpeedBreakdown.attackSpeedBonusPct,
+    attackSpeedCapPct: atkSpeedBreakdown.capPct,
+    attackSpeedBypassActive: atkSpeedBreakdown.bypassActive,
+    attackSpeedBypassSources: atkSpeedBreakdown.bypassSources,
     critChancePct,
     baseCritChancePct,
     dexCritChancePct,

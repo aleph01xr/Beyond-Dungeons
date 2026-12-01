@@ -2605,16 +2605,6 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono uppercase text-[#FCD34D] font-bold">PROJECTIONS</span>
-                    <span
-                      className="text-[10px] font-mono font-bold px-1.5 py-0.5 border"
-                      style={{
-                        color: liveStats.overallRank.color,
-                        borderColor: `${liveStats.overallRank.color}66`,
-                        backgroundColor: `${liveStats.overallRank.color}15`,
-                      }}
-                    >
-                      {liveStats.overallRank.label}
-                    </span>
                   </div>
                   <button
                     type="button"

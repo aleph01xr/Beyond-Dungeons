@@ -6263,7 +6263,7 @@ async function runRegressionTests() {
 
     const projStacked = calculatePlayerStatProjections(stacked, 5);
     assert.strictEqual(projStacked.maxHp, stacked.maxHp, 'Projection maxHp with Bastion Pauldron must equal GameRoom maxHp');
-    assert.strictEqual(projStacked.critChancePct, 45.0, 'Crit chance must remain capped at 45.0%');
+    assert.strictEqual(projStacked.critChancePct, 63.0, 'Crit chance is uncapped (10% base + 30% DEX + 20% Keen + 3% Runebound = 63.0%)');
     assert.strictEqual(projStacked.faithCcTenacityPct, 30.0, '100 FTH grants 30.0% CC tenacity');
     // Arcanist base phys resist (0.05) + STR attr cap (0.15) + Runic Carapace (0.15) + Bastion (0.06) = 0.41 -> 41.0%
     assert.strictEqual(projStacked.physicalResistPct, 41.0, 'Physical resistance must combine base + capped 15% STR + Runic Carapace + Bastion');
@@ -14317,7 +14317,7 @@ async function runRegressionTests() {
       tiles[i * w + (w - 1)] = 2;
     }
 
-    const runBiome = (biome: 'catacombs' | 'ember' | 'astral' | 'hymns', roomType: 'boss' | 'shrine' | 'treasure' | 'start') => {
+    const runBiome = (biome: 'catacombs' | 'ember' | 'astral' | 'hymns' | 'reliquary' | 'scripture' | 'nave' | 'wardengate', roomType: 'boss' | 'shrine' | 'treasure' | 'start' | 'combat') => {
       let rects = 0;
       let arcs = 0;
       const mockCtx = {
@@ -14359,7 +14359,2118 @@ async function runRegressionTests() {
     const rectsShrine = runBiome('catacombs', 'shrine');
     const rectsTreasure = runBiome('hymns', 'treasure');
     const rectsStart = runBiome('astral', 'start');
-    assert.ok(rectsBoss >= 500 && rectsShrine >= 500 && rectsTreasure >= 500 && rectsStart >= 500, 'Multi-slab room floors must render rich flagstone & inlay detail');
+    const rectsScripture = runBiome('scripture', 'combat');
+    const rectsReliquary = runBiome('reliquary', 'start');
+    const rectsNave = runBiome('nave', 'boss');
+    const rectsWarden = runBiome('wardengate', 'boss');
+    assert.ok(
+      rectsBoss >= 500 &&
+        rectsShrine >= 500 &&
+        rectsTreasure >= 500 &&
+        rectsStart >= 500 &&
+        rectsScripture >= 400 &&
+        rectsReliquary >= 400 &&
+        rectsNave >= 500 &&
+        rectsWarden >= 500,
+      'Multi-slab room floors across all biomes must render rich flagstone & inlay detail'
+    );
+    const pixelWorldSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/pixelArtWorld.ts'), 'utf8');
+    assert.ok(!pixelWorldSrc.includes('ctx.fillRect(px + 14, py + 8, 4, 16)'), 'Hymns cross floor pattern must be removed');
+    assert.ok(!pixelWorldSrc.includes('ctx.fillRect(px + 12, py + 8, 2, 10)'), 'Scripture cross floor pattern must be removed');
+    assert.ok(!pixelWorldSrc.includes('(tx + ty) % 3 === 0'), 'Nave/WardenGate repeating diagonal stripe lines must be removed');
+    assert.ok(!pixelWorldSrc.includes('ctx.fillRect(px + 6, py + 10, 12, 2)'), 'Scripture parallel tablet floor lines must be removed');
+    assert.ok(!pixelWorldSrc.includes('ctx.fillRect(px + 8, py + 16, 16, 2)'), 'Hymns parallel floor lines must be removed');
+    assert.ok(pixelWorldSrc.includes('drawDungeonDecalPixel(ctx, decal, map.biome, palette)'), 'Procedural floor cracks, debris & cobwebs must remain active');
+  });
+
+  await test('157. 16-Bit Pixel-Art Tactical Skills, Ultimates, Armament Zones, Beam & Aiming Indicators', async () => {
+    const {
+      drawTacticalSkillZonePixel,
+      drawDisintegrationBeamPixel,
+      drawClericPulseWavePixel,
+      TACTICAL_PIXEL_ZONE_KINDS,
+    } = await import('./src/client/pixelSkillVfx.ts');
+    const { drawAbilityTargetingIndicator, drawPrimaryAttackRangeIndicator } = await import('./src/client/abilityIndicator.ts');
+
+    const createStrictPixelTracker = () => {
+      let fillRects = 0;
+      let arcCalls = 0;
+      let rotateCalls = 0;
+      let radialGradCalls = 0;
+      let lineDashCalls = 0;
+      const noop = () => {};
+      const ctx = {
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: () => { rotateCalls++; },
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        arc: () => { arcCalls++; },
+        ellipse: () => { arcCalls++; },
+        fill: noop,
+        stroke: noop,
+        fillRect: () => { fillRects++; },
+        strokeRect: noop,
+        drawImage: noop,
+        setLineDash: () => { lineDashCalls++; },
+        createRadialGradient: () => {
+          radialGradCalls++;
+          return { addColorStop: noop };
+        },
+        fillStyle: '#fff',
+        strokeStyle: '#fff',
+        lineWidth: 1,
+        globalAlpha: 1,
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, stats: () => ({ fillRects, arcCalls, rotateCalls, radialGradCalls, lineDashCalls }) };
+    };
+
+    const tacticalKinds = [
+      'aegis_dome',
+      'solar_beacon',
+      'chrono_well',
+      'star_rift',
+      'arcane_meteor',
+      'chain_lightning_arc',
+      'sunforged_shockwave',
+      'stormbreaker_slam',
+      'bastion_counter_cleave',
+      'cyclone_break',
+      'black_sun_zone',
+      'black_sun_burst',
+      'galeburst_nova',
+      'cinderflare_blast',
+      'seraphim_holy_burst',
+      'sacred_retribution',
+      'bulwark_dash_shockwave',
+      'frost_volley_cone',
+      'sanctified_pulse_wave',
+      'fireball_burn',
+    ] as const;
+
+    const allPixelKinds = [...tacticalKinds, 'acid_pool', 'seismic_ring', 'void_sigil'] as const;
+    for (const kind of tacticalKinds) {
+      assert.ok(TACTICAL_PIXEL_ZONE_KINDS.has(kind), `${kind} must be registered in TACTICAL_PIXEL_ZONE_KINDS`);
+    }
+
+    for (const kind of allPixelKinds) {
+      const t = createStrictPixelTracker();
+      const ok = drawTacticalSkillZonePixel(
+        t.ctx,
+        {
+          id: `z_${kind}`,
+          kind,
+          x: 240,
+          y: 240,
+          radius: 120,
+          width: 140,
+          angle: 0.45,
+          coneHalfAngleRad: 0.56,
+          ttlMs: 350,
+          maxTtlMs: 600,
+          ownerId: 'p1',
+          chainPoints: [{ x: 240, y: 240 }, { x: 310, y: 265 }, { x: 340, y: 215 }],
+        },
+        12500
+      );
+      const st = t.stats();
+      assert.strictEqual(ok, true, `${kind} must render via drawTacticalSkillZonePixel`);
+      assert.ok(st.fillRects >= 20, `${kind} must emit crisp pixel fillRect blocks (got ${st.fillRects})`);
+      assert.strictEqual(st.arcCalls, 0, `${kind} must not use smooth ctx.arc/ellipse`);
+      assert.strictEqual(st.rotateCalls, 0, `${kind} must not use smooth ctx.rotate`);
+      assert.strictEqual(st.radialGradCalls, 0, `${kind} must not use smooth createRadialGradient`);
+      assert.strictEqual(st.lineDashCalls, 0, `${kind} must not use smooth setLineDash`);
+    }
+
+    // Disintegration channel beam & Cleric passive pulse
+    const beamT = createStrictPixelTracker();
+    drawDisintegrationBeamPixel(beamT.ctx, 200, 200, 0.35, 320, 42, false, 12500);
+    const beamSt = beamT.stats();
+    assert.ok(beamSt.fillRects >= 80, 'Disintegration beam must render rich stepped pixel plasma bands & helices');
+    assert.strictEqual(beamSt.arcCalls, 0);
+    assert.strictEqual(beamSt.rotateCalls, 0);
+
+    const pulseT = createStrictPixelTracker();
+    drawClericPulseWavePixel(pulseT.ctx, 200, 200, 90, 0.65);
+    assert.ok(pulseT.stats().fillRects >= 40 && pulseT.stats().arcCalls === 0, 'Cleric pulse must be pure pixel blocks');
+
+    // Targeting indicators across all classes & actions (dash, cone, cone_volley, ground_aoe, self_aoe, line)
+    const map: any = {
+      width: 20,
+      height: 20,
+      floor: 1,
+      seed: 1,
+      biome: 'catacombs',
+      biomeTitle: 'Catacombs',
+      tiles: new Array(400).fill(1),
+      rooms: [],
+      portalPos: { x: 320, y: 320 },
+      portalActive: false,
+      torches: [],
+    };
+    const baseSnap: any = {
+      players: [],
+      enemies: [{ id: 'e1', kind: 'skeleton', x: 260, y: 220, hp: 50, maxHp: 50, radius: 14 }],
+      props: [],
+      npcs: [],
+      zones: [],
+      projectiles: [],
+      pvpEnabled: false,
+    };
+    const cases: Array<{ heroClass: 'vanguard' | 'ranger' | 'arcanist' | 'cleric'; action: 'dash' | 'tactical' | 'ult'; equippedScrollId?: string }> = [
+      { heroClass: 'vanguard', action: 'tactical' },
+      { heroClass: 'vanguard', action: 'ult' },
+      { heroClass: 'ranger', action: 'tactical' },
+      { heroClass: 'ranger', action: 'dash' },
+      { heroClass: 'arcanist', action: 'tactical', equippedScrollId: 'fireball' },
+      { heroClass: 'arcanist', action: 'tactical', equippedScrollId: 'chain_lightning' },
+      { heroClass: 'arcanist', action: 'ult' },
+      { heroClass: 'cleric', action: 'tactical' },
+      { heroClass: 'cleric', action: 'ult' },
+    ];
+    for (const c of cases) {
+      const indT = createStrictPixelTracker();
+      drawAbilityTargetingIndicator(
+        indT.ctx,
+        map,
+        baseSnap,
+        {
+          id: 'p1',
+          username: 'Hero',
+          heroClass: c.heroClass,
+          x: 200,
+          y: 200,
+          equippedScrollId: c.equippedScrollId,
+          equippedWeapon: undefined,
+        } as any,
+        200,
+        200,
+        { action: c.action, source: 'mouse', aimAngle: 0.2, magnitude: 0.8, aimDistance: 120, cancelled: false },
+        12500
+      );
+      const ist = indT.stats();
+      assert.ok(ist.fillRects >= 25, `Aim indicator ${c.heroClass}/${c.action} must draw stepped pixel geometry`);
+      assert.strictEqual(ist.arcCalls, 0, `Aim indicator ${c.heroClass}/${c.action} must have 0 smooth arcs`);
+      assert.strictEqual(ist.rotateCalls, 0, `Aim indicator ${c.heroClass}/${c.action} must have 0 smooth rotations`);
+      assert.strictEqual(ist.radialGradCalls, 0, `Aim indicator ${c.heroClass}/${c.action} must have 0 radial gradients`);
+    }
+
+    const rangeT = createStrictPixelTracker();
+    drawPrimaryAttackRangeIndicator(rangeT.ctx, 200, 200, 'ranger', false, false);
+    assert.ok(rangeT.stats().fillRects >= 20 && rangeT.stats().arcCalls === 0);
+  });
+
+  await test('158. Procedural Room Decorative Pixel-Art Decals: Cracks, Debris, Bones, Shards & Cobwebs', async () => {
+    const { generateDungeonFloor } = await import('./src/server/dungeonGenerator.ts');
+    const { renderDungeonTileMap, drawDungeonDecalPixel } = await import('./src/client/pixelArtWorld.ts');
+
+    const floorsToCheck = [1, 2, 3, 5, 6];
+    const palette = {
+      voidBg: '#0E111B',
+      floorA: '#283044',
+      floorB: '#232A3C',
+      moss: '#2D4A5E',
+      wallTop: '#454F6B',
+      wallFace: '#202638',
+      pillar: '#5B688A',
+    };
+
+    for (const fl of floorsToCheck) {
+      const resA = generateDungeonFloor(fl, 424242, 'Normal', 2);
+      const resB = generateDungeonFloor(fl, 424242, 'Normal', 2);
+
+      assert.ok(Array.isArray(resA.map.decals) && resA.map.decals.length >= 25, `Floor ${fl} must inject procedural decals across rooms`);
+      assert.deepStrictEqual(resA.map.decals, resB.map.decals, `Floor ${fl} decals must be seed-deterministic`);
+
+      const kinds = new Set(resA.map.decals!.map((d) => d.kind));
+      assert.ok(kinds.has('crack_branch'), `Floor ${fl} must include cracked floor textures`);
+      assert.ok(kinds.has('debris_rubble'), `Floor ${fl} must include fallen masonry rubble`);
+      assert.ok(kinds.has('cobweb_corner'), `Floor ${fl} must include corner cobwebs`);
+
+      // Verify decals only land on walkable floor tiles (code === 1) within map bounds
+      const roomIdsWithDecals = new Set<number>();
+      for (const d of resA.map.decals!) {
+        assert.ok(d.x >= 0 && d.x < resA.map.width && d.y >= 0 && d.y < resA.map.height, 'Decal coords must be inside map bounds');
+        assert.strictEqual(resA.map.tiles[d.y * resA.map.width + d.x], 1, `Decal ${d.id} (${d.kind}) must sit on walkable floor tile`);
+        if (d.roomId >= 0) roomIdsWithDecals.add(d.roomId);
+      }
+      assert.ok(roomIdsWithDecals.size >= Math.min(4, resA.map.rooms.length), `Floor ${fl} must decorate multiple generated rooms`);
+    }
+
+    // Verify rendering decals adds fillRect detail without smooth arcs or #05060A
+    const sampleFloor = generateDungeonFloor(2, 98765, 'Normal', 1);
+    const countMapRects = (withDecals: boolean) => {
+      let rects = 0;
+      let arcs = 0;
+      const ctx = {
+        fillRect: () => { rects++; },
+        arc: () => { arcs++; },
+        ellipse: () => { arcs++; },
+        fillStyle: '#000',
+      } as unknown as CanvasRenderingContext2D;
+      renderDungeonTileMap(
+        ctx,
+        withDecals ? sampleFloor.map : { ...sampleFloor.map, decals: [] },
+        palette
+      );
+      assert.strictEqual(arcs, 0, 'Dungeon map + decals must use 0 smooth arcs/ellipses');
+      return rects;
+    };
+
+    const bareRects = countMapRects(false);
+    const decoratedRects = countMapRects(true);
+    assert.ok(
+      decoratedRects > bareRects + 200,
+      `Expected procedural decals to add substantial pixel detail (bare=${bareRects}, decorated=${decoratedRects})`
+    );
+
+    // Direct test across every decal kind & orientation
+    const allKinds = [
+      'crack_branch',
+      'crack_shatter',
+      'debris_rubble',
+      'debris_bones',
+      'debris_shards',
+      'cobweb_corner',
+      'cobweb_span',
+    ] as const;
+    for (const kind of allKinds) {
+      let rects = 0;
+      let arcs = 0;
+      const ctx = {
+        fillRect: () => { rects++; },
+        arc: () => { arcs++; },
+        ellipse: () => { arcs++; },
+        fillStyle: '#000',
+      } as unknown as CanvasRenderingContext2D;
+      drawDungeonDecalPixel(
+        ctx,
+        { id: `t_${kind}`, roomId: 1, kind, x: 4, y: 4, orientation: 1, variant: 2, scale: 2 },
+        'catacombs',
+        palette
+      );
+      assert.ok(rects >= 8 && arcs === 0, `Decal kind ${kind} must render pure pixel rectangles`);
+    }
+  });
+
+  await test('159. Towering Multi-Species Overworld Trees (> Player Height) & 2.5D Canopy Occlusion', async () => {
+    const { generateOpenWorldMap } = await import('./src/server/overworldGenerator.ts');
+    const {
+      resolveOverworldTreeMeta,
+      drawOverworldTreePixel,
+      drawOverworldTreeCanopyForeground,
+    } = await import('./src/client/pixelArtWorld.ts');
+
+    const gen = generateOpenWorldMap(909);
+    const seenSpecies = new Set<string>();
+    const seenTones = new Set<string>();
+    const sampleTileBySpecies = new Map<string, { tx: number; ty: number }>();
+
+    for (let ty = 0; ty < gen.map.height; ty++) {
+      for (let tx = 0; tx < gen.map.width; tx++) {
+        if (gen.map.tiles[ty * gen.map.width + tx] !== 2) continue;
+        const meta = resolveOverworldTreeMeta(tx, ty);
+        seenSpecies.add(meta.species);
+        seenTones.add(meta.tone);
+        if (!sampleTileBySpecies.has(meta.species)) {
+          sampleTileBySpecies.set(meta.species, { tx, ty });
+        }
+      }
+    }
+
+    const expectedSpecies = [
+      'oak_grand',
+      'pine_tall',
+      'elder_broad',
+      'cypress_tall',
+    ];
+    for (const sp of expectedSpecies) {
+      assert.ok(seenSpecies.has(sp), `Overworld forest must include tree species ${sp}`);
+      const coord = sampleTileBySpecies.get(sp)!;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let rects = 0;
+      let arcs = 0;
+      const forbiddenNeonTreeColors = new Set([
+        '#DB2777',
+        '#7C3AED',
+        '#EF4444',
+        '#D9F99D',
+        '#34D399',
+        '#05060A',
+      ]);
+      const usedColors = new Set<string>();
+      const ctx = {
+        fillStyle: '#000',
+        fillRect: (x: number, y: number, w: number, h: number) => {
+          rects++;
+          usedColors.add(String(ctx.fillStyle).toUpperCase());
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x + w);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y + h);
+        },
+        arc: () => { arcs++; },
+        ellipse: () => { arcs++; },
+      } as unknown as CanvasRenderingContext2D;
+
+      drawOverworldTreePixel(ctx, coord.tx, coord.ty, gen.map, 'full');
+      for (const bad of forbiddenNeonTreeColors) {
+        assert.strictEqual(usedColors.has(bad), false, `${sp} tree must use grounded woodland tones, not ${bad}`);
+      }
+      const totalHeight = maxY - minY;
+      const totalWidth = maxX - minX;
+      assert.strictEqual(arcs, 0, `${sp} tree must render strictly with crisp pixel fillRects`);
+      assert.ok(rects >= 12, `${sp} tree must have multi-layered bark/canopy pixel geometry`);
+      assert.ok(
+        totalHeight >= 52,
+        `${sp} tree must tower over the ~36px player sprite (got ${totalHeight}px tall)`
+      );
+      assert.ok(
+        totalWidth >= 34,
+        `${sp} tree canopy must have broad overhanging foliage (got ${totalWidth}px wide)`
+      );
+      assert.ok(
+        minY <= coord.ty * TILE_SIZE - 20,
+        `${sp} tree crown must extend above its base tile (minY=${minY}, tileTop=${coord.ty * TILE_SIZE})`
+      );
+    }
+
+    for (const tone of ['emerald', 'woodland', 'pine_sage', 'autumn_olive']) {
+      assert.ok(seenTones.has(tone), `Overworld forest must include woodland tone ${tone}`);
+    }
+
+    // Verify 2.5D canopy foreground occlusion only triggers when a player walks north behind a tree
+    const oakCoord = sampleTileBySpecies.get('oak_grand')!;
+    const treeCx = oakCoord.tx * TILE_SIZE + 16;
+    const treeTyPx = oakCoord.ty * TILE_SIZE;
+    const view = {
+      left: treeCx - 128,
+      top: treeTyPx - 128,
+      right: treeCx + 128,
+      bottom: treeTyPx + 128,
+      width: 256,
+      height: 256,
+    };
+
+    const runCanopyCheck = (players: Array<{ x: number; y: number }>) => {
+      let canopyRects = 0;
+      let arcs = 0;
+      const ctx = {
+        globalAlpha: 1,
+        fillStyle: '#000',
+        save: () => {},
+        restore: () => {},
+        fillRect: () => { canopyRects++; },
+        arc: () => { arcs++; },
+      } as unknown as CanvasRenderingContext2D;
+      drawOverworldTreeCanopyForeground(ctx, gen.map, view, players);
+      assert.strictEqual(arcs, 0);
+      return canopyRects;
+    };
+
+    const occludedCount = runCanopyCheck([{ x: treeCx, y: treeTyPx - 10 }]);
+    assert.ok(occludedCount >= 8, `Expected occluded tree canopy foreground pass when player walks behind tree (got ${occludedCount})`);
+
+    const farCount = runCanopyCheck([{ x: treeCx + 900, y: treeTyPx + 900 }]);
+    assert.strictEqual(farCount, 0, 'Canopy foreground pass must emit 0 calls when no player is behind a tree');
+  });
+
+  await test('160. Expanded Dungeon Traps (Flame Jet, Poison Vent, Arcane Snare) & Smart Regular Mob AI', async () => {
+    const { drawDungeonProp } = await import('./src/client/dungeonDecorations.ts');
+    const { generateDungeonFloor } = await import('./src/server/dungeonGenerator.ts');
+
+    // 1. Multi-biome dungeon floors spawn new tactical traps across combat rooms & corridors while Tavern/Overworld remain clear
+    const seenTraps = new Set<string>();
+    for (const [fl, seed] of [
+      [1, 16001],
+      [2, 16002],
+      [3, 16003],
+      [4, 16004],
+    ] as const) {
+      const gen = generateDungeonFloor(fl, seed, 'Normal', 2);
+      for (const pr of gen.props) {
+        if (['spike_trap', 'flame_jet', 'poison_vent', 'arcane_snare'].includes(pr.kind)) {
+          seenTraps.add(pr.kind);
+        }
+      }
+    }
+    for (const kind of ['spike_trap', 'flame_jet', 'poison_vent', 'arcane_snare']) {
+      assert.ok(seenTraps.has(kind), `Dungeon generator must spawn tactical trap kind "${kind}" across floors 1-4`);
+    }
+
+    const tavernRoom = new GameRoom({
+      roomId: 'TAVERN-HUB',
+      name: 'Tavern',
+      hostName: 'Host',
+      difficulty: 'Normal',
+      seed: 1,
+      initialFloor: 0,
+      initialStatus: 'playing',
+    });
+    assert.strictEqual(
+      tavernRoom.props.some((pr) => ['spike_trap', 'flame_jet', 'poison_vent', 'arcane_snare'].includes(pr.kind)),
+      false,
+      'Tavern Hub must never spawn floor traps'
+    );
+
+    // 2. Unit-test Flame Jet (warning -> active burn), Poison Vent (warning -> active poison/slow), and Arcane Snare (pressure-triggered)
+    const trapRoom = new GameRoom({
+      roomId: 'R_TEST_TRAPS_160',
+      name: 'Traps Lab',
+      hostName: 'Tester',
+      difficulty: 'Normal',
+      seed: 16010,
+      initialFloor: 2,
+      initialStatus: 'playing',
+    });
+    const pTrap = trapRoom.addOrReconnectPlayer('pt_160', 'TrapRunner', 'vanguard');
+    (trapRoom as any).floorMasteryAwarded = true;
+    const cx = trapRoom.map.rooms[0].cx * TILE_SIZE + 16;
+    const cy = trapRoom.map.rooms[0].cy * TILE_SIZE + 16;
+
+    // 2a. Flame Jet
+    trapRoom.enemies = [];
+    trapRoom.zones = [];
+    pTrap.x = cx;
+    pTrap.y = cy;
+    pTrap.shield = 0;
+    pTrap.statuses = [];
+    const flameProp: PropState = { id: 'flame_t1', kind: 'flame_jet', x: cx, y: cy, opened: false, locked: false, value: 0 };
+    trapRoom.props = [flameProp];
+    const flameMob = trapRoom.spawnEnemyForTesting('knight', cx + 10, cy, false);
+    flameMob.windupMs = 2000;
+    (trapRoom as any).simTimeMs = 1900; // Warning window (1850..2450)
+    trapRoom.tick(50);
+    assert.strictEqual(flameProp.locked, true, 'Flame jet must enter warning state before erupting');
+    assert.strictEqual(flameProp.opened, false, 'Flame jet must not be active during warning');
+    const flameMobHp0 = flameMob.hp;
+    const flamePlayerHp0 = pTrap.hp;
+    (trapRoom as any).simTimeMs = 2500; // Active window (2450..3200)
+    trapRoom.tick(50);
+    assert.strictEqual(flameProp.opened, true, 'Flame jet must erupt at active window');
+    assert.ok(pTrap.hp < flamePlayerHp0, `Active flame jet must damage standing player (before=${flamePlayerHp0}, after=${pTrap.hp})`);
+    assert.ok(pTrap.statuses.some((s) => s.type === 'scorched'), 'Flame jet must scorch player');
+    assert.ok(flameMob.hp < flameMobHp0 && (flameMob.burnedMs || 0) > 0, 'Flame jet must damage and burn enemies');
+
+    // 2b. Poison Vent
+    trapRoom.enemies = [];
+    pTrap.x = cx;
+    pTrap.y = cy;
+    pTrap.hp = pTrap.maxHp;
+    pTrap.slowedMs = 0;
+    const poisonProp: PropState = { id: 'poison_t1', kind: 'poison_vent', x: cx, y: cy, opened: false, locked: false, value: 0 };
+    trapRoom.props = [poisonProp];
+    const poisonMob = trapRoom.spawnEnemyForTesting('knight', cx + 10, cy, false);
+    const poisonPlayerHp0 = pTrap.hp;
+    const poisonMobHp0 = poisonMob.hp;
+    (trapRoom as any).simTimeMs = 2000; // Warning window (1950..2550)
+    trapRoom.tick(50);
+    assert.strictEqual(poisonProp.locked, true, 'Poison vent must show warning bubbles');
+    (trapRoom as any).simTimeMs = 2600; // Active window (2550..3400)
+    trapRoom.tick(50);
+    assert.strictEqual(poisonProp.opened, true, 'Poison vent must erupt in active window');
+    assert.ok(pTrap.hp < poisonPlayerHp0 && (pTrap.slowedMs || 0) > 0, 'Poison vent must damage and slow player');
+    assert.ok(poisonMob.hp < poisonMobHp0 && (poisonMob.poisonedMs || 0) > 0, 'Poison vent must poison enemies');
+
+    // 2c. Arcane Snare (pressure-triggered: armed -> primed -> active -> cooldown -> armed)
+    trapRoom.enemies = [];
+    pTrap.x = cx + 100;
+    pTrap.y = cy;
+    pTrap.hp = pTrap.maxHp;
+    pTrap.slowedMs = 0;
+    const snareProp: PropState = { id: 'snare_t1', kind: 'arcane_snare', x: cx, y: cy, opened: false, locked: false, value: 0 };
+    trapRoom.props = [snareProp];
+    trapRoom.tick(50);
+    assert.strictEqual(snareProp.locked, false);
+    assert.strictEqual(snareProp.opened, false);
+    pTrap.x = cx + 4; // Step onto pressure plate (<= 22px)
+    trapRoom.tick(50);
+    assert.strictEqual(snareProp.locked, true, 'Stepping on Arcane Snare must prime it (locked=true)');
+    const snareHp0 = pTrap.hp;
+    trapRoom.tick(600); // Past 550ms prime delay -> active
+    assert.strictEqual(snareProp.opened, true, 'Arcane Snare must detonate into active lattice after prime window');
+    assert.ok(pTrap.hp < snareHp0 && (pTrap.slowedMs || 0) > 0, 'Active Arcane Snare must damage and slow player');
+    trapRoom.tick(900); // Past 850ms active duration -> cooldown (value = 1)
+    assert.strictEqual(snareProp.opened, false);
+    assert.strictEqual(snareProp.value, 1, 'Arcane Snare must enter cooldown state (value=1) after detonating');
+    trapRoom.tick(3500); // Past 3400ms cooldown -> re-armed (value = 0)
+    assert.strictEqual(snareProp.value, 0, 'Arcane Snare must re-arm automatically after cooldown');
+
+    // 2d. Pixel-art rendering check for all 3 new traps across Dormant/Warning/Active (0 smooth arcs)
+    for (const kind of ['flame_jet', 'poison_vent', 'arcane_snare'] as const) {
+      for (const state of [
+        { opened: false, locked: false, value: 0 },
+        { opened: false, locked: true, value: 0 },
+        { opened: true, locked: false, value: 0 },
+      ]) {
+        let rects = 0;
+        let arcs = 0;
+        const mockCtx = {
+          fillStyle: '#000',
+          fillRect: () => { rects++; },
+          arc: () => { arcs++; },
+          ellipse: () => { arcs++; },
+        } as unknown as CanvasRenderingContext2D;
+        drawDungeonProp(mockCtx, { id: `rnd_${kind}`, kind, x: 100, y: 100, ...state }, 12345);
+        assert.ok(rects >= 6 && arcs === 0, `Trap ${kind} must draw crisp pixel fillRects with 0 arcs`);
+      }
+    }
+
+    // 3. Smart Regular Mob AI checks
+    // 3a. Priority targeting: injured/channeling squishy target takes priority over nearby full-HP vanguard
+    const aiRoom = new GameRoom({
+      roomId: 'R_TEST_SMART_MOB_160',
+      name: 'Smart Mob Lab',
+      hostName: 'Tester',
+      difficulty: 'Normal',
+      seed: 16020,
+      initialFloor: 1,
+      initialStatus: 'playing',
+    });
+    const tank = aiRoom.addOrReconnectPlayer('p_tank_160', 'TankBro', 'vanguard');
+    const caster = aiRoom.addOrReconnectPlayer('p_cast_160', 'GlassArc', 'arcanist');
+    const r0 = aiRoom.map.rooms[0];
+    const r0x = r0.cx * TILE_SIZE + 16;
+    const r0y = r0.cy * TILE_SIZE + 16;
+    tank.x = r0x - 45;
+    tank.y = r0y;
+    tank.hp = tank.maxHp;
+    caster.x = r0x + 70;
+    caster.y = r0y;
+    caster.hp = Math.round(caster.maxHp * 0.25);
+    caster.attackAnimMs = 200; // Channeling/mid-attack punish bonus
+    aiRoom.enemies = [];
+    aiRoom.props = [];
+    const smartGob = aiRoom.spawnEnemyForTesting('goblin', r0x, r0y, false);
+    smartGob.roomId = r0.id;
+    aiRoom.tick(50);
+    const gobMeta = (aiRoom as any).getEnemyMeta(smartGob);
+    assert.strictEqual(gobMeta.mobTargetId, caster.id, 'Smart mob must prioritize low-HP channeling caster over full-HP vanguard');
+
+    // 3b. Projectile dodge: nimble mob detects fast incoming player arrow and sidesteps perpendicularly
+    aiRoom.enemies = [];
+    aiRoom.projectiles = [];
+    aiRoom.zones = [];
+    aiRoom.props = [];
+    (aiRoom as any).players.delete(caster.id);
+    tank.x = r0x - 95;
+    tank.y = r0y;
+    const dodger = aiRoom.spawnEnemyForTesting('goblin', r0x, r0y, false);
+    dodger.roomId = r0.id;
+    const dodgeStartY = dodger.y;
+    aiRoom.spawnProjectile({
+      ownerType: 'player',
+      ownerId: tank.id,
+      style: 'arrow',
+      x: dodger.x - 80,
+      y: dodger.y,
+      vx: 420,
+      vy: 0,
+      angle: 0,
+      radius: 5,
+      damage: 10,
+      pierce: 1,
+      ttlMs: 800,
+    });
+    for (let k = 0; k < 4; k++) aiRoom.tick(25);
+    assert.ok(
+      Math.abs(dodger.y - dodgeStartY) > 6,
+      `Nimble mob must sidestep incoming player projectile (deltaY=${Math.abs(dodger.y - dodgeStartY).toFixed(1)})`
+    );
+
+    // 3c. Hazard avoidance: ranged mob retreats away from player fireball_burn zone
+    aiRoom.enemies = [];
+    aiRoom.projectiles = [];
+    aiRoom.zones = [];
+    tank.x = r0x + 95;
+    tank.y = r0y;
+    const skelAvoid = aiRoom.spawnEnemyForTesting('skeleton', r0x, r0y, false);
+    skelAvoid.roomId = r0.id;
+    skelAvoid.windupMs = 2000;
+    aiRoom.zones.push({
+      id: 'z_avoid_160',
+      kind: 'fireball_burn',
+      x: skelAvoid.x + 8,
+      y: skelAvoid.y,
+      radius: 56,
+      ttlMs: 3000,
+      maxTtlMs: 3000,
+      ownerId: tank.id,
+    });
+    const distFromZoneBefore = Math.hypot(skelAvoid.x - (r0x + 8), skelAvoid.y - r0y);
+    for (let k = 0; k < 6; k++) aiRoom.tick(35);
+    const distFromZoneAfter = Math.hypot(skelAvoid.x - (r0x + 8), skelAvoid.y - r0y);
+    assert.ok(
+      distFromZoneAfter > distFromZoneBefore + 8,
+      `Mob must steer out of dangerous player AoE zones (before=${distFromZoneBefore.toFixed(1)}, after=${distFromZoneAfter.toFixed(1)})`
+    );
+
+    // 3d. LoS-gated ranged casting + predictive void_sigil aiming + pack alert & reactive knight Shield Wall
+    aiRoom.enemies = [];
+    aiRoom.projectiles = [];
+    aiRoom.zones = [];
+    // Find two walkable tiles separated by a solid wall blocking Line of Sight
+    let wallFound = false;
+    for (let ty = 2; ty < aiRoom.map.height - 2 && !wallFound; ty++) {
+      for (let tx = 2; tx < aiRoom.map.width - 5 && !wallFound; tx++) {
+        if (aiRoom.map.tiles[ty * aiRoom.map.width + tx] !== 0) continue;
+        for (let span = 2; span <= 4; span++) {
+          const tx2 = tx + span;
+          if (tx2 >= aiRoom.map.width - 2) break;
+          if (aiRoom.map.tiles[ty * aiRoom.map.width + tx2] !== 0) continue;
+          const pAx = tx * TILE_SIZE + 16;
+          const pAy = ty * TILE_SIZE + 16;
+          const pBx = tx2 * TILE_SIZE + 16;
+          if (!(aiRoom as any).hasLineOfSight(pAx, pAy, pBx, pAy)) {
+            wallFound = true;
+            tank.x = pAx;
+            tank.y = pAy;
+            const wallSkel = aiRoom.spawnEnemyForTesting('skeleton', pBx, pAy, false);
+            wallSkel.roomId = r0.id;
+            wallSkel.windupMs = 0;
+            (aiRoom as any).getEnemyMeta(wallSkel).mobAlertUntilMs = 999999;
+            aiRoom.tick(50);
+            assert.strictEqual(aiRoom.projectiles.length, 0, 'Ranged mob must hold fire when solid wall blocks Line of Sight');
+            break;
+          }
+        }
+      }
+    }
+    assert.ok(wallFound, 'Expected wall test spot for LoS verification');
+
+    // Predictive void_sigil lead on moving player
+    aiRoom.enemies = [];
+    aiRoom.zones = [];
+    tank.x = r0x - 80;
+    tank.y = r0y;
+    aiRoom.updateInput(tank.id, { up: false, down: false, left: false, right: true, attack: false, aimAngle: 0 }, 999);
+    const smartCultist = aiRoom.spawnEnemyForTesting('cultist', r0x + 20, r0y, false);
+    smartCultist.roomId = r0.id;
+    smartCultist.windupMs = 0;
+    smartCultist.abilityCdMs = 0;
+    aiRoom.tick(50);
+    aiRoom.updateInput(tank.id, { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 1000);
+    const predSigil = aiRoom.zones.find((z) => z.kind === 'void_sigil');
+    assert.ok(predSigil, 'Cultist must cast void_sigil');
+    assert.ok(predSigil!.x > tank.x + 15, `Cultist void_sigil must lead moving player (sigilX=${predSigil!.x}, playerX=${tank.x})`);
+
+    // Pack alert + reactive knight shield wall when taking damage
+    aiRoom.enemies = [];
+    aiRoom.zones = [];
+    tank.x = r0x - 120;
+    tank.y = r0y;
+    tank.vx = 0;
+    const packKnight = aiRoom.spawnEnemyForTesting('knight', r0x, r0y, false);
+    const packAlly = aiRoom.spawnEnemyForTesting('goblin', r0x + 80, r0y, false);
+    packKnight.roomId = r0.id;
+    packAlly.roomId = r0.id;
+    packKnight.shieldWallMs = 0;
+    packKnight.abilityCdMs = 0;
+    aiRoom.damageEnemy(packKnight, 5, tank, false, 'physical');
+    assert.ok((packKnight.shieldWallMs || 0) >= 1000, 'Damaged knight must reactively raise Shield Wall');
+    assert.ok(
+      ((aiRoom as any).getEnemyMeta(packAlly).mobAlertUntilMs || 0) > (aiRoom as any).simTimeMs,
+      'Damaging one mob must alert nearby packmates'
+    );
+  });
+
+  // --- Test 161: Sweeping Basic Attack Choreography/VFX & Wall-Safe Enemy Hit Knockback ---
+  await test('161. Sweeping basic attacks enlarge crescents/animations across weapons and apply slight wall-safe knockback to hit non-boss enemies', async () => {
+    const { computeHeroCombatPose } = await import('./src/client/heroCombatAnim.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { direction8ToPose } = await import('./src/client/directionalFacing.ts');
+
+    // 1. Verify sweeping attack kinematics & enlarged slash scales across Vanguard weapons
+    const eastPose = direction8ToPose('E', false);
+    const makeSample = (heroClass: HeroClassId, weaponId: string | null, comboStep: number, atkProgress: number) =>
+      computeHeroCombatPose({
+        heroClass,
+        weaponId,
+        isAttacking: true,
+        atkProgress,
+        comboStep,
+        swingKind: 'primary',
+        swingAmp: 1,
+        eclipseChargeRatio: 0,
+        localAim: 0,
+        moving: false,
+        isDashing: false,
+        strideA: 0,
+        strideB: 0,
+        liftA: 0,
+        liftB: 0,
+        walkPhase: 0,
+        idleWave: 0,
+        bodyBob: 0,
+        headBob: 0,
+        now: 6000,
+        pose: eastPose,
+      });
+
+    for (const wId of ['vanguard_sunforged_claymore', 'vanguard_crimson_halberd', 'vanguard_stormbreaker_flail', null]) {
+      const antic = makeSample('vanguard', wId, 0, 0.14);
+      const strike = makeSample('vanguard', wId, 0, 0.45);
+      const finisher = makeSample('vanguard', wId, 2, 0.45);
+      assert.ok(strike.slash.radiusScale >= 1.24, `${wId || 'unarmed'} beat 0 slash radiusScale should be enlarged (got ${strike.slash.radiusScale})`);
+      assert.ok(finisher.slash.radiusScale >= 1.4, `${wId || 'unarmed'} finisher slash radiusScale should be extra wide (got ${finisher.slash.radiusScale})`);
+      assert.ok(strike.slash.arcSpan >= 2.3, `${wId || 'unarmed'} slash arcSpan should sweep widely (got ${strike.slash.arcSpan})`);
+      assert.ok(strike.mainArm.handX > antic.mainArm.handX + 8, `${wId || 'unarmed'} hand should whip strongly forward from back-coil`);
+    }
+
+    // 2. Verify drawHeroSprite + drawEnhancedProjectile + spawnWeaponComboSwingParticles run cleanly across basic attack types
+    let ops = 0;
+    const noop = () => {};
+    const vfxCtx = {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      shadowColor: 'transparent',
+      shadowBlur: 0,
+      save: noop,
+      restore: noop,
+      translate: noop,
+      rotate: noop,
+      scale: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      arc: noop,
+      ellipse: noop,
+      fillRect: () => { ops++; },
+      strokeRect: () => { ops++; },
+      fill: () => { ops++; },
+      stroke: () => { ops++; },
+    } as unknown as CanvasRenderingContext2D;
+
+    const pm = new ParticleManager({ maxParticles: 400, reserveForCritical: 100, reserveForHigh: 100 });
+    for (const hc of ['vanguard', 'ranger', 'arcanist', 'cleric'] as HeroClassId[]) {
+      const wId = DEFAULT_WEAPON_BY_CLASS[hc];
+      drawHeroSprite(
+        vfxCtx,
+        {
+          heroClass: hc,
+          attackAnimMs: 160,
+          vx: 0,
+          vy: 0,
+          hasteMs: 0,
+          shield: 10,
+          equippedWeapon: wId,
+        },
+        160,
+        160,
+        { aimAngle: 0, bob: 0, moving: false, now: 6000, swingProgress: 0.45, comboStep: 2, swingKind: 'primary', facingDirection: 'E' }
+      );
+      pm.spawnWeaponComboSwingParticles(160, 160, { heroClass: hc, weaponId: wId, aimAngle: 0, comboStep: 2 }, 6000);
+    }
+    for (const style of ['slash', 'arrow', 'arcane', 'radiant'] as const) {
+      drawEnhancedProjectile(
+        vfxCtx,
+        { id: `kb_${style}`, ownerType: 'player', ownerId: 'p1', style, x: 180, y: 160, vx: 300, vy: 0, angle: 0, radius: 38, damage: 25, pierce: 3, crit: true, ttlMs: 110 },
+        6050
+      );
+    }
+    drawEnhancedProjectile(
+      vfxCtx,
+      { id: 'kb_enemy_slash', ownerType: 'enemy', ownerId: 'e1', style: 'slash', x: 180, y: 160, vx: 220, vy: 0, angle: 0, radius: 36, damage: 20, pierce: 3, ttlMs: 110 },
+      6050
+    );
+    assert.ok(ops > 60, `Expected rich pixel-art draw ops for sweeping basic attacks (got ${ops})`);
+    assert.ok(pm.count > 20, `Expected sweeping combo particles (got ${pm.count})`);
+
+    // 3. Server: hit non-boss enemies get slight wall-safe knockback; bosses stay anchored
+    const kbRoom = new GameRoom({
+      roomId: 'R_TEST_KNOCKBACK_161',
+      name: 'Knockback Lab',
+      hostName: 'Tester',
+      difficulty: 'Normal',
+      seed: 16101,
+      initialFloor: 1,
+      initialStatus: 'playing',
+    });
+    const hero = kbRoom.addOrReconnectPlayer('kb_hero', 'VanguardKB', 'vanguard');
+    hero.equippedWeapon = 'vanguard_sunforged_claymore';
+    const r0 = kbRoom.map.rooms[0];
+    const r0x = r0.cx * TILE_SIZE + 16;
+    const r0y = r0.cy * TILE_SIZE + 16;
+
+    kbRoom.enemies = [];
+    kbRoom.projectiles = [];
+    kbRoom.zones = [];
+    kbRoom.props = [];
+    hero.x = r0x - 40;
+    hero.y = r0y;
+    hero.hp = hero.maxHp;
+
+    const gob = kbRoom.spawnEnemyForTesting('goblin', r0x - 6, r0y, false);
+    gob.roomId = r0.id;
+    gob.hp = 9999;
+    gob.maxHp = 9999;
+    const gobStartX = gob.x;
+
+    kbRoom.updateInput(hero.id, { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 1);
+    for (let t = 0; t < 4; t++) kbRoom.tick(25);
+    assert.ok(
+      gob.x > gobStartX + 3 && gob.x < gobStartX + 20,
+      `Hit goblin must be knocked slightly away from swing (startX=${gobStartX}, afterX=${gob.x.toFixed(1)})`
+    );
+
+    // 3b. Wall-safe clamp: enemy right next to a solid wall must never clip into it on knockback
+    let wallTestDone = false;
+    for (let ty = 2; ty < kbRoom.map.height - 2 && !wallTestDone; ty++) {
+      for (let tx = 3; tx < kbRoom.map.width - 2 && !wallTestDone; tx++) {
+        const idx = ty * kbRoom.map.width + tx;
+        const leftIdx = ty * kbRoom.map.width + (tx - 1);
+        const left2Idx = ty * kbRoom.map.width + (tx - 2);
+        if (kbRoom.map.tiles[idx] === 2 && kbRoom.map.tiles[leftIdx] === 1 && kbRoom.map.tiles[left2Idx] === 1) {
+          wallTestDone = true;
+          kbRoom.enemies = [];
+          kbRoom.projectiles = [];
+          hero.x = (tx - 2) * TILE_SIZE + 16;
+          hero.y = ty * TILE_SIZE + 16;
+          kbRoom.updateInput(hero.id, { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 2);
+          kbRoom.tick(800);
+          const wallLeftEdge = tx * TILE_SIZE;
+          const wallGob = kbRoom.spawnEnemyForTesting('goblin', wallLeftEdge - 14, hero.y, false);
+          wallGob.roomId = r0.id;
+          wallGob.hp = 9999;
+          wallGob.maxHp = 9999;
+          kbRoom.updateInput(hero.id, { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 3);
+          for (let t = 0; t < 4; t++) kbRoom.tick(25);
+          assert.ok(
+            wallGob.x <= wallLeftEdge - wallGob.radius + 2.5,
+            `Knockback must clamp against adjacent wall without clipping (x=${wallGob.x.toFixed(1)}, wallX=${wallLeftEdge})`
+          );
+        }
+      }
+    }
+    assert.ok(wallTestDone, 'Expected solid wall edge tile for knockback collision test');
+
+    // 3c. Boss enemies remain immune to basic attack knockback
+    kbRoom.enemies = [];
+    kbRoom.projectiles = [];
+    hero.x = r0x - 45;
+    hero.y = r0y;
+    kbRoom.updateInput(hero.id, { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 4);
+    kbRoom.tick(800);
+    const boss = kbRoom.spawnEnemyForTesting('boss', r0x, r0y, false);
+    boss.hp = 99999;
+    boss.maxHp = 99999;
+    const bossStartX = boss.x;
+    kbRoom.updateInput(hero.id, { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 5);
+    for (let t = 0; t < 4; t++) kbRoom.tick(25);
+    assert.strictEqual(boss.x, bossStartX, 'Boss enemies must remain immune to basic attack knockback');
+  });
+
+  // --- Test 162: Fluid VFX Motion Curves, Follow-Through Slash Dissipation & Quadratic Particle Ribbons ---
+  await test('162. Fluid Effects: Smooth follow-through slash dissipation, curved motion-smear ribbons, quadratic trail curves, and high-cadence wakes', async () => {
+    const { computeHeroCombatPose } = await import('./src/client/heroCombatAnim.ts');
+    const { direction8ToPose } = await import('./src/client/directionalFacing.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { ParticleManager } = await import('./src/client/canvasEffects.ts');
+
+    // 1. Slash progress glides into early follow-through instead of snapping to -1 right at strikeEnd
+    const baseInput = {
+      heroClass: 'vanguard' as HeroClassId,
+      weaponId: 'vanguard_sunforged_claymore',
+      isAttacking: true,
+      comboStep: 1,
+      swingKind: 'primary' as const,
+      swingAmp: 1.0,
+      eclipseChargeRatio: 0,
+      localAim: 0,
+      moving: false,
+      isDashing: false,
+      strideA: 0,
+      strideB: 0,
+      liftA: 0,
+      liftB: 0,
+      walkPhase: 0,
+      idleWave: 0,
+      bodyBob: 0,
+      headBob: 0,
+      now: 5000,
+      pose: direction8ToPose('E', false),
+    };
+    const midStrike = computeHeroCombatPose({ ...baseInput, atkProgress: 0.45 });
+    const earlyFollow = computeHeroCombatPose({ ...baseInput, atkProgress: 0.64 });
+    const lateFollow = computeHeroCombatPose({ ...baseInput, atkProgress: 0.96 });
+    assert.ok(midStrike.slash.progress > 0 && midStrike.slash.progress < 0.72, `Expected eased mid-strike progress (got ${midStrike.slash.progress})`);
+    assert.ok(earlyFollow.slash.progress > 0.72 && earlyFollow.slash.progress < 1.0, `Expected smooth follow-through fade tail (got ${earlyFollow.slash.progress})`);
+    assert.strictEqual(lateFollow.slash.progress, -1, 'Expected slash progress to clear cleanly after dissipation');
+
+    // 2. Stepped 16-bit pixel crescent swing blocks, zero smooth vector slash arcs & quadratic midpoint particle trails
+    let quadCalls = 0;
+    let arcCalls = 0;
+    let ellipseCalls = 0;
+    let rectCalls = 0;
+    const noop = () => {};
+    const fluidCtx = {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      shadowColor: 'transparent',
+      shadowBlur: 0,
+      save: noop,
+      restore: noop,
+      translate: noop,
+      rotate: noop,
+      scale: noop,
+      setLineDash: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: () => { quadCalls++; },
+      bezierCurveTo: noop,
+      arc: () => { arcCalls++; },
+      ellipse: () => { ellipseCalls++; },
+      fillRect: () => { rectCalls++; },
+      strokeRect: noop,
+      fill: noop,
+      stroke: noop,
+      fillText: noop,
+      createRadialGradient: () => ({ addColorStop: noop }),
+      createLinearGradient: () => ({ addColorStop: noop }),
+    } as unknown as CanvasRenderingContext2D;
+
+    drawHeroSprite(
+      fluidCtx,
+      {
+        heroClass: 'vanguard',
+        attackAnimMs: 0,
+        vx: 0,
+        vy: 0,
+        hasteMs: 0,
+        shield: 10,
+        equippedWeapon: 'vanguard_sunforged_claymore',
+      },
+      120,
+      120,
+      { aimAngle: 0, bob: 0, moving: false, now: 5000, swingProgress: -1, comboStep: 0, swingKind: 'primary', facingDirection: 'E' }
+    );
+    const idleRects = rectCalls;
+    const idleArcs = arcCalls;
+    const idleEllipses = ellipseCalls;
+
+    drawHeroSprite(
+      fluidCtx,
+      {
+        heroClass: 'vanguard',
+        attackAnimMs: 120,
+        vx: 0,
+        vy: 0,
+        hasteMs: 0,
+        shield: 10,
+        equippedWeapon: 'vanguard_sunforged_claymore',
+      },
+      120,
+      120,
+      { aimAngle: 0, bob: 0, moving: false, now: 5000, swingProgress: 0.52, comboStep: 0, swingKind: 'primary', facingDirection: 'E' }
+    );
+    assert.strictEqual(arcCalls - idleArcs, 0, 'Vanguard slash crescent must not use smooth ctx.arc strokes');
+    assert.strictEqual(ellipseCalls - idleEllipses, 0, 'Vanguard slash crescent must not use smooth ctx.ellipse strokes');
+    assert.ok(rectCalls - idleRects >= 30, `Expected stepped pixel-art fillRect crescent blocks (got ${rectCalls - idleRects})`);
+
+    const pm = new ParticleManager({ maxParticles: 300, reserveForCritical: 60, reserveForHigh: 60 });
+    const wakeProj = {
+      id: 'fluid_wake_1',
+      ownerType: 'player' as const,
+      ownerId: 'p1',
+      style: 'slash' as const,
+      x: 100,
+      y: 100,
+      vx: 300,
+      vy: 0,
+      angle: 0,
+      radius: 36,
+      damage: 25,
+      pierce: 3,
+      ttlMs: 120,
+    };
+    pm.spawnProjectileWake(wakeProj, 1000);
+    pm.spawnProjectileWake({ ...wakeProj, x: 108 }, 1016);
+    assert.strictEqual(pm.count, 2, 'Expected 14ms high-cadence projectile wake emission');
+    pm.spawnWeaponComboSwingParticles(120, 120, {
+      heroClass: 'vanguard',
+      weaponId: 'vanguard_sunforged_claymore',
+      aimAngle: 0,
+      comboStep: 2,
+    }, 1020);
+
+    // Advance 4 frames so swing sparks record >= 3 trailPts -> quadraticCurveTo ribbon smoothing
+    pm.updateAndDraw(fluidCtx, 1040, 0.02);
+    pm.updateAndDraw(fluidCtx, 1060, 0.02);
+    pm.updateAndDraw(fluidCtx, 1080, 0.02);
+    pm.updateAndDraw(fluidCtx, 1100, 0.02);
+    assert.ok(quadCalls > 0, `Expected quadraticCurveTo smoothed motion ribbons (got ${quadCalls})`);
+  });
+
+  // --- Test 163: Ranger Basic-Attack Backstep & Wand-Dependent Arcanist Hit Explosions ---
+  await test('163. Ranger basic attacks dash back cleanly (wall-safe) & Arcanist bolts explode per equipped wand', async () => {
+    const prevRandom = Math.random;
+    const stepLocal = (room: GameRoom, totalMs: number) => {
+      for (let t = 0; t < totalMs; t += 25) room.tick(25);
+    };
+    try {
+      Math.random = () => 0.99;
+
+      // 1. Ranger basic-attack backstep opposite aimAngle + Eclipse charge scaling + wall safety
+      const rRoom = new GameRoom({
+        roomId: 'BACKSTEP-T163',
+        name: 'Ranger Backstep',
+        hostName: 'Scout',
+        difficulty: 'Normal',
+        seed: 7163,
+      });
+      rRoom.addOrReconnectPlayer('r1', 'Scout', 'ranger');
+      rRoom.startExpedition();
+      const rp = rRoom.getPlayerState('r1')!;
+      const startX = rp.x;
+      const startY = rp.y;
+
+      rp.aimAngle = 0; // Firing East -> should dash back West (-X)
+      rRoom.firePrimaryAttack(rp);
+      stepLocal(rRoom, 100);
+      assert.ok(rp.x < startX - 5 && rp.x > startX - 15, `Expected Ranger Ashwood attack to backstep ~8px West from ${startX}, got ${rp.x}`);
+      assert.ok(Math.abs(rp.y - startY) < 2, `Expected purely horizontal backstep along aim axis, got dy=${rp.y - startY}`);
+
+      // Diagonal aim: firing North-East (-PI/4) -> backsteps South-West (-X, +Y)
+      const diagStartX = rp.x;
+      const diagStartY = rp.y;
+      rp.aimAngle = -Math.PI / 4;
+      rRoom.firePrimaryAttack(rp);
+      stepLocal(rRoom, 100);
+      assert.ok(rp.x < diagStartX - 3 && rp.y > diagStartY + 3, 'Diagonal shot must backstep along inverse aim vector');
+
+      // Eclipse Full Draw backsteps farther than uncharged tap
+      rRoom.grantArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+      rRoom.equipArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+      rp.x = startX;
+      rp.y = startY;
+      rp.aimAngle = 0;
+      rRoom.fireEclipseChargedShot(rp, 0);
+      stepLocal(rRoom, 125);
+      const tapBackDist = startX - rp.x;
+
+      rp.x = startX;
+      rp.y = startY;
+      rRoom.fireEclipseChargedShot(rp, 950);
+      stepLocal(rRoom, 150);
+      const fullBackDist = startX - rp.x;
+      assert.ok(fullBackDist > tapBackDist + 4, `Eclipse full draw backstep (${fullBackDist.toFixed(1)}px) must exceed quick tap (${tapBackDist.toFixed(1)}px)`);
+
+      // Non-Ranger classes do not backstep on primary attack
+      const vRoom = new GameRoom({
+        roomId: 'NOBACKSTEP-T163',
+        name: 'Vanguard Control',
+        hostName: 'Knight',
+        difficulty: 'Normal',
+        seed: 7164,
+      });
+      vRoom.addOrReconnectPlayer('v1', 'Knight', 'vanguard');
+      vRoom.startExpedition();
+      const vp = vRoom.getPlayerState('v1')!;
+      const vStartX = vp.x;
+      vp.aimAngle = 0;
+      vRoom.firePrimaryAttack(vp);
+      stepLocal(vRoom, 125);
+      assert.strictEqual(vp.x, vStartX, 'Non-Ranger hero must not backstep on primary attack');
+
+      // 2. Arcanist Wand-Dependent Hit Explosions (Runebound, Chronostar, Cinderflare, Unarmed)
+      const aRoom = new GameRoom({
+        roomId: 'WANDEXP-T163',
+        name: 'Wand Explosions',
+        hostName: 'Mage',
+        difficulty: 'Normal',
+        seed: 7165,
+      });
+      aRoom.addOrReconnectPlayer('a1', 'Mage', 'arcanist');
+      aRoom.startExpedition();
+      const ap = aRoom.getPlayerState('a1')!;
+      ap.aimAngle = 0;
+
+      const spawnFoe = (x: number, y: number) => {
+        const foe = aRoom.spawnEnemyForTesting('goblin', x, y);
+        foe.hp = 1000;
+        foe.maxHp = 1000;
+        foe.stunnedMs = 5000;
+        return foe;
+      };
+
+      // Runebound Spire -> runebound_blast + compact arcane rune splash
+      aRoom.enemies = [];
+      const runeMain = spawnFoe(ap.x + 36, ap.y);
+      const runeAdj = spawnFoe(ap.x + 36, ap.y + 24);
+      aRoom.zones = [];
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      aRoom.tick(60);
+      assert.ok(aRoom.zones.some((z) => z.kind === 'runebound_blast'), 'Runebound Spire hit must spawn runebound_blast explosion');
+      assert.ok(runeAdj.hp < 1000, 'Runebound Spire explosion must splash nearby foe');
+
+      // Chronostar Scepter -> chronostar_blast + temporal star-nova splash
+      aRoom.grantArmament('a1', 'weapon', 'arcanist_chronostar_scepter');
+      aRoom.equipArmament('a1', 'weapon', 'arcanist_chronostar_scepter');
+      aRoom.enemies = [];
+      const chrMain = spawnFoe(ap.x + 36, ap.y);
+      const chrAdj = spawnFoe(ap.x + 36, ap.y + 28);
+      aRoom.zones = [];
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      aRoom.tick(60);
+      assert.ok(aRoom.zones.some((z) => z.kind === 'chronostar_blast'), 'Chronostar Scepter hit must spawn chronostar_blast explosion');
+      assert.ok(chrAdj.hp < 1000, 'Chronostar Scepter explosion must splash nearby foe');
+
+      // Cinderflare Catalyst -> cinderflare_blast
+      aRoom.grantArmament('a1', 'weapon', 'arcanist_cinderflare_rod');
+      aRoom.equipArmament('a1', 'weapon', 'arcanist_cinderflare_rod');
+      aRoom.enemies = [];
+      spawnFoe(ap.x + 36, ap.y);
+      aRoom.zones = [];
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      aRoom.tick(60);
+      assert.ok(aRoom.zones.some((z) => z.kind === 'cinderflare_blast'), 'Cinderflare Rod hit must spawn cinderflare_blast explosion');
+
+      // Unarmed Arcanist -> smaller visual runebound_blast pop without splash damage
+      aRoom.unequipArmament('a1', 'weapon');
+      aRoom.enemies = [];
+      spawnFoe(ap.x + 36, ap.y);
+      const unAdj = spawnFoe(ap.x + 36, ap.y + 24);
+      aRoom.zones = [];
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      aRoom.tick(60);
+      const unBlast = aRoom.zones.find((z) => z.kind === 'runebound_blast');
+      assert.ok(unBlast && unBlast.radius < 34, 'Unarmed Arcanist hit must emit compact arcane pop explosion');
+      assert.strictEqual(unAdj.hp, 1000, 'Unarmed Arcanist pop must not deal weapon AoE splash damage');
+      void runeMain;
+      void chrMain;
+
+      // 3. Pixel & particle explosion renderers handle all wand variants cleanly
+      const { drawTacticalSkillZonePixel, TACTICAL_PIXEL_ZONE_KINDS } = await import('./src/client/pixelSkillVfx.ts');
+      const noop = () => {};
+      const mockCtx = {
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: noop,
+        quadraticCurveTo: noop,
+        arc: noop,
+        ellipse: noop,
+        fillRect: noop,
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+      } as unknown as CanvasRenderingContext2D;
+
+      for (const kind of ['cinderflare_blast', 'runebound_blast', 'chronostar_blast'] as const) {
+        assert.ok(TACTICAL_PIXEL_ZONE_KINDS.has(kind), `${kind} must be registered in TACTICAL_PIXEL_ZONE_KINDS`);
+        const drawn = drawTacticalSkillZonePixel(
+          mockCtx,
+          { id: `z_${kind}`, kind, x: 120, y: 120, radius: 52, ttlMs: 140, maxTtlMs: 220, ownerId: 'a1' },
+          3000
+        );
+        assert.strictEqual(drawn, true, `${kind} must render via drawTacticalSkillZonePixel`);
+      }
+
+      const pm = new ParticleManager({ maxParticles: 300, reserveForCritical: 60, reserveForHigh: 60 });
+      pm.spawnArcanistBoltHit(100, 100, 1000, 'arcanist_cinderflare_rod', 64);
+      const cinderParticles = pm.count;
+      pm.spawnArcanistBoltHit(150, 150, 1000, 'arcanist_chronostar_scepter', 48);
+      const chronoParticles = pm.count - cinderParticles;
+      pm.spawnArcanistBoltHit(200, 200, 1000, 'arcanist_runebound_spire', 42);
+      const runeParticles = pm.count - cinderParticles - chronoParticles;
+      pm.spawnArcanistBoltHit(250, 250, 1000, null, 26);
+      const unarmedParticles = pm.count - cinderParticles - chronoParticles - runeParticles;
+      assert.ok(cinderParticles > unarmedParticles && chronoParticles > unarmedParticles && runeParticles > unarmedParticles, 'Each equipped wand must produce richer explosion bursts than unarmed');
+      pm.updateAndDraw(mockCtx, 1050, 0.05);
+    } finally {
+      Math.random = prevRandom;
+    }
+  });
+
+  await test('Test 164: Weapon, unarmed, tactical, and enemy projectiles render strictly distinct visuals, wakes, and Astral Nova server style', async () => {
+    const { WEAPON_CATALOG } = await import('./src/shared/armaments.ts');
+    const { inferDamageCategoryFromProjectileStyle } = await import('./src/shared/types.ts');
+
+    const makeCanvasMock = () => {
+      const colors = new Set<string>();
+      const ops: string[] = [];
+      let curFill = '';
+      let curStroke = '';
+      const ctx = {
+        get fillStyle() { return curFill; },
+        set fillStyle(v: string) { curFill = String(v); if (v) colors.add(`f:${v}`); },
+        get strokeStyle() { return curStroke; },
+        set strokeStyle(v: string) { curStroke = String(v); if (v) colors.add(`s:${v}`); },
+        lineWidth: 1,
+        lineCap: 'butt',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: () => {},
+        restore: () => {},
+        translate: () => {},
+        rotate: () => {},
+        scale: () => {},
+        beginPath: () => {},
+        closePath: () => {},
+        moveTo: () => {},
+        lineTo: () => {},
+        quadraticCurveTo: () => { ops.push('q'); },
+        arc: () => { ops.push('a'); },
+        ellipse: () => { ops.push('e'); },
+        fillRect: () => { ops.push('fr'); },
+        strokeRect: () => { ops.push('sr'); },
+        fill: () => { ops.push('f'); },
+        stroke: () => { ops.push('s'); },
+      } as unknown as CanvasRenderingContext2D;
+      return {
+        ctx,
+        sig: () => `${[...colors].sort().join('|')}#${ops.join(',')}`,
+      };
+    };
+
+    const classPrimaryStyle: Record<'vanguard' | 'ranger' | 'arcanist' | 'cleric', 'slash' | 'arrow' | 'arcane' | 'radiant'> = {
+      vanguard: 'slash',
+      ranger: 'arrow',
+      arcanist: 'arcane',
+      cleric: 'radiant',
+    };
+
+    const renderProjSig = (overrides: Record<string, unknown>) => {
+      const m = makeCanvasMock();
+      drawEnhancedProjectile(
+        m.ctx,
+        {
+          id: 'p_vis',
+          ownerType: 'player',
+          ownerId: 'u1',
+          style: 'arrow',
+          x: 100,
+          y: 100,
+          vx: 200,
+          vy: 0,
+          angle: 0,
+          radius: 16,
+          damage: 20,
+          pierce: 0,
+          ttlMs: 120,
+          ...overrides,
+        } as unknown as Parameters<typeof drawEnhancedProjectile>[1],
+        1200
+      );
+      return m.sig();
+    };
+
+    // 1. Every class's 3 weapons, unarmed (null & undefined), and enemy projectiles render distinct signatures
+    for (const hc of ['vanguard', 'ranger', 'arcanist', 'cleric'] as const) {
+      const style = classPrimaryStyle[hc];
+      const weapons = WEAPON_CATALOG.filter((w) => w.heroClass === hc);
+      assert.strictEqual(weapons.length, 3, `${hc} must have 3 weapons in WEAPON_CATALOG`);
+
+      const weaponSigs = new Map<string, string>();
+      for (const w of weapons) {
+        const sig = renderProjSig({ style, weaponId: w.id });
+        assert.ok(!weaponSigs.has(sig), `Weapon ${w.id} collided with another ${hc} weapon projectile visual (${weaponSigs.get(sig)})`);
+        weaponSigs.set(sig, w.id);
+      }
+
+      const unarmedUndefSig = renderProjSig({ style, weaponId: undefined });
+      const unarmedNullSig = renderProjSig({ style, weaponId: null });
+      assert.strictEqual(unarmedUndefSig, unarmedNullSig, `${hc} unarmed projectile must match between null and undefined weaponId`);
+      assert.ok(!weaponSigs.has(unarmedUndefSig), `${hc} unarmed projectile must not reuse ${weaponSigs.get(unarmedUndefSig)} visual`);
+
+      if (style === 'slash' || style === 'arcane' || style === 'radiant') {
+        const enemySig = renderProjSig({ ownerType: 'enemy', style, weaponId: undefined });
+        assert.ok(!weaponSigs.has(enemySig), `Enemy ${style} projectile must not reuse player weapon ${weaponSigs.get(enemySig)} visual`);
+        assert.notStrictEqual(enemySig, unarmedUndefSig, `Enemy ${style} projectile must not reuse player unarmed visual`);
+      }
+    }
+
+    // 2. Tactical projectiles (Frost Volley, Cyclone Greatarrow, Astral Nova) are distinct from all primary weapons of their class
+    const rangerWeaponSigs = new Set(
+      WEAPON_CATALOG.filter((w) => w.heroClass === 'ranger').map((w) => renderProjSig({ style: 'arrow', weaponId: w.id }))
+    );
+    const frostVolleySig = renderProjSig({ style: 'arrow', slowOnHit: true, weaponId: 'ranger_ashwood_recurve' });
+    const cycloneSig = renderProjSig({ style: 'cyclone_arrow', weaponId: 'ranger_galewind_twinbow' });
+    assert.ok(!rangerWeaponSigs.has(frostVolleySig), 'Frost Volley arrow must not reuse any Ranger primary bow arrow');
+    assert.ok(!rangerWeaponSigs.has(cycloneSig), 'Cyclone Greatarrow must not reuse any Ranger primary bow arrow');
+    assert.notStrictEqual(frostVolleySig, cycloneSig, 'Frost Volley and Cyclone Greatarrow must be visually distinct');
+
+    const arcanistWeaponSigs = new Set(
+      WEAPON_CATALOG.filter((w) => w.heroClass === 'arcanist').map((w) => renderProjSig({ style: 'arcane', weaponId: w.id }))
+    );
+    const astralNovaSig = renderProjSig({ style: 'astral_nova', weaponId: 'arcanist_runebound_spire' });
+    assert.ok(!arcanistWeaponSigs.has(astralNovaSig), 'Astral Nova shard must not reuse Runebound Spire or any Arcanist primary bolt');
+    assert.strictEqual(inferDamageCategoryFromProjectileStyle('astral_nova'), 'arcane', 'astral_nova must map to arcane damage category');
+
+    // 3. Server integration: Arcanist [Q] Astral Nova spawns astral_nova style (distinct from Runebound primary arcane bolt)
+    const room = new GameRoom({
+      roomId: 'NOVA-T164',
+      name: 'Astral Nova Projectile',
+      hostName: 'NovaMage',
+      difficulty: 'Normal',
+      seed: 7166,
+    });
+    room.addOrReconnectPlayer('a_nova', 'NovaMage', 'arcanist');
+    room.startExpedition();
+    const ap = room.getPlayerState('a_nova')!;
+    ap.x = 240;
+    ap.y = 240;
+    ap.equippedWeapon = 'arcanist_runebound_spire';
+    ap.skillCooldownMs = 0;
+    room.projectiles = [];
+    room.performAction('a_nova', 'tactical', 0);
+    const novaProjectiles = room.projectiles.filter((p) => p.ownerId === 'a_nova');
+    assert.strictEqual(novaProjectiles.length, 8, 'Arcanist [Q] Astral Nova must spawn 8 astral shard projectiles');
+    assert.ok(novaProjectiles.every((p) => p.style === 'astral_nova'), 'All Astral Nova projectiles must use dedicated astral_nova style');
+
+    // 4. ParticleManager wakes and Astral Nova / Unarmed impact bursts remain cleanly separated
+    const pm = new ParticleManager({ maxParticles: 400, reserveForCritical: 80, reserveForHigh: 80 });
+    const prevRandom = Math.random;
+    Math.random = () => 0.1;
+    try {
+      const makeProj = (id: string, overrides: Record<string, unknown>) =>
+        ({
+          id,
+          ownerType: 'player',
+          ownerId: 'u1',
+          style: 'arrow',
+          x: 100,
+          y: 100,
+          vx: 200,
+          vy: 0,
+          angle: 0,
+          radius: 10,
+          damage: 20,
+          pierce: 0,
+          ttlMs: 200,
+          ...overrides,
+        }) as unknown as Parameters<ParticleManager['spawnProjectileWake']>[0];
+
+      for (const w of WEAPON_CATALOG) {
+        const before = pm.count;
+        pm.spawnProjectileWake(makeProj(`wake_${w.id}`, { style: classPrimaryStyle[w.heroClass], weaponId: w.id }), 1000);
+        assert.ok(pm.count > before, `Wake for ${w.id} must emit particles`);
+      }
+      for (const style of ['slash', 'arcane', 'radiant'] as const) {
+        const before = pm.count;
+        pm.spawnProjectileWake(makeProj(`wake_enemy_${style}`, { ownerType: 'enemy', style }), 1000);
+        assert.ok(pm.count > before, `Enemy ${style} wake must emit particles`);
+      }
+      const beforeNovaWake = pm.count;
+      pm.spawnProjectileWake(makeProj('wake_nova', { style: 'astral_nova', weaponId: 'arcanist_runebound_spire' }), 1000);
+      assert.ok(pm.count > beforeNovaWake, 'Astral Nova wake must emit particles');
+
+      const pmHit = new ParticleManager({ maxParticles: 200, reserveForCritical: 40, reserveForHigh: 40 });
+      pmHit.spawnArcanistBoltHit(100, 100, 1000, 'arcanist_runebound_spire', 42);
+      const runeCount = pmHit.count;
+      pmHit.spawnArcanistBoltHit(150, 150, 1000, undefined, 26);
+      const unarmedCount = pmHit.count - runeCount;
+      pmHit.spawnAstralNovaShardHit(200, 200, 1000);
+      const novaHitCount = pmHit.count - runeCount - unarmedCount;
+      assert.ok(runeCount > unarmedCount, 'Runebound Spire bolt hit must emit richer burst than networked unarmed (undefined weaponId)');
+      assert.ok(novaHitCount > 0, 'spawnAstralNovaShardHit must emit dedicated crystal impact burst');
+    } finally {
+      Math.random = prevRandom;
+    }
+  });
+
+  // --- Test 165: Moving Basic Attack Fluidity (Aim Facing Lock, Blended Stride, Backstep Prediction, Attack Input Buffer & Slash Velocity Coupling) ---
+  await test('165. Fluid Moving Basic Attacks: Attack facing lock, moving footwork blend, translation-invariant walk phase, backstep prediction, input buffering, and slash velocity carry', async () => {
+    const {
+      resolvePlayerDirection8,
+      direction8ToPose,
+    } = await import('./src/client/directionalFacing.ts');
+    const { computeHeroCombatPose } = await import('./src/client/heroCombatAnim.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { LocalPredictionController } = await import('./src/client/prediction.ts');
+
+    // 1. Directional facing locks onto aimAngle while attacking/charging even when strafing or kiting backwards
+    const kitingNonAttack = resolvePlayerDirection8({
+      moveX: -1,
+      moveY: 0,
+      aimAngle: 0,
+      isMoving: true,
+      isAttacking: false,
+    });
+    assert.strictEqual(kitingNonAttack.dir, 'W', 'Non-attacking leftward retreat continues facing movement direction');
+
+    const kitingAttacking = resolvePlayerDirection8({
+      moveX: -1,
+      moveY: 0,
+      aimAngle: 0,
+      isMoving: true,
+      isAttacking: true,
+    });
+    assert.strictEqual(kitingAttacking.dir, 'E', 'Attacking while retreating leftward must face aim direction (East) instead of backward-turning');
+    assert.strictEqual(kitingAttacking.facingLeft, false);
+
+    const strafingAttacking = resolvePlayerDirection8({
+      moveX: 0,
+      moveY: 1,
+      aimAngle: -Math.PI / 4,
+      isMoving: true,
+      isAttacking: true,
+    });
+    assert.strictEqual(strafingAttacking.dir, 'NE', 'Strafing downward while attacking NE must keep NE aim facing');
+
+    // 2. Moving combat poses blend stride footwork beneath full upper-body swing across classes
+    for (const [heroClass, weaponId] of [
+      ['vanguard', 'vanguard_sunforged_claymore'],
+      ['ranger', 'ranger_ashwood_recurve'],
+      ['arcanist', 'arcanist_runebound_spire'],
+      ['cleric', 'cleric_dawnbreaker_mace'],
+    ] as const) {
+      const common = {
+        heroClass,
+        weaponId,
+        isAttacking: true,
+        atkProgress: 0.38,
+        comboStep: 0,
+        swingKind: 'primary' as const,
+        swingAmp: 1.0,
+        eclipseChargeRatio: 0,
+        localAim: 0,
+        isDashing: false,
+        walkPhase: 1.1,
+        idleWave: 0.2,
+        bodyBob: 0.5,
+        headBob: 0.6,
+        now: 3000,
+        pose: direction8ToPose('E', false),
+      };
+      const stationaryPose = computeHeroCombatPose({
+        ...common,
+        moving: false,
+        strideA: 0,
+        strideB: 0,
+        liftA: 0,
+        liftB: 0,
+      });
+      const movingPoseA = computeHeroCombatPose({
+        ...common,
+        moving: true,
+        strideA: 0.9,
+        strideB: -0.9,
+        liftA: 1.8,
+        liftB: 0,
+      });
+      const movingPoseB = computeHeroCombatPose({
+        ...common,
+        moving: true,
+        strideA: -0.9,
+        strideB: 0.9,
+        liftA: 0,
+        liftB: 1.8,
+      });
+      assert.ok(
+        Math.abs(movingPoseA.footwork.leadX - movingPoseB.footwork.leadX) > 1.5,
+        `${heroClass} moving attack must animate leg stride dynamically instead of locking feet`
+      );
+      assert.ok(
+        Math.abs(stationaryPose.torso.x) >= Math.abs(movingPoseA.torso.x) - 0.01,
+        `${heroClass} moving lunge offset should stay balanced beneath stride`
+      );
+    }
+
+    // 3. drawHeroSprite walkPhase must be invariant to world hx translation (no East vs West speed warping)
+    const captureLocalDrawOps = (hx: number, hy: number) => {
+      const ops: string[] = [];
+      let tx = 0;
+      let ty = 0;
+      const noop = () => {};
+      const ctx = {
+        fillStyle: '#000',
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        shadowColor: 'transparent',
+        shadowBlur: 0,
+        font: '10px sans-serif',
+        textAlign: 'left',
+        textBaseline: 'alphabetic',
+        save: noop,
+        restore: noop,
+        translate: (x: number, y: number) => {
+          tx += x;
+          ty += y;
+        },
+        rotate: noop,
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: (x: number, y: number) => ops.push(`M:${(x + tx - hx).toFixed(2)},${(y + ty - hy).toFixed(2)}`),
+        lineTo: (x: number, y: number) => ops.push(`L:${(x + tx - hx).toFixed(2)},${(y + ty - hy).toFixed(2)}`),
+        quadraticCurveTo: noop,
+        bezierCurveTo: noop,
+        arc: noop,
+        ellipse: noop,
+        rect: noop,
+        fillRect: (x: number, y: number, w: number, h: number) =>
+          ops.push(`R:${(x + tx - hx).toFixed(2)},${(y + ty - hy).toFixed(2)},${w.toFixed(1)},${h.toFixed(1)}`),
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+        clip: noop,
+        createRadialGradient: () => ({ addColorStop: noop }),
+        createLinearGradient: () => ({ addColorStop: noop }),
+        fillText: noop,
+      } as unknown as CanvasRenderingContext2D;
+
+      drawHeroSprite(
+        ctx,
+        {
+          heroClass: 'vanguard',
+          equippedWeapon: 'vanguard_sunforged_claymore',
+          attackAnimMs: 120,
+          vx: 190,
+          vy: 0,
+          hasteMs: 0,
+          shield: 0,
+        },
+        hx,
+        hy,
+        {
+          aimAngle: 0,
+          bob: 0.8,
+          moving: true,
+          now: 4123,
+          swingProgress: 0.42,
+          swingKind: 'primary',
+          comboStep: 1,
+          facingLeft: false,
+        }
+      );
+      return ops.slice(0, 24).join('|');
+    };
+    const sigLeftWorld = captureLocalDrawOps(120, 240);
+    const sigRightWorld = captureLocalDrawOps(487, 240);
+    assert.strictEqual(
+      sigLeftWorld,
+      sigRightWorld,
+      'Hero stride & swing draw coordinates relative to character origin must not warp with world X coordinate'
+    );
+
+    // 4. LocalPredictionController triggerBackstep produces wall-safe predicted recoil matching Ranger backstep
+    const room = new GameRoom({
+      roomId: 'FLUID-T165',
+      name: 'Fluid Attack Room',
+      hostName: 'FluidHero',
+      difficulty: 'Normal',
+      seed: 7167,
+    });
+    room.addOrReconnectPlayer('r1', 'FluidRanger', 'ranger');
+    room.addOrReconnectPlayer('v1', 'FluidVanguard', 'vanguard');
+    room.startExpedition();
+
+    const r1 = room.getPlayerState('r1')!;
+    r1.x = 240;
+    r1.y = 240;
+    r1.vx = 0;
+    r1.vy = 0;
+    r1.equippedWeapon = 'ranger_ashwood_recurve';
+    const predictor = new LocalPredictionController();
+    const stopInput = { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 };
+    predictor.step({
+      me: { ...r1, lastInputSeq: 1 },
+      liveInput: stopInput,
+      latestSentSeq: 1,
+      map: room.map,
+      props: room.props,
+      dtSec: 0.016,
+      nowMs: 1000,
+      isNewSnapshot: true,
+    });
+    predictor.triggerBackstep(0, 8, 80); // shot aiming East -> backsteps West
+    let predAfter = predictor.getPosition()!;
+    for (let f = 0; f < 6; f++) {
+      const res = predictor.step({
+        me: { ...r1, lastInputSeq: 1 },
+        liveInput: stopInput,
+        latestSentSeq: 1,
+        map: room.map,
+        props: room.props,
+        dtSec: 0.016,
+        nowMs: 1016 + f * 16,
+        isNewSnapshot: false,
+      });
+      predAfter = { x: res.x, y: res.y };
+    }
+    const backstepShift = 240 - predAfter.x;
+    assert.ok(
+      backstepShift >= 5.5 && backstepShift <= 10.5,
+      `Predicted Ranger backstep should move cleanly opposite shot (~8px), moved ${backstepShift.toFixed(2)}px`
+    );
+
+    // 5. Server attack input buffer catches brief clicks released between 50ms ticks & right before cooldown finishes
+    const v1 = room.getPlayerState('v1')!;
+    v1.x = 240;
+    v1.y = 240;
+    v1.vx = 0;
+    v1.vy = 0;
+    v1.equippedWeapon = 'vanguard_sunforged_claymore';
+
+    // Wait out any initial cooldown cleanly
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 1);
+    for (let t = 0; t < 15; t++) room.tick(50);
+    room.projectiles = [];
+
+    // Brief rising-edge tap released before tick() runs -> must still fire on next tick!
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 2);
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 3);
+    room.tick(50);
+    const firstTapSlashes = room.projectiles.filter((p) => p.ownerId === 'v1' && p.style === 'slash');
+    assert.strictEqual(firstTapSlashes.length, 1, 'Quick attack tap released before server tick must fire via attackBufferMs');
+
+    // Cooldown right after swinging is 670ms. After 600ms (12 ticks), 70ms remains; a buffered tap now must fire automatically when cooldown reaches 0 within 170ms!
+    room.projectiles = [];
+    for (let t = 0; t < 12; t++) room.tick(50); // 12 * 50 = 600ms -> 70ms cooldown left
+    assert.strictEqual(
+      room.projectiles.filter((p) => p.ownerId === 'v1' && p.style === 'slash').length,
+      0,
+      'Vanguard must still be on cooldown before buffered re-tap'
+    );
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 4);
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 5);
+    room.tick(50); // 20ms cooldown left, 120ms buffer left -> still cooling
+    room.tick(50); // 0ms cooldown, 70ms buffer left -> must fire!
+    const bufferedSlash = room.projectiles.filter((p) => p.ownerId === 'v1' && p.style === 'slash');
+    assert.strictEqual(bufferedSlash.length, 1, 'Early tap buffered before cooldown finishes must execute cleanly once ready');
+
+    // 6. Vanguard melee slash projectile carries moving owner velocity so Hero never outruns swing hitbox
+    // Wait until cooldown expires, then compare stationary vs moving slash displacement over one 50ms tick
+    room.projectiles = [];
+    for (let t = 0; t < 14; t++) room.tick(50);
+    v1.x = 240;
+    v1.y = 240;
+    v1.vx = 0;
+    v1.vy = 0;
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 6);
+    room.tick(50);
+    const staticProj = room.projectiles.find((p) => p.ownerId === 'v1' && p.style === 'slash');
+    assert.ok(staticProj, 'Stationary Vanguard slash should spawn');
+    const staticAdvance = staticProj.x - v1.x;
+
+    room.updateInput('v1', { up: false, down: false, left: false, right: true, attack: false, aimAngle: 0 }, 7);
+    for (let t = 0; t < 14; t++) room.tick(50);
+    room.projectiles = [];
+    v1.x = 200;
+    v1.y = 240;
+    // Move East while swinging East -> owner vx > 150 carries slash ahead of stationary speed
+    room.updateInput('v1', { up: false, down: false, left: false, right: true, attack: true, aimAngle: 0 }, 8);
+    room.tick(50);
+    const movingProj = room.projectiles.find((p) => p.ownerId === 'v1' && p.style === 'slash');
+    assert.ok(movingProj, 'Moving Vanguard slash should spawn');
+    assert.ok(v1.vx > 120, `Moving Vanguard should have positive East velocity (vx=${v1.vx})`);
+    const spawnOffset = staticAdvance - 0; // baseline distance from hero after first tick (Note: staticProj spawned during tick before next tick advance, so tick once more to advance both!)
+    // Advance one more tick and compare total travel of movingProj relative to its spawn x (v1 prev x + 18)
+    const prevMovingX = movingProj.x;
+    room.updateInput('v1', { up: false, down: false, left: false, right: true, attack: false, aimAngle: 0 }, 9);
+    room.tick(50);
+    const movingDelta = movingProj.x - prevMovingX;
+    // Stationary slash moves vx * 0.05 = 60 * 0.05 = 3px/tick; moving slash moves (60 + owner.vx * 0.78) * 0.05 >= 8px/tick
+    assert.ok(
+      movingDelta > 7.5 && movingProj.vx === 60,
+      `Moving Vanguard slash should carry owner velocity (delta=${movingDelta.toFixed(2)}px vs 3px stationary, spawnOffset=${spawnOffset.toFixed(1)})`
+    );
+  });
+
+  // --- Test 166: 75% Attack Speed Cap with Conditional Bypass (Crimson Frenzy, Momentum, Haste) ---
+  await test('166. Attack Speed Caps at +75% Base and Allows Conditional Bypass via Crimson Frenzy, Momentum & Haste', async () => {
+    const {
+      ATTACK_SPEED_CAP_BONUS,
+      ATTACK_SPEED_CAP_MULT,
+      computePlayerAttackSpeedBreakdown,
+      computePlayerAttackSpeedMult,
+      computePlayerAttackCooldownMs,
+    } = await import('./src/shared/combatMechanics.ts');
+    const { calculatePlayerStatProjections } = await import('./src/shared/statUtils.ts');
+
+    assert.strictEqual(ATTACK_SPEED_CAP_BONUS, 0.75, 'Base attack speed cap bonus must be 75%');
+    assert.strictEqual(ATTACK_SPEED_CAP_MULT, 1.75, 'Base attack speed cap multiplier must be 1.75x');
+
+    const room = new GameRoom({
+      roomId: 'ATKSPD-T166',
+      name: 'Attack Speed Cap Room',
+      hostName: 'SpeedTester',
+      difficulty: 'Normal',
+      seed: 7168,
+    });
+    room.addOrReconnectPlayer('r1', 'CapRanger', 'ranger');
+    room.addOrReconnectPlayer('v1', 'CapVanguard', 'vanguard');
+    room.startExpedition();
+
+    const r1 = room.getPlayerState('r1')!;
+    const v1 = room.getPlayerState('v1')!;
+
+    // 1. Sub-cap build remains completely unthrottled (100 DEX = +40%, 1 Swiftness = +8% -> 1.512x = +51.2%)
+    r1.dexterity = 100;
+    r1.floorBlessings = ['swiftness'];
+    r1.hasteMs = 0;
+    r1.rangerMomentum = 0;
+    const subCapBd = computePlayerAttackSpeedBreakdown(r1);
+    assert.strictEqual(subCapBd.isBaseCapped, false);
+    assert.ok(Math.abs(subCapBd.cappedBaseMult - 1.512) < 1e-6);
+    assert.strictEqual(subCapBd.bypassActive, false);
+
+    // 2. Massive passive stacking (150 DEX + 5 Swiftness + +5% Vestment) clamps cleanly at +75% (1.75x)
+    room.grantArmament('r1', 'vestment', 'ranger_windrunner_mantle');
+    room.equipArmament('r1', 'vestment', 'ranger_windrunner_mantle');
+    r1.dexterity = 150;
+    r1.floorBlessings = ['swiftness', 'swiftness', 'swiftness', 'swiftness', 'swiftness'];
+    r1.rangerMomentum = 0;
+    r1.hasteMs = 0;
+
+    const cappedBd = computePlayerAttackSpeedBreakdown(r1);
+    assert.strictEqual(cappedBd.isBaseCapped, true, 'Excess passive attack speed must flag base cap');
+    assert.ok(cappedBd.rawBaseMult > 2.0, `Raw passive stack (${cappedBd.rawBaseMult.toFixed(2)}x) should exceed 1.75x`);
+    assert.strictEqual(cappedBd.cappedBaseMult, 1.75, 'Capped base multiplier must clamp at 1.75x (+75%)');
+    assert.strictEqual(cappedBd.attackSpeedBonusPct, 75, 'Displayed bonus % without bypass must equal 75%');
+    assert.strictEqual(cappedBd.bypassActive, false);
+    assert.strictEqual(computePlayerAttackSpeedMult(r1), 1.75);
+    assert.strictEqual(
+      computePlayerAttackCooldownMs(r1),
+      Math.round(HERO_CLASSES.ranger.attackCooldownMs / 1.75),
+      'Ranger at 75% cap must have 320 / 1.75 = 183ms cooldown'
+    );
+
+    const cappedProj = calculatePlayerStatProjections(r1, 5);
+    assert.strictEqual(cappedProj.attackSpeedCapPct, 75);
+    assert.strictEqual(cappedProj.attackSpeedBonusPct, 75);
+    assert.strictEqual(cappedProj.attackSpeedBypassActive, false);
+    assert.deepStrictEqual(cappedProj.attackSpeedBypassSources, []);
+
+    // 3. Conditional Bypass A: Windrunner Momentum (+24% on uninterrupted movement) bypasses 75% cap
+    r1.rangerMomentum = ARMAMENT_TUNING.passives.momentum.cap;
+    const momentumBd = computePlayerAttackSpeedBreakdown(r1);
+    assert.strictEqual(momentumBd.cappedBaseMult, 1.75);
+    assert.ok(Math.abs(momentumBd.effectiveMult - 1.75 * 1.24) < 1e-6);
+    assert.strictEqual(momentumBd.bypassActive, true);
+    assert.deepStrictEqual(momentumBd.bypassSources, ['Momentum']);
+    assert.ok(
+      computePlayerAttackCooldownMs(r1) < Math.round(HERO_CLASSES.ranger.attackCooldownMs / 1.75),
+      'Momentum must reduce cooldown past the 75% cap'
+    );
+
+    // 4. Conditional Bypass B: Active Haste Surge (+25% from Dash / Sanctified Pulse / War Font) bypasses 75% cap
+    r1.rangerMomentum = 0;
+    r1.hasteMs = 2000;
+    const hasteBd = computePlayerAttackSpeedBreakdown(r1);
+    assert.ok(Math.abs(hasteBd.effectiveMult - 1.75 * 1.25) < 1e-6);
+    assert.strictEqual(hasteBd.bypassActive, true);
+    assert.deepStrictEqual(hasteBd.bypassSources, ['Haste']);
+
+    // Stacking Momentum + Haste compounds both conditional bypasses safely above 100ms engine floor
+    r1.rangerMomentum = ARMAMENT_TUNING.passives.momentum.cap;
+    const stackedBypassProj = calculatePlayerStatProjections(r1, 5);
+    assert.strictEqual(stackedBypassProj.attackSpeedBypassActive, true);
+    assert.deepStrictEqual(stackedBypassProj.attackSpeedBypassSources, ['Momentum', 'Haste']);
+    assert.ok(stackedBypassProj.attackSpeedBonusPct > 150, `Momentum+Haste should overcap cleanly (${stackedBypassProj.attackSpeedBonusPct}%)`);
+    assert.ok(stackedBypassProj.attackCooldownMs >= 100);
+
+    // 5. Conditional Bypass C: Vanguard Crimson Frenzy (+25%) bypasses 75% cap even at capped base speed
+    room.grantArmament('v1', 'weapon', 'vanguard_crimson_halberd');
+    room.equipArmament('v1', 'weapon', 'vanguard_crimson_halberd');
+    v1.dexterity = 150;
+    v1.floorBlessings = ['swiftness', 'swiftness', 'swiftness', 'swiftness'];
+    v1.hasteMs = 0;
+    v1.crimsonFrenzyMs = 0;
+
+    const vCappedCd = computePlayerAttackCooldownMs(v1);
+    assert.strictEqual(vCappedCd, Math.round(HERO_CLASSES.vanguard.attackCooldownMs / 1.75));
+
+    v1.crimsonFrenzyMs = 4000;
+    const frenzyBd = computePlayerAttackSpeedBreakdown(v1);
+    assert.strictEqual(frenzyBd.bypassActive, true);
+    assert.deepStrictEqual(frenzyBd.bypassSources, ['Crimson Frenzy']);
+    const vFrenzyCd = computePlayerAttackCooldownMs(v1);
+    assert.ok(vFrenzyCd < vCappedCd, `Crimson Frenzy (${vFrenzyCd}ms) must bypass 75% cap (${vCappedCd}ms)`);
+
+    // 6. Frostbite debuff still slows attack cadence below bypass rate without breaking parity
+    v1.statuses = [{ id: 'frost_t166', type: 'frostbite', durationMs: 2000, maxDurationMs: 2000 }];
+    const frostCd = computePlayerAttackCooldownMs(v1);
+    assert.ok(frostCd > vFrenzyCd, 'Frostbite must slow attack cadence proportionally');
+    v1.statuses = [];
+
+    // 7. Live GameRoom primary attack loop enforces capped/overcapped cooldown identically
+    room.enemies = [];
+    v1.crimsonFrenzyMs = 0;
+    v1.downed = false;
+    v1.stunnedMs = 0;
+    v1.frozenMs = 0;
+    // Keep v1 at its valid walkable spawn room center (from startExpedition) so slashes never clip room walls
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 1);
+    for (let i = 0; i < 16; i++) room.tick(50);
+    room.projectiles = [];
+    // Fire at 75% cap (383ms -> after 350ms still cooling; after 400ms ready again)
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 2);
+    room.tick(50); // Fires shot #1 (sets cooldown ~383ms)
+    assert.strictEqual(room.projectiles.filter((p) => p.ownerId === 'v1').length, 1);
+    room.projectiles = [];
+    for (let i = 0; i < 6; i++) room.tick(50); // 300ms elapsed (< 383ms)
+    assert.strictEqual(
+      room.projectiles.filter((p) => p.ownerId === 'v1').length,
+      0,
+      'Capped 75% speed Vanguard must still respect 383ms cooldown at 300ms'
+    );
+    room.tick(50); // 350ms -> still cooling
+    room.tick(50); // 400ms >= 383ms -> Fires shot #2!
+    assert.strictEqual(room.projectiles.filter((p) => p.ownerId === 'v1').length, 1, 'Capped 75% Vanguard fires shot #2 at 400ms');
+
+    // Now trigger Crimson Frenzy bypass -> 306ms cooldown -> fires shot #2 in 350ms!
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: 0 }, 3);
+    for (let i = 0; i < 10; i++) room.tick(50);
+    v1.crimsonFrenzyMs = 4000;
+    room.projectiles = [];
+    room.updateInput('v1', { up: false, down: false, left: false, right: false, attack: true, aimAngle: 0 }, 4);
+    room.tick(50); // Fires shot #1 with Frenzy bypass (~306ms CD)
+    assert.strictEqual(room.projectiles.filter((p) => p.ownerId === 'v1').length, 1);
+    room.projectiles = [];
+    for (let i = 0; i < 7; i++) room.tick(50); // 350ms >= 306ms -> Fires shot #2 faster than 75% cap!
+    assert.strictEqual(
+      room.projectiles.filter((p) => p.ownerId === 'v1').length,
+      1,
+      'Crimson Frenzy bypass must allow firing shot #2 within 350ms (< 383ms cap)'
+    );
+  });
+
+  // --- Test 167: Performance Assessment Removed from UI Modals ---
+  test('167. UI Cleanliness: Performance Assessment banner and rank badges are removed from modals while preserving stat projections', () => {
+    const invSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CharacterInventoryModal.tsx'), 'utf8');
+    const menuSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameMenuModal.tsx'), 'utf8');
+    const runSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+
+    for (const [label, src] of [
+      ['CharacterInventoryModal', invSrc],
+      ['GameMenuModal', menuSrc],
+      ['DungeonRunView', runSrc],
+    ] as const) {
+      assert.ok(!src.includes('Performance Assessment'), `${label} must not contain Performance Assessment heading`);
+      assert.ok(!src.includes('overallRank'), `${label} must not render overallRank`);
+      assert.ok(!src.includes('offenseRank'), `${label} must not render offenseRank`);
+      assert.ok(!src.includes('defenseRank'), `${label} must not render defenseRank`);
+      assert.ok(!src.includes('utilityRank'), `${label} must not render utilityRank`);
+    }
+
+    assert.ok(invSrc.includes('Effective DPS') && invSrc.includes('stats.effectiveDps'), 'CharacterInventoryModal keeps Effective DPS readout');
+  });
+
+  // --- Test 168: No Crit Chance Cap ---
+  await test('168. Uncapped Crit Chance: Exceeds old 45% cap and even 100%, clamps DPS weight cleanly, and updates UI copy', async () => {
+    const { computePlayerCritChance } = await import('./src/shared/combatMechanics.ts');
+    const { calculatePlayerStatProjections } = await import('./src/shared/statUtils.ts');
+    const { RELIC_CATALOG } = await import('./src/shared/types.ts');
+
+    const room = new GameRoom({
+      roomId: 'CRIT-T168',
+      name: 'Uncapped Crit Room',
+      hostName: 'CritTester',
+      difficulty: 'Normal',
+      seed: 7169,
+    });
+    room.addOrReconnectPlayer('r1', 'CritRanger', 'ranger');
+    room.startExpedition();
+    const r1 = room.getPlayerState('r1')!;
+    r1.dexterity = 150;
+    r1.relics = ['keen_arrowhead'];
+    room.grantArmament('r1', 'weapon', 'ranger_galewind_twinbow');
+    room.equipArmament('r1', 'weapon', 'ranger_galewind_twinbow');
+
+    // 10% base + 45% (150 DEX) + 20% (Keen Arrowhead) + 4% (Galewind) = 79% (far past old 45% cap)
+    const critAt150 = computePlayerCritChance(r1);
+    assert.ok(Math.abs(critAt150 - 0.79) < 1e-6, `Expected uncapped crit chance 0.79, got ${critAt150}`);
+    const proj150 = calculatePlayerStatProjections(r1, 1);
+    assert.strictEqual(proj150.critChancePct, 79);
+
+    // High DEX can even surpass 100% crit chance without cap while expected DPS stays bounded at 100% crit weight
+    r1.dexterity = 350;
+    r1.relics = [];
+    const proj350NoKeen = calculatePlayerStatProjections(r1, 1);
+    r1.relics = ['keen_arrowhead'];
+    const critAt350 = computePlayerCritChance(r1);
+    assert.ok(critAt350 > 1.3, `Expected crit chance > 130% with 350 DEX + Keen Arrowhead (got ${(critAt350 * 100).toFixed(1)}%)`);
+    const proj350Keen = calculatePlayerStatProjections(r1, 1);
+    assert.strictEqual(Number((proj350Keen.critChancePct - proj350NoKeen.critChancePct).toFixed(1)), 20.0);
+    assert.ok(proj350NoKeen.critChancePct > 100 && proj350Keen.critChancePct > 120);
+    assert.strictEqual(
+      proj350Keen.directDps,
+      proj350NoKeen.directDps,
+      'DPS projection must clamp expected crit probability at 100% rather than extrapolating >1x crit weight'
+    );
+
+    const keen = RELIC_CATALOG.find((r) => r.id === 'keen_arrowhead')!;
+    assert.ok(!keen.summary.includes('45%'), 'Keen Arrowhead summary must not mention a 45% cap');
+    const invSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CharacterInventoryModal.tsx'), 'utf8');
+    assert.ok(!invSrc.includes('Cap 45%'), 'CharacterInventoryModal must not display Cap 45%');
+  });
+
+  // --- Test 169: Stepped 16-Bit Pixel-Art Vanguard Basic Attack Slashes ---
+  await test('169. Pixelated Vanguard Slashes: Hero swings and slash projectiles render pure stepped pixel blocks without smooth arcs, ellipses, or diagonal rotation', async () => {
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+
+    const createProbeCtx = () => {
+      const counts = { rect: 0, arc: 0, ellipse: 0, lineTo: 0, rotate: 0, fill: 0, stroke: 0 };
+      const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+      const noop = () => {};
+      const ctx = {
+        fillStyle: '#000',
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        shadowColor: 'transparent',
+        shadowBlur: 0,
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: () => { counts.rotate++; },
+        scale: noop,
+        setLineDash: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: () => { counts.lineTo++; },
+        quadraticCurveTo: noop,
+        bezierCurveTo: noop,
+        arc: () => { counts.arc++; },
+        ellipse: () => { counts.ellipse++; },
+        fillRect: (x: number, y: number, w: number, h: number) => {
+          counts.rect++;
+          rects.push({ x, y, w, h });
+        },
+        strokeRect: noop,
+        fill: () => { counts.fill++; },
+        stroke: () => { counts.stroke++; },
+        fillText: noop,
+        createRadialGradient: () => ({ addColorStop: noop }),
+        createLinearGradient: () => ({ addColorStop: noop }),
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, counts, rects };
+    };
+
+    // 1. Hero sprite basic-attack swing crescents & Stormbreaker overhead slam emit integer 2px pixel blocks with zero vector arc/ellipse/lineTo additions
+    const weaponCases: Array<{ weapon: string | null; comboStep: number; aimAngle: number }> = [
+      { weapon: 'vanguard_sunforged_claymore', comboStep: 0, aimAngle: 0.78 },
+      { weapon: 'vanguard_crimson_halberd', comboStep: 2, aimAngle: -0.62 },
+      { weapon: 'vanguard_stormbreaker_flail', comboStep: 2, aimAngle: 0.35 },
+      { weapon: null, comboStep: 1, aimAngle: -2.35 },
+    ];
+
+    for (const wc of weaponCases) {
+      const idleProbe = createProbeCtx();
+      drawHeroSprite(
+        idleProbe.ctx,
+        {
+          heroClass: 'vanguard',
+          attackAnimMs: 0,
+          vx: 0,
+          vy: 0,
+          hasteMs: 0,
+          shield: 0,
+          equippedWeapon: wc.weapon,
+        },
+        120,
+        120,
+        { aimAngle: wc.aimAngle, bob: 0, moving: false, now: 6000, swingProgress: -1, comboStep: wc.comboStep, swingKind: 'primary', facingDirection: 'SE' }
+      );
+
+      const swingProbe = createProbeCtx();
+      drawHeroSprite(
+        swingProbe.ctx,
+        {
+          heroClass: 'vanguard',
+          attackAnimMs: 140,
+          vx: 0,
+          vy: 0,
+          hasteMs: 0,
+          shield: 0,
+          equippedWeapon: wc.weapon,
+        },
+        120,
+        120,
+        { aimAngle: wc.aimAngle, bob: 0, moving: false, now: 6000, swingProgress: 0.48, comboStep: wc.comboStep, swingKind: 'primary', facingDirection: 'SE' }
+      );
+
+      const addedRects = swingProbe.counts.rect - idleProbe.counts.rect;
+      assert.strictEqual(swingProbe.counts.arc - idleProbe.counts.arc, 0, `${wc.weapon ?? 'unarmed'} hero swing must not add smooth ctx.arc calls`);
+      assert.strictEqual(swingProbe.counts.ellipse - idleProbe.counts.ellipse, 0, `${wc.weapon ?? 'unarmed'} hero swing must not add smooth ctx.ellipse calls`);
+      assert.strictEqual(swingProbe.counts.lineTo - idleProbe.counts.lineTo, 0, `${wc.weapon ?? 'unarmed'} hero swing must not add smooth ctx.lineTo calls`);
+      assert.ok(addedRects >= 25, `Expected >= 25 stepped pixel fillRect blocks for ${wc.weapon ?? 'unarmed'} swing (got ${addedRects})`);
+    }
+
+    // 2. All slash projectiles (player weapons, unarmed, crits, and enemy cleave) render pure stepped pixel blocks without ctx.arc/ellipse/rotate
+    const slashCases: Array<{ label: string; overrides: Record<string, unknown> }> = [
+      { label: 'sunforged', overrides: { weaponId: 'vanguard_sunforged_claymore', angle: 0.75, crit: false } },
+      { label: 'halberd', overrides: { weaponId: 'vanguard_crimson_halberd', angle: -1.1, crit: true } },
+      { label: 'flail', overrides: { weaponId: 'vanguard_stormbreaker_flail', angle: 2.35, crit: false } },
+      { label: 'unarmed', overrides: { weaponId: null, angle: -0.45, crit: false } },
+      { label: 'enemy', overrides: { ownerType: 'enemy', weaponId: undefined, angle: 1.57 } },
+    ];
+
+    for (const sc of slashCases) {
+      const p = createProbeCtx();
+      drawEnhancedProjectile(
+        p.ctx,
+        {
+          id: `px_slash_${sc.label}`,
+          ownerType: 'player',
+          ownerId: 'v1',
+          style: 'slash',
+          x: 160,
+          y: 140,
+          vx: 240,
+          vy: 120,
+          angle: 0,
+          radius: 40,
+          damage: 30,
+          pierce: 3,
+          ttlMs: 95,
+          ...sc.overrides,
+        } as unknown as Parameters<typeof drawEnhancedProjectile>[1],
+        7000
+      );
+      assert.strictEqual(p.counts.arc, 0, `${sc.label} slash projectile must not use ctx.arc`);
+      assert.strictEqual(p.counts.ellipse, 0, `${sc.label} slash projectile must not use ctx.ellipse`);
+      assert.strictEqual(p.counts.lineTo, 0, `${sc.label} slash projectile must not use smooth ctx.lineTo`);
+      assert.strictEqual(p.counts.rotate, 0, `${sc.label} slash projectile must stay axis-aligned without ctx.rotate`);
+      assert.ok(p.counts.rect >= 30, `Expected >= 30 stepped fillRect pixel blocks for ${sc.label} slash projectile (got ${p.counts.rect})`);
+      const evenHeights = p.rects.every((r) => r.h % 2 === 0 && r.w >= 2);
+      assert.ok(evenHeights, `Expected 2px-stepped raster blocks for ${sc.label} slash projectile`);
+    }
   });
 
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);
@@ -14372,7 +16483,3 @@ runRegressionTests().catch(err => {
   console.error('Fatal error in regression tests:', err);
   process.exit(1);
 });
-
-
-
-

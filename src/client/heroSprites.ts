@@ -16,6 +16,12 @@ import {
   type HeroCombatPose,
   type HeroSwingKind,
 } from './heroCombatAnim.ts';
+import {
+  drawPixelEllipse,
+  drawPixelEllipseRing,
+  drawPixelPolyline,
+  drawSteppedPixelCrescent,
+} from './pixelSkillVfx.ts';
 
 export type { HeroSwingKind };
 
@@ -226,6 +232,64 @@ function drawHandGripCap(
   }
 }
 
+function computeWhippingArcBounds(
+  progress: number,
+  arcSpan: number,
+  reverse: boolean
+): { a0: number; a1: number } {
+  const clamped = Math.max(0, Math.min(1, progress));
+  const headT = 1 - Math.pow(1 - Math.min(1, clamped * 1.18), 3);
+  const tailT = Math.max(0, (clamped - 0.34) / 0.66);
+  const tailEase = tailT * tailT;
+  const s0 = -arcSpan * 0.5 + arcSpan * 0.84 * tailEase;
+  const s1 = -arcSpan * 0.5 + arcSpan * headT;
+  return reverse ? { a0: -s1, a1: -s0 } : { a0: s0, a1: s1 };
+}
+
+/**
+ * Draws a crisp, tapered 16-bit pixel-art crescent slash ribbon locked to a 2px pixel grid
+ * with trailing checkerboard smear echo, bright cutting edge, tip gleam, and pixel sparks.
+ */
+function drawPixelCrescentRibbon(
+  ctx: CanvasRenderingContext2D,
+  opts: {
+    originX: number;
+    originY?: number;
+    radius: number;
+    a0: number;
+    a1: number;
+    reverse: boolean;
+    progress: number;
+    thickness: number;
+    glowColor: string;
+    coreColor: string;
+    innerColor?: string;
+    edgeColor: string;
+    sparkColor: string;
+    isFinisher: boolean;
+    hitStopActive?: boolean;
+  }
+): void {
+  drawSteppedPixelCrescent(ctx, {
+    originX: opts.originX,
+    originY: opts.originY ?? 0,
+    radius: opts.radius,
+    a0: opts.a0,
+    a1: opts.a1,
+    reverse: opts.reverse,
+    progress: opts.progress,
+    thickness: opts.thickness,
+    glowColor: opts.glowColor,
+    coreColor: opts.coreColor,
+    innerColor: opts.innerColor,
+    edgeColor: opts.edgeColor,
+    sparkColor: opts.sparkColor,
+    isFinisher: opts.isFinisher,
+    hitStopActive: opts.hitStopActive,
+    step: 2,
+  });
+}
+
 /**
  * Draws a crisp, animated pixel-art hero character with true 8-directional poses
  * (N, NE, E, SE, S, SW, W, NW), articulated limbs (legs, torso twist/lean, head, arms),
@@ -263,18 +327,6 @@ export function drawHeroSprite(
     mirrorX ? -Math.cos(aimAngle) : Math.cos(aimAngle)
   );
 
-  const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
-  const isDashing = Boolean(options.isDashing) || speedMag > 290;
-  const walkPhase = now * (isDashing ? 0.026 : 0.017) + hx * 0.03;
-  const strideA = moving ? Math.sin(walkPhase) : 0;
-  const strideB = moving ? -Math.sin(walkPhase) : 0;
-  const liftA = moving ? Math.max(0, -Math.cos(walkPhase)) * 2.4 : 0;
-  const liftB = moving ? Math.max(0, Math.cos(walkPhase)) * 2.4 : 0;
-
-  const idleWave = Math.sin(now * 0.0045 + hx * 0.07);
-  const bodyBob = moving ? bob : idleWave * 0.75;
-  const headBob = bodyBob + (moving ? Math.sin(walkPhase * 2) * 0.45 : idleWave * 0.35);
-
   const hasClientSwing =
     options.swingProgress !== undefined && options.swingProgress >= 0 && options.swingProgress < 1;
   const isAttacking = hasClientSwing || p.attackAnimMs > 0;
@@ -284,6 +336,18 @@ export function drawHeroSprite(
     : isAttacking
       ? Math.max(0, Math.min(1, 1 - p.attackAnimMs / maxAnim))
       : 0;
+
+  const speedMag = Math.hypot(p.vx || 0, p.vy || 0);
+  const isDashing = Boolean(options.isDashing) || speedMag > 290;
+  const walkPhase = now * (isDashing ? 0.026 : 0.018);
+  const strideA = moving ? Math.sin(walkPhase) : 0;
+  const strideB = moving ? -Math.sin(walkPhase) : 0;
+  const liftA = moving ? Math.max(0, -Math.cos(walkPhase)) * 2.4 : 0;
+  const liftB = moving ? Math.max(0, Math.cos(walkPhase)) * 2.4 : 0;
+
+  const idleWave = Math.sin(now * 0.0045);
+  const bodyBob = moving ? bob * (isAttacking ? 0.65 : 1.0) : idleWave * 0.75;
+  const headBob = bodyBob + (moving ? Math.sin(walkPhase * 2) * (isAttacking ? 0.25 : 0.45) : idleWave * 0.35);
   const swingKind: HeroSwingKind =
     options.swingKind ?? (p.attackAnimMs > 245 ? 'ult' : p.attackAnimMs > 190 ? 'tactical' : 'primary');
   const swingAmp = swingKind === 'ult' ? 1.25 : swingKind === 'tactical' ? 1.14 : 1.0;
@@ -517,6 +581,20 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
+    // 3-step cascading blade motion-smear trail during active swing
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+      const smearSign = slash.reverse ? 1 : -1;
+      const smearAlphaBase = Math.max(0, 1 - slash.progress);
+      for (let g = 1; g <= 3; g++) {
+        ctx.save();
+        ctx.rotate(smearSign * (0.16 * g));
+        ctx.globalAlpha = (0.34 / g) * smearAlphaBase;
+        ctx.fillStyle = isHalberd ? '#FCA5A5' : isFlail ? '#7DD3FC' : '#FEF08A';
+        ctx.fillRect(-1.8, -26, 3.6 - g * 0.4, 22);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     if (isUnarmed) {
       ctx.fillStyle = '#334155';
       ctx.fillRect(-1.5, -2.5, 4.5, 5);
@@ -527,94 +605,94 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     } else if (isFlail) {
       ctx.translate(-0.5, -1.5);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(-1, -6, 3, 14);
+      ctx.fillRect(-1, -7, 3, 15);
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(-2, -7, 5, 2);
+      ctx.fillRect(-2, -8, 5, 2);
       ctx.fillRect(-1.5, 8, 4, 2);
       ctx.save();
-      ctx.translate(0.5, -7);
+      ctx.translate(0.5, -8);
       ctx.rotate(weapon.chainSway);
       ctx.fillStyle = '#CBD5E1';
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         ctx.fillRect(-1.2, -(i + 1) * 3.4 * weapon.chainExtend, 2.4, 2.4);
       }
-      const ballY = -13.5 * weapon.chainExtend;
-      ctx.fillStyle = isAttacking ? 'rgba(56, 189, 248, 0.56)' : 'rgba(56, 189, 248, 0.26)';
+      const ballY = -16.5 * weapon.chainExtend;
+      ctx.fillStyle = isAttacking ? 'rgba(56, 189, 248, 0.58)' : 'rgba(56, 189, 248, 0.26)';
       ctx.beginPath();
-      ctx.arc(0, ballY, isAttacking ? 7.8 : 5.8, 0, Math.PI * 2);
+      ctx.arc(0, ballY, isAttacking ? 8.6 : 6.0, 0, Math.PI * 2);
       ctx.fill();
       const boltSpin = now * 0.015;
       ctx.strokeStyle = isAttacking ? '#FEF08A' : '#7DD3FC';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(Math.cos(boltSpin) * 4.5, ballY + Math.sin(boltSpin) * 4.5);
-      ctx.lineTo(Math.cos(boltSpin + 0.5) * 7.5, ballY + Math.sin(boltSpin + 0.5) * 7.5);
+      ctx.lineTo(Math.cos(boltSpin + 0.5) * 7.8, ballY + Math.sin(boltSpin + 0.5) * 7.8);
       ctx.lineTo(Math.cos(boltSpin + 1.1) * 5.2, ballY + Math.sin(boltSpin + 1.1) * 5.2);
       ctx.stroke();
       ctx.fillStyle = '#0F172A';
-      ctx.fillRect(-4, ballY - 4, 8, 8);
+      ctx.fillRect(-4.5, ballY - 4.5, 9, 9);
       ctx.fillStyle = '#0284C7';
-      ctx.fillRect(-3, ballY - 3, 6, 6);
+      ctx.fillRect(-3.5, ballY - 3.5, 7, 7);
       ctx.fillStyle = '#38BDF8';
       ctx.fillRect(-2, ballY - 2, 4, 4);
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(-1, ballY - 1, 2, 2);
       ctx.fillStyle = '#FBBF24';
-      ctx.fillRect(-1, ballY - 6, 2, 2.2);
-      ctx.fillRect(-6, ballY - 1, 2.2, 2);
-      ctx.fillRect(3.8, ballY - 1, 2.2, 2);
-      ctx.fillRect(-1, ballY + 3.8, 2, 2.2);
+      ctx.fillRect(-1, ballY - 6.5, 2, 2.4);
+      ctx.fillRect(-6.5, ballY - 1, 2.4, 2);
+      ctx.fillRect(4.1, ballY - 1, 2.4, 2);
+      ctx.fillRect(-1, ballY + 4.1, 2, 2.4);
       ctx.restore();
     } else if (isHalberd) {
       ctx.translate(-0.5, -2.5);
       ctx.fillStyle = '#450A0A';
-      ctx.fillRect(-1, -20, 3, 29);
+      ctx.fillRect(-1, -24, 3, 33);
       ctx.fillStyle = '#B91C1C';
-      ctx.fillRect(-0.5, -19, 2, 27);
+      ctx.fillRect(-0.5, -23, 2, 31);
       ctx.fillStyle = '#1E293B';
       ctx.fillRect(-1, 7, 3, 3);
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(-2, -13, 5, 2);
+      ctx.fillRect(-2, -15, 5, 2);
       ctx.fillStyle = '#64748B';
-      ctx.fillRect(-0.5, -24, 2, 4);
+      ctx.fillRect(-0.5, -29, 2, 5);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(1.5, -21, 6, 12);
+      ctx.fillRect(1.5, -25, 7, 14);
       ctx.fillStyle = '#DC2626';
-      ctx.fillRect(2, -19, 3, 8);
+      ctx.fillRect(2, -23, 4, 10);
       ctx.fillStyle = '#F8FAFC';
-      ctx.fillRect(6.5, -22, 2, 14);
-      ctx.fillRect(8, -20, 1.5, 10);
+      ctx.fillRect(7.5, -26, 2.2, 16);
+      ctx.fillRect(9.2, -24, 1.6, 12);
       ctx.fillStyle = '#334155';
-      ctx.fillRect(-5.5, -19, 4.5, 8);
+      ctx.fillRect(-6.5, -23, 5, 10);
       ctx.fillStyle = '#991B1B';
-      ctx.fillRect(-4.5, -18, 2.5, 6);
+      ctx.fillRect(-5.5, -21, 3, 7);
       ctx.fillStyle = '#E2E8F0';
-      ctx.fillRect(-6.5, -20, 1.5, 10);
-      const edgeGlintY = -21 + ((now * 0.012) % 10);
+      ctx.fillRect(-7.5, -24, 1.6, 12);
+      const edgeGlintY = -25 + ((now * 0.012) % 12);
       ctx.fillStyle = isAttacking ? '#FEF2F2' : '#FCA5A5';
-      ctx.fillRect(7, edgeGlintY, 1.6, 2.5);
+      ctx.fillRect(8, edgeGlintY, 1.8, 3);
     } else {
       ctx.translate(-1.5, -4.5);
       ctx.fillStyle = '#475569';
       ctx.fillRect(-1, -1, 5, 4);
       ctx.fillStyle = '#94A3B8';
-      ctx.fillRect(0, -21, 3.5, 21);
+      ctx.fillRect(0, -26, 4, 26);
       ctx.fillStyle = '#E2E8F0';
-      ctx.fillRect(1, -22, 2.5, 22);
+      ctx.fillRect(1, -27, 2.8, 27);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(2, -21, 1, 19);
-      const bladeGlint = -20 + ((now * 0.015) % 17);
+      ctx.fillRect(2.2, -26, 1.2, 24);
+      const bladeGlint = -25 + ((now * 0.015) % 22);
       ctx.fillStyle = '#FEF08A';
-      ctx.fillRect(0.5, bladeGlint, 2.5, 2.5);
+      ctx.fillRect(0.5, bladeGlint, 3, 3);
       ctx.fillStyle = '#D97706';
-      ctx.fillRect(-3.5, 0, 10, 2.5);
+      ctx.fillRect(-4, 0, 11, 2.8);
       ctx.fillStyle = '#FEF08A';
-      ctx.fillRect(-3.5, 0, 1.5, 2.5);
-      ctx.fillRect(5, 0, 1.5, 2.5);
+      ctx.fillRect(-4, 0, 1.8, 2.8);
+      ctx.fillRect(5.2, 0, 1.8, 2.8);
       ctx.fillStyle = '#78350F';
-      ctx.fillRect(0.5, 2.5, 2.5, 4);
+      ctx.fillRect(0.5, 2.8, 2.6, 4.2);
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(0, 6.5, 3.5, 2.5);
+      ctx.fillRect(0, 7, 3.6, 2.5);
     }
     ctx.restore();
   };
@@ -624,79 +702,93 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     const t = slash.progress;
     ctx.save();
     if (slash.style === 'overhead_slam') {
-      ctx.translate(slash.slamOffsetX, slash.slamOffsetY);
-      const slamR = 11 + t * 16;
-      ctx.strokeStyle = `rgba(56, 189, 248, ${(0.92 * (1 - t * 0.45)).toFixed(2)})`;
-      ctx.lineWidth = 3.4 * (1 - t * 0.45);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, slamR, slamR * 0.58, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.9 * (1 - t * 0.4)).toFixed(2)})`;
-      ctx.lineWidth = 1.7;
-      ctx.beginPath();
-      ctx.moveTo(-slamR * 0.65, -4);
-      ctx.lineTo(0, 2);
-      ctx.lineTo(slamR * 0.72, -3);
-      ctx.stroke();
+      const slamX = Math.round(slash.slamOffsetX / 2) * 2;
+      const slamY = Math.round(slash.slamOffsetY / 2) * 2;
+      const easeT = 1 - Math.pow(1 - t, 2);
+      const fadeEnv = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
+      const slamR = 16 + easeT * 26;
+      ctx.globalAlpha = 0.36 * fadeEnv;
+      ctx.fillStyle = '#0284C7';
+      drawPixelEllipse(ctx, slamX, slamY, slamR, slamR * 0.62, 2);
+
+      ctx.globalAlpha = 0.95 * fadeEnv;
+      ctx.fillStyle = '#7DD3FC';
+      drawPixelEllipseRing(ctx, slamX, slamY, slamR, slamR * 0.6, 0, easeT > 0.65 ? 2 : 4, 2);
+
+      ctx.fillStyle = '#FDE047';
+      drawPixelPolyline(
+        ctx,
+        [
+          { x: slamX - slamR * 0.78, y: slamY - 6 },
+          { x: slamX - slamR * 0.18, y: slamY + 2 },
+          { x: slamX + slamR * 0.25, y: slamY - 4 },
+          { x: slamX + slamR * 0.84, y: slamY + 3 },
+        ],
+        2,
+        2
+      );
+
+      ctx.globalAlpha = fadeEnv;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(slamX - 4, slamY - 4, 4, 4);
+      ctx.fillRect(slamX, slamY - 2, 4, 4);
       ctx.restore();
       return;
     }
 
-    ctx.translate(aimCos * 5.5 + torso.x * 0.5, aimSin * 6 + torso.y);
-    ctx.rotate(localAim);
-    const radiusBase = (isUnarmed ? 15 : isHalberd ? 25 : 22) * slash.radiusScale;
-    const startAng = -slash.arcSpan * 0.5;
-    const endAng = startAng + slash.arcSpan * t;
-    const a0 = slash.reverse ? -endAng : startAng;
-    const a1 = slash.reverse ? -startAng : endAng;
+    const baseOffX = Math.round((aimCos * 8 + torso.x * 0.6) / 2) * 2;
+    const baseOffY = Math.round((aimSin * 8 + torso.y) / 2) * 2;
+    ctx.translate(baseOffX, baseOffY);
+    const radiusBase = (isUnarmed ? 24 : isHalberd ? 38 : 33) * slash.radiusScale;
+    const { a0, a1 } = computeWhippingArcBounds(t, slash.arcSpan, slash.reverse);
 
-    const primaryArcColor = isUnarmed
-      ? 'rgba(203, 213, 225, 0.76)'
+    const glowColor = isUnarmed
+      ? '#64748B'
       : isHalberd
-        ? 'rgba(248, 113, 113, 0.9)'
+        ? '#B91C1C'
         : isFlail
-          ? 'rgba(56, 189, 248, 0.92)'
+          ? '#0284C7'
           : swingKind === 'ult'
-            ? 'rgba(147, 197, 253, 0.92)'
-            : 'rgba(254, 240, 138, 0.88)';
-    ctx.strokeStyle = primaryArcColor;
-    ctx.lineWidth = (slash.isFinisher ? 4.4 : 3.4) * (1 - t * 0.42);
-    ctx.beginPath();
-    ctx.arc(2, 0, radiusBase * (1 + (swingAmp - 1) * 0.35), Math.min(a0, a1), Math.max(a0, a1));
-    ctx.stroke();
+            ? '#2563EB'
+            : '#D97706';
+    const coreColor = isUnarmed
+      ? '#CBD5E1'
+      : isHalberd
+        ? '#EF4444'
+        : isFlail
+          ? '#38BDF8'
+          : swingKind === 'ult'
+            ? '#60A5FA'
+            : '#FACC15';
+    const innerColor = isUnarmed
+      ? '#F1F5F9'
+      : isHalberd
+        ? '#FCA5A5'
+        : isFlail
+          ? '#BAE6FD'
+          : swingKind === 'ult'
+            ? '#DBEAFE'
+            : '#FEF08A';
+    const edgeColor = isHalberd ? '#FEE2E2' : isFlail ? '#FEF08A' : '#FFFFFF';
+    const sparkColor = isHalberd ? '#FCA5A5' : isFlail ? '#FDE047' : '#FBBF24';
 
-    if (!isUnarmed) {
-      ctx.strokeStyle = isFlail
-        ? 'rgba(253, 224, 71, 0.94)'
-        : isHalberd
-          ? 'rgba(254, 202, 202, 0.94)'
-          : 'rgba(255, 255, 255, 0.94)';
-      ctx.lineWidth = 1.6;
-      const innerA0 = slash.reverse ? -(startAng + slash.arcSpan * 0.9 * t) : startAng * 0.9;
-      const innerA1 = slash.reverse ? -startAng * 0.9 : startAng * 0.9 + slash.arcSpan * 0.92 * t;
-      ctx.beginPath();
-      ctx.arc(2, 0, radiusBase + 2.5, Math.min(innerA0, innerA1), Math.max(innerA0, innerA1));
-      ctx.stroke();
-
-      if (slash.isFinisher || isHalberd) {
-        ctx.strokeStyle = isHalberd
-          ? 'rgba(220, 38, 38, 0.72)'
-          : isFlail
-            ? 'rgba(56, 189, 248, 0.65)'
-            : 'rgba(251, 191, 36, 0.7)';
-        ctx.lineWidth = 2.1 * (1 - t * 0.4);
-        ctx.beginPath();
-        ctx.arc(2, 0, radiusBase + 5.5, Math.min(a0, a1), Math.max(a0, a1));
-        ctx.stroke();
-      }
-    }
-    if (combatPose.hitStopActive) {
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = slash.isFinisher ? 2.6 : 1.9;
-      ctx.beginPath();
-      ctx.arc(2, 0, radiusBase + 1.2, Math.min(a0, a1), Math.max(a0, a1));
-      ctx.stroke();
-    }
+    drawPixelCrescentRibbon(ctx, {
+      originX: aimCos * 3,
+      originY: aimSin * 3,
+      radius: radiusBase * (1 + (swingAmp - 1) * 0.35),
+      a0: localAim + a0,
+      a1: localAim + a1,
+      reverse: slash.reverse,
+      progress: t,
+      thickness: isUnarmed ? 6.5 : isHalberd ? 11.5 : 9.5,
+      glowColor,
+      coreColor,
+      innerColor,
+      edgeColor,
+      sparkColor,
+      isFinisher: slash.isFinisher || isHalberd,
+      hitStopActive: combatPose.hitStopActive,
+    });
     ctx.restore();
   };
 
@@ -1518,17 +1610,58 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
   if (!offArmBehind) drawRangerOffArm();
   drawRangerMainHandAndBow(!bowBehind, !mainArmBehind);
 
-  // Unarmed punch/kick crescent feedback
-  if (isUnarmed && slash.progress >= 0) {
+  // Unarmed punch/kick crescent feedback OR bow release sonic shockwave!
+  if (slash.progress >= 0) {
     const t = slash.progress;
     ctx.save();
-    ctx.translate(aimCos * 8, aimSin * 8 + torso.y);
-    ctx.rotate(localAim);
-    ctx.strokeStyle = `rgba(110, 231, 183, ${(0.85 * (1 - t * 0.45)).toFixed(2)})`;
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(2, 0, 14 * slash.radiusScale, -0.9, -0.9 + 1.8 * t);
-    ctx.stroke();
+    if (isUnarmed) {
+      ctx.translate(Math.round((aimCos * 8 + torso.x * 0.5) / 2) * 2, Math.round((aimSin * 8 + torso.y) / 2) * 2);
+      const { a0, a1 } = computeWhippingArcBounds(t, 1.9, slash.reverse);
+      drawPixelCrescentRibbon(ctx, {
+        originX: aimCos * 3,
+        originY: aimSin * 3,
+        radius: 23 * slash.radiusScale,
+        a0: localAim + a0,
+        a1: localAim + a1,
+        reverse: slash.reverse,
+        progress: t,
+        thickness: 6.5,
+        glowColor: '#059669',
+        coreColor: '#6EE7B7',
+        edgeColor: '#FFFFFF',
+        sparkColor: '#A7F3D0',
+        isFinisher: slash.isFinisher,
+        hitStopActive: combatPose.hitStopActive,
+      });
+    } else {
+      const isTwin = s.weaponId === 'ranger_galewind_twinbow';
+      const isEclipse = s.weaponId === 'ranger_eclipse_longbow';
+      const easeT = 1 - Math.pow(1 - t, 2);
+      const bowWaveX = aimCos * (14 + easeT * 12);
+      const bowWaveY = aimSin * (12 + easeT * 12) + torso.y;
+      ctx.translate(bowWaveX, bowWaveY);
+      ctx.rotate(localAim);
+      const fade = Math.min(1, Math.min(1, t / 0.12) * Math.pow(Math.max(0, 1 - t), 1.35));
+      const waveR = (isEclipse ? 16 : isTwin ? 13 : 14) * slash.radiusScale * (0.72 + easeT * 0.68);
+      ctx.globalAlpha = 0.88 * fade;
+      ctx.strokeStyle = isEclipse ? '#C084FC' : isTwin ? '#22D3EE' : '#34D399';
+      ctx.lineWidth = Math.max(0.8, (isEclipse ? 3.2 : 2.5) * (1 - t * 0.35));
+      ctx.beginPath();
+      ctx.arc(-4, 0, waveR, -0.78, 0.78);
+      ctx.stroke();
+
+      ctx.strokeStyle = isEclipse ? '#FDE047' : '#FFFFFF';
+      ctx.lineWidth = Math.max(0.6, 1.6 * (1 - t * 0.3));
+      ctx.beginPath();
+      ctx.moveTo(waveR * 0.45, -waveR * 0.55);
+      ctx.lineTo(waveR * 0.95, 0);
+      ctx.lineTo(waveR * 0.45, waveR * 0.55);
+      ctx.stroke();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(waveR * 0.85, -1.5, 3, 3);
+      ctx.globalAlpha = 1;
+    }
     ctx.restore();
   }
   void isFront;
@@ -1569,6 +1702,20 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
+    // Cascading arcane staff motion-smear trail during active cast swing
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+      const smearSign = slash.reverse ? 1 : -1;
+      const smearAlphaBase = Math.max(0, 1 - slash.progress);
+      for (let g = 1; g <= 2; g++) {
+        ctx.save();
+        ctx.rotate(smearSign * (0.18 * g));
+        ctx.globalAlpha = (0.3 / g) * smearAlphaBase;
+        ctx.fillStyle = isCinder ? '#FB923C' : isChrono ? '#FDE047' : '#38BDF8';
+        ctx.fillRect(-1.5, -24, 3, 20);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     if (!isUnarmed) ctx.translate(-0.5, 0);
     if (isUnarmed) {
       ctx.fillStyle = '#4338CA';
@@ -1915,41 +2062,53 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
   if (!offArmBehind) drawArcanistOffArm();
   drawArcanistMainHandAndStaff(!staffBehind, !mainArmBehind);
 
-  // Directional spellcast burst arc & flash matching weapon + combo beat
+  // Directional spellcast burst wave & starburst sigil matching weapon + combo beat
   if (slash.progress >= 0) {
     const t = slash.progress;
-    const fx = aimCos * (18 + t * 10);
-    const fy = aimSin * (16 + t * 10) + floatBob;
+    const easeT = 1 - Math.pow(1 - t, 2);
+    const burstFade = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
+    const fx = aimCos * (19 + easeT * 14);
+    const fy = aimSin * (17 + easeT * 14) + floatBob;
+    const starColor = isCinder ? '#F97316' : isChrono ? '#FDE047' : '#38BDF8';
+    const glowColor = isCinder ? '#EA580C' : isChrono ? '#F59E0B' : '#6366F1';
+    const sparkColor = isCinder ? '#FDE047' : isChrono ? '#E0F2FE' : '#C084FC';
     ctx.save();
-    ctx.fillStyle = isCinder
-      ? `rgba(249, 115, 22, ${(1 - t) * 0.9})`
-      : isChrono
-        ? `rgba(253, 224, 71, ${(1 - t) * 0.85})`
-        : `rgba(56, 189, 248, ${(1 - t) * 0.85})`;
+    ctx.globalAlpha = burstFade;
+    ctx.fillStyle = glowColor;
+    const burstR = 6.2 * swingAmp * slash.radiusScale * (0.8 + easeT * 0.35) * (1 - t * 0.35);
     ctx.beginPath();
-    ctx.arc(fx, fy, 4.5 * swingAmp * slash.radiusScale * (1 - t * 0.35), 0, Math.PI * 2);
+    ctx.arc(fx, fy, burstR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Casting gesture trace arc
-    ctx.translate(aimCos * 5 + torso.x * 0.5, aimSin * 5 + floatBob);
-    ctx.rotate(localAim);
-    const span = slash.isFinisher ? 2.1 : 1.55;
-    const a0 = slash.reverse ? 0.55 - span * t : -0.75;
-    const a1 = slash.reverse ? 0.55 : -0.75 + span * t;
-    ctx.strokeStyle = isCinder
-      ? `rgba(251, 146, 60, ${(0.82 * (1 - t * 0.45)).toFixed(2)})`
-      : isChrono
-        ? `rgba(253, 224, 71, ${(0.82 * (1 - t * 0.45)).toFixed(2)})`
-        : `rgba(129, 140, 248, ${(0.82 * (1 - t * 0.45)).toFixed(2)})`;
-    ctx.lineWidth = slash.isFinisher ? 2.8 : 2.0;
-    ctx.beginPath();
-    ctx.arc(4, 0, 17 * slash.radiusScale, Math.min(a0, a1), Math.max(a0, a1));
-    ctx.stroke();
-    if (combatPose.hitStopActive) {
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-    }
+    // Crisp 4-point pixel spellburst star
+    const crossLen = burstR * 1.45;
+    ctx.fillStyle = starColor;
+    ctx.fillRect(fx - crossLen, fy - 1.5, crossLen * 2, 3);
+    ctx.fillRect(fx - 1.5, fy - crossLen, 3, crossLen * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(fx - 2.5, fy - 2.5, 5, 5);
+    ctx.globalAlpha = 1;
+
+    // Sweeping spell wave crescent ribbon with whipping head & tail catch-up
+    ctx.translate(Math.round((aimCos * 7 + torso.x * 0.55) / 2) * 2, Math.round((aimSin * 7 + floatBob) / 2) * 2);
+    const span = slash.isFinisher ? 2.45 : 1.95;
+    const { a0, a1 } = computeWhippingArcBounds(t, span, slash.reverse);
+    drawPixelCrescentRibbon(ctx, {
+      originX: aimCos * 4,
+      originY: aimSin * 4,
+      radius: 24 * slash.radiusScale,
+      a0: localAim + a0,
+      a1: localAim + a1,
+      reverse: slash.reverse,
+      progress: t,
+      thickness: 7.5,
+      glowColor,
+      coreColor: starColor,
+      edgeColor: '#FFFFFF',
+      sparkColor,
+      isFinisher: slash.isFinisher,
+      hitStopActive: combatPose.hitStopActive,
+    });
     ctx.restore();
   }
 
@@ -2065,6 +2224,20 @@ function drawCleric(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
+    // Cascading mace/crozier motion-smear trail during active swing
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+      const smearSign = slash.reverse ? 1 : -1;
+      const smearAlphaBase = Math.max(0, 1 - slash.progress);
+      for (let g = 1; g <= 2; g++) {
+        ctx.save();
+        ctx.rotate(smearSign * (0.17 * g));
+        ctx.globalAlpha = (0.3 / g) * smearAlphaBase;
+        ctx.fillStyle = isCenser ? '#34D399' : '#FEF08A';
+        ctx.fillRect(-1.5, -23, 3, 19);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     if (!isUnarmed) ctx.translate(-0.5, -5.0);
     if (isUnarmed) {
       ctx.fillStyle = '#F1F5F9';
@@ -2142,54 +2315,68 @@ function drawCleric(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
     const t = slash.progress;
     ctx.save();
     if (slash.style === 'crook_plant') {
-      // Seraphim Crozier Beat 2 finisher: sunlit judgment ground-burst halo
-      const gx = aimCos * 17;
-      const gy = aimSin * 14 + 2 + torso.y;
-      const r = 10 + t * 15;
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.94 * (1 - t * 0.4)).toFixed(2)})`;
-      ctx.lineWidth = 2.8 * (1 - t * 0.4);
+      // Seraphim Crozier Beat 2 finisher: sunlit judgment ground-burst halo & pillar
+      const gx = aimCos * 20;
+      const gy = aimSin * 16 + 2 + torso.y;
+      const easeT = 1 - Math.pow(1 - t, 2);
+      const fadeEnv = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
+      const r = 14 + easeT * 24;
+      ctx.globalAlpha = 0.36 * fadeEnv;
+      ctx.fillStyle = '#FACC15';
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, r, r * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.96 * fadeEnv).toFixed(2)})`;
+      ctx.lineWidth = Math.max(0.8, 3.6 * (1 - easeT * 0.5));
       ctx.beginPath();
       ctx.ellipse(gx, gy, r, r * 0.56, 0, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = `rgba(254, 249, 195, ${(0.45 * (1 - t)).toFixed(2)})`;
-      ctx.fillRect(gx - 2.5, gy - 18 * (1 - t * 0.3), 5, 18 * (1 - t * 0.3));
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.65 * fadeEnv).toFixed(2)})`;
+      ctx.fillRect(gx - 3.5, gy - 26 * (1 - easeT * 0.25), 7, 26 * (1 - easeT * 0.25));
+      ctx.globalAlpha = fadeEnv;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(gx - 2, gy - 2, 4, 4);
       ctx.restore();
       return;
     }
 
-    ctx.translate(aimCos * 5.5 + torso.x * 0.5, aimSin * 6 + torso.y);
-    ctx.rotate(localAim);
-    const radiusBase = (isUnarmed ? 14 : 20) * slash.radiusScale;
-    const startAng = -slash.arcSpan * 0.5;
-    const endAng = startAng + slash.arcSpan * t;
-    const a0 = slash.reverse ? -endAng : startAng;
-    const a1 = slash.reverse ? -startAng : endAng;
+    ctx.translate(Math.round((aimCos * 7.5 + torso.x * 0.55) / 2) * 2, Math.round((aimSin * 8 + torso.y) / 2) * 2);
+    const radiusBase = (isUnarmed ? 23 : 31) * slash.radiusScale;
+    const { a0, a1 } = computeWhippingArcBounds(t, slash.arcSpan, slash.reverse);
 
-    ctx.strokeStyle = isUnarmed
-      ? 'rgba(254, 240, 138, 0.58)'
+    const glowColor = isUnarmed
+      ? '#D97706'
       : isCenser
-        ? 'rgba(52, 211, 153, 0.9)'
+        ? '#059669'
         : isCrozier
-          ? 'rgba(254, 249, 195, 0.94)'
-          : 'rgba(253, 224, 71, 0.88)';
-    ctx.lineWidth = (slash.isFinisher || swingAmp > 1.05 ? 4.0 : 3.0) * (1 - t * 0.4);
-    ctx.beginPath();
-    ctx.arc(2, 0, radiusBase * (1 + (swingAmp - 1) * 0.32), Math.min(a0, a1), Math.max(a0, a1));
-    ctx.stroke();
-    if ((isCrozier || isCenser || slash.isFinisher) && !isUnarmed) {
-      ctx.strokeStyle = isCenser ? 'rgba(167, 243, 208, 0.82)' : 'rgba(250, 204, 21, 0.82)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(2, 0, radiusBase + 3, Math.min(a0, a1), Math.max(a0, a1));
-      ctx.stroke();
-    }
-    if (combatPose.hitStopActive) {
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = slash.isFinisher ? 2.4 : 1.7;
-      ctx.beginPath();
-      ctx.arc(2, 0, radiusBase + 1.0, Math.min(a0, a1), Math.max(a0, a1));
-      ctx.stroke();
-    }
+          ? '#F59E0B'
+          : '#D97706';
+    const coreColor = isUnarmed
+      ? '#FEF08A'
+      : isCenser
+        ? '#34D399'
+        : isCrozier
+          ? '#FEF08A'
+          : '#FDE047';
+    const sparkColor = isCenser ? '#A7F3D0' : '#FACC15';
+
+    drawPixelCrescentRibbon(ctx, {
+      originX: aimCos * 3,
+      originY: aimSin * 3,
+      radius: radiusBase * (1 + (swingAmp - 1) * 0.32),
+      a0: localAim + a0,
+      a1: localAim + a1,
+      reverse: slash.reverse,
+      progress: t,
+      thickness: isUnarmed ? 6.5 : 9.0,
+      glowColor,
+      coreColor,
+      edgeColor: '#FFFFFF',
+      sparkColor,
+      isFinisher: slash.isFinisher || swingAmp > 1.05,
+      hitStopActive: combatPose.hitStopActive,
+    });
     ctx.restore();
   };
 

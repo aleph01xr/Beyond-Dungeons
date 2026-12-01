@@ -150,7 +150,8 @@ export function direction8ToPose(
 
 /**
  * Resolves a player's 8-directional facing:
- * - While moving: faces movement direction.
+ * - While attacking/charging: faces aim angle (twin-stick / ARPG strafe continuity).
+ * - While moving (not attacking): faces movement direction.
  * - While standing still: faces aim angle.
  */
 export function resolvePlayerDirection8(params: {
@@ -158,12 +159,20 @@ export function resolvePlayerDirection8(params: {
   moveY: number;
   aimAngle: number;
   isMoving: boolean;
+  isAttacking?: boolean;
   prevFacingLeft?: boolean;
 }): DirectionalPose {
-  const { moveX, moveY, aimAngle, isMoving, prevFacingLeft = false } = params;
+  const {
+    moveX,
+    moveY,
+    aimAngle,
+    isMoving,
+    isAttacking = false,
+    prevFacingLeft = false,
+  } = params;
   const moveMag = Math.hypot(moveX, moveY);
   const dir =
-    isMoving && moveMag > 0.05
+    !isAttacking && isMoving && moveMag > 0.05
       ? angleToDirection8(Math.atan2(moveY, moveX))
       : angleToDirection8(aimAngle);
   return direction8ToPose(dir, prevFacingLeft);

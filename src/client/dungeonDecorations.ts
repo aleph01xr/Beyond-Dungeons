@@ -974,6 +974,140 @@ export function drawDungeonProp(
       }
     }
 
+  } else if (prop.kind === 'flame_jet') {
+    // Infernal Floor Brazier Grate (Dormant coals -> Warning ember pilot -> Roaring pixel flame plume)
+    const isActive = prop.opened;
+    const isWarning = !isActive && Boolean(prop.locked);
+    const pulse = Math.sin(now * 0.028 + x * 0.17) * 0.5 + 0.5;
+
+    ctx.fillStyle = '#1C1917';
+    ctx.fillRect(x - 14, y - 14, 28, 28);
+    ctx.fillStyle = isActive ? '#9A3412' : isWarning ? '#7C2D12' : '#44403C';
+    ctx.fillRect(x - 12, y - 12, 24, 24);
+    ctx.fillStyle = '#292524';
+    ctx.fillRect(x - 10, y - 10, 20, 20);
+
+    // Brass grate bars
+    ctx.fillStyle = isActive ? '#F59E0B' : '#78350F';
+    ctx.fillRect(x - 10, y - 4, 20, 2);
+    ctx.fillRect(x - 10, y + 2, 20, 2);
+    ctx.fillRect(x - 4, y - 10, 2, 20);
+    ctx.fillRect(x + 2, y - 10, 2, 20);
+
+    if (isActive) {
+      // Stepped pixel flame burst
+      const flick = pulse > 0.5 ? 2 : 0;
+      ctx.fillStyle = '#DC2626';
+      ctx.fillRect(x - 10, y - 12 - flick, 20, 18);
+      ctx.fillStyle = '#F97316';
+      ctx.fillRect(x - 8, y - 14 - flick, 16, 16);
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(x - 4, y - 12 - flick, 8, 10);
+      ctx.fillStyle = '#FFFBEB';
+      ctx.fillRect(x - 2, y - 8 - flick, 4, 6);
+    } else if (isWarning) {
+      ctx.fillStyle = pulse > 0.4 ? '#F97316' : '#FACC15';
+      ctx.fillRect(x - 6, y - 6, 12, 12);
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(x - 2, y - 8, 4, 4);
+      ctx.fillRect(x + 4, y - 6, 2, 2);
+    } else {
+      ctx.fillStyle = '#9A3412';
+      ctx.fillRect(x - 4, y - 4, 2, 2);
+      ctx.fillRect(x + 2, y + 2, 2, 2);
+    }
+
+  } else if (prop.kind === 'poison_vent') {
+    // Noxious Miasma Floor Vent (Dormant jade drain -> Warning acid bubble -> Toxic spore plume)
+    const isActive = prop.opened;
+    const isWarning = !isActive && Boolean(prop.locked);
+    const pulse = Math.sin(now * 0.024 + y * 0.14) * 0.5 + 0.5;
+
+    ctx.fillStyle = '#0F172A';
+    ctx.fillRect(x - 14, y - 14, 28, 28);
+    ctx.fillStyle = isActive ? '#15803D' : isWarning ? '#166534' : '#334155';
+    ctx.fillRect(x - 12, y - 12, 24, 24);
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(x - 10, y - 10, 20, 20);
+
+    // Vent drain slits
+    ctx.fillStyle = isActive ? '#4ADE80' : isWarning ? '#22C55E' : '#14532D';
+    ctx.fillRect(x - 8, y - 6, 16, 2);
+    ctx.fillRect(x - 8, y - 1, 16, 2);
+    ctx.fillRect(x - 8, y + 4, 16, 2);
+
+    if (isActive) {
+      const bob = pulse > 0.5 ? 2 : 0;
+      ctx.fillStyle = '#16A34A';
+      ctx.fillRect(x - 10, y - 10 - bob, 20, 14);
+      ctx.fillStyle = '#4ADE80';
+      ctx.fillRect(x - 8, y - 14 - bob, 16, 10);
+      ctx.fillStyle = '#BEF264';
+      ctx.fillRect(x - 6, y - 12 + bob, 4, 4);
+      ctx.fillRect(x + 2, y - 16 - bob, 4, 4);
+    } else if (isWarning) {
+      ctx.fillStyle = '#4ADE80';
+      ctx.fillRect(x - 6, y - 6, 4, 4);
+      ctx.fillRect(x + 2, y - 4, 4, 4);
+      ctx.fillStyle = '#BEF264';
+      ctx.fillRect(x - 2, y - 8, 2, 2);
+      ctx.fillRect(x + 4, y - 8, 2, 2);
+    }
+
+  } else if (prop.kind === 'arcane_snare') {
+    // Pressure-Triggered Binding Rune Tile (Armed indigo sigils -> Primed snap -> Active arcane lattice)
+    const isActive = prop.opened;
+    const isWarning = !isActive && Boolean(prop.locked);
+    const isCooldown = !isActive && !isWarning && prop.value === 1;
+    const pulse = Math.sin(now * 0.03 + x * 0.11) * 0.5 + 0.5;
+
+    ctx.fillStyle = '#1E1B4B';
+    ctx.fillRect(x - 14, y - 14, 28, 28);
+    ctx.fillStyle = isActive ? '#581C87' : isWarning ? '#3B0764' : '#312E81';
+    ctx.fillRect(x - 12, y - 12, 24, 24);
+    ctx.fillStyle = '#1E293B';
+    ctx.fillRect(x - 10, y - 10, 20, 20);
+
+    // Corner runic glyphs
+    const sigilColor = isActive
+      ? '#F3E8FF'
+      : isWarning
+        ? (pulse > 0.45 ? '#38BDF8' : '#C084FC')
+        : isCooldown
+          ? '#475569'
+          : '#818CF8';
+    ctx.fillStyle = sigilColor;
+    ctx.fillRect(x - 10, y - 10, 4, 2);
+    ctx.fillRect(x - 10, y - 10, 2, 4);
+    ctx.fillRect(x + 6, y - 10, 4, 2);
+    ctx.fillRect(x + 8, y - 10, 2, 4);
+    ctx.fillRect(x - 10, y + 8, 4, 2);
+    ctx.fillRect(x - 10, y + 6, 2, 4);
+    ctx.fillRect(x + 6, y + 8, 4, 2);
+    ctx.fillRect(x + 8, y + 6, 2, 4);
+
+    if (isActive) {
+      ctx.fillStyle = '#A855F7';
+      ctx.fillRect(x - 8, y - 2, 16, 4);
+      ctx.fillRect(x - 2, y - 8, 4, 16);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(x - 6, y - 6, 12, 2);
+      ctx.fillRect(x - 6, y + 4, 12, 2);
+      ctx.fillStyle = '#F3E8FF';
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+    } else if (isWarning) {
+      ctx.fillStyle = '#C084FC';
+      ctx.fillRect(x - 6, y - 6, 12, 2);
+      ctx.fillRect(x - 6, y + 4, 12, 2);
+      ctx.fillRect(x - 6, y - 6, 2, 12);
+      ctx.fillRect(x + 4, y - 6, 2, 12);
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+    } else if (!isCooldown) {
+      ctx.fillStyle = '#6366F1';
+      ctx.fillRect(x - 2, y - 2, 4, 4);
+    }
+
   } else if (prop.kind === 'totem') {
     // Ancient Guardian Obelisk with towering stepped pedestal, tapering stone spire, and glowing runic channels
     ctx.fillStyle = 'rgba(0,0,0,0.55)';

@@ -2,6 +2,8 @@ import {
   TILE_SIZE,
   type BiomeId,
   type DifficultyTier,
+  type DungeonDecal,
+  type DungeonDecalKind,
   type DungeonMap,
   type EnemyKind,
   type EnemyResistances,
@@ -527,20 +529,37 @@ export function generateDungeonFloor(
         }
       }
 
-      // Periodic ancient floor spike traps in larger combat chambers
-      if (room.w >= 9 && room.h >= 9) {
-        const trapPhases = [0, 700, 1400];
-        const trapSpot = findClearRoomFloorSpot(48);
-        if (trapSpot) {
+      // Biome-flavored periodic & pressure-triggered traps (1-3 per combat chamber)
+      const pickTrapKind = (slotIdx: number): PropState['kind'] => {
+        if (slotIdx === 0 && room.id === 1) return 'spike_trap';
+        const b = biomeSpec.id;
+        const pool: PropState['kind'][] =
+          b === 'ember'
+            ? ['flame_jet', 'spike_trap', 'flame_jet', 'arcane_snare']
+            : b === 'catacombs' || b === 'courtyard' || b === 'reliquary'
+              ? ['spike_trap', 'poison_vent', 'arcane_snare', 'poison_vent']
+              : b === 'void' || b === 'astral' || b === 'scripture'
+                ? ['arcane_snare', 'spike_trap', 'arcane_snare', 'poison_vent']
+                : ['flame_jet', 'spike_trap', 'arcane_snare', 'poison_vent'];
+        return pool[(room.id + floor + slotIdx + Math.floor(rng() * pool.length)) % pool.length];
+      };
+
+      if (room.w >= 7 && room.h >= 7) {
+        const trapPhases = [0, 700, 1400, 2100];
+        const trapCount = room.w >= 11 || room.h >= 11 ? 3 : room.w >= 9 || room.h >= 9 ? 2 : 1;
+        for (let t = 0; t < trapCount; t++) {
+          const trapSpot = findClearRoomFloorSpot(48);
+          if (!trapSpot) continue;
+          const kind = pickTrapKind(t);
           props.push({
             id: `prop_${floor}_${propSeq++}`,
-            kind: 'spike_trap',
+            kind,
             x: trapSpot.x,
             y: trapSpot.y,
             opened: false,
             locked: false,
             roomId: room.id,
-            value: trapPhases[(room.id + floor) % trapPhases.length],
+            value: kind === 'arcane_snare' ? 0 : trapPhases[(room.id + floor + t) % trapPhases.length],
           });
         }
       }
@@ -623,6 +642,37 @@ export function generateDungeonFloor(
         }
       }
 
+      // Flanking corner hazard traps in Floor 2+ boss arenas
+      if (floor >= 2) {
+        const bossTrapKind: PropState['kind'] =
+          biomeSpec.id === 'ember' || biomeSpec.id === 'hymns' || biomeSpec.id === 'wardengate'
+            ? 'flame_jet'
+            : biomeSpec.id === 'void' || biomeSpec.id === 'astral' || biomeSpec.id === 'scripture'
+              ? 'arcane_snare'
+              : 'spike_trap';
+        for (const side of [-1, 1]) {
+          const txW = centerWorldX + side * 116;
+          const tyW = centerWorldY - side * 84;
+          const ttx = Math.floor(txW / TILE_SIZE);
+          const tty = Math.floor(tyW / TILE_SIZE);
+          if (
+            getTile(ttx, tty) === 1 &&
+            !props.some((pr) => Math.hypot(pr.x - txW, pr.y - tyW) < 44)
+          ) {
+            props.push({
+              id: `prop_${floor}_${propSeq++}`,
+              kind: bossTrapKind,
+              x: ttx * TILE_SIZE + TILE_SIZE / 2,
+              y: tty * TILE_SIZE + TILE_SIZE / 2,
+              opened: false,
+              locked: false,
+              roomId: room.id,
+              value: bossTrapKind === 'arcane_snare' ? 0 : side === -1 ? 0 : 1200,
+            });
+          }
+        }
+      }
+
       portalPos = {
         x: centerWorldX,
         y: centerWorldY,
@@ -630,6 +680,56 @@ export function generateDungeonFloor(
       setTile(room.cx, room.cy, 5);
     }
   }
+
+  // Place 2-4 corridor chokepoint traps outside the starting sanctuary
+  const startCenterPxX = startRoom.cx * TILE_SIZE + TILE_SIZE / 2;
+  const startCenterPxY = startRoom.cy * TILE_SIZE + TILE_SIZE / 2;
+  const corridorSpots: Array<{ x: number; y: number }> = [];
+  for (let ty = 2; ty < height - 2; ty++) {
+    for (let tx = 2; tx < width - 2; tx++) {
+      if (getTile(tx, ty) !== 1) continue;
+      const inAnyRoom = rooms.some(
+        (r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h
+      );
+      if (inAnyRoom) continue;
+      // Ensure straight corridor with 2 open sides so players can time or step safely
+      const horizPass = getTile(tx - 1, ty) === 1 && getTile(tx + 1, ty) === 1;
+      const vertPass = getTile(tx, ty - 1) === 1 && getTile(tx, ty + 1) === 1;
+      if (!horizPass && !vertPass) continue;
+      const wx = tx * TILE_SIZE + TILE_SIZE / 2;
+      const wy = ty * TILE_SIZE + TILE_SIZE / 2;
+      if (Math.hypot(wx - startCenterPxX, wy - startCenterPxY) < 180) continue;
+      corridorSpots.push({ x: wx, y: wy });
+    }
+  }
+  const corridorTrapKinds: PropState['kind'][] = ['spike_trap', 'arcane_snare', 'flame_jet', 'poison_vent'];
+  const maxCorridorTraps = Math.min(4, 2 + Math.floor(floor / 3));
+  let placedCorridor = 0;
+  for (let attempt = 0; attempt < 24 && corridorSpots.length > 0 && placedCorridor < maxCorridorTraps; attempt++) {
+    const pick = corridorSpots[Math.floor(rng() * corridorSpots.length)];
+    if (props.some((pr) => Math.hypot(pr.x - pick.x, pr.y - pick.y) < 110)) continue;
+    const kind = corridorTrapKinds[(floor + placedCorridor) % corridorTrapKinds.length];
+    props.push({
+      id: `prop_${floor}_${propSeq++}`,
+      kind,
+      x: pick.x,
+      y: pick.y,
+      opened: false,
+      locked: false,
+      value: kind === 'arcane_snare' ? 0 : (placedCorridor * 850) % 2400,
+    });
+    placedCorridor++;
+  }
+
+  const decals = injectRoomDecorativeDecals(
+    rooms,
+    tiles,
+    width,
+    height,
+    floor,
+    biomeSpec.id,
+    floorSeed
+  );
 
   const map: DungeonMap = {
     floor,
@@ -643,6 +743,7 @@ export function generateDungeonFloor(
     torches,
     portalPos,
     portalActive: false,
+    decals,
   };
 
   return {
@@ -1207,4 +1308,292 @@ export function generateTavernFloor(): {
       y: 18 * TILE_SIZE,
     },
   };
+}
+
+/**
+ * Deterministically injects procedural pixel-art decorative elements (cracked flagstones,
+ * fallen masonry rubble, bones/biome shards, and corner/pillar cobwebs) into generated
+ * dungeon rooms and connecting corridors without mutating gameplay geometry or main RNG state.
+ */
+export function injectRoomDecorativeDecals(
+  rooms: RoomNode[],
+  tiles: number[],
+  width: number,
+  height: number,
+  floor: number,
+  biome: BiomeId,
+  seed: number
+): DungeonDecal[] {
+  const decoRng = mulberry32((seed ^ 0x517cc1b7) >>> 0);
+  const decals: DungeonDecal[] = [];
+  const usedFloorTiles = new Set<number>();
+  const usedCobwebTiles = new Set<number>();
+  let seq = 0;
+
+  const tileAt = (tx: number, ty: number): number => {
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return 0;
+    return tiles[ty * width + tx];
+  };
+
+  const shuffleInPlace = <T>(arr: T[]): T[] => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(decoRng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  };
+
+  const pushDecal = (
+    roomId: number,
+    kind: DungeonDecalKind,
+    tx: number,
+    ty: number,
+    orientation: 0 | 1 | 2 | 3,
+    scale: 1 | 2 = 1
+  ): boolean => {
+    const idx = ty * width + tx;
+    const isWeb = kind === 'cobweb_corner' || kind === 'cobweb_span';
+    if (isWeb) {
+      if (usedCobwebTiles.has(idx)) return false;
+      usedCobwebTiles.add(idx);
+    } else {
+      if (usedFloorTiles.has(idx)) return false;
+      usedFloorTiles.add(idx);
+    }
+    decals.push({
+      id: `decal_${floor}_${seq++}`,
+      roomId,
+      kind,
+      x: tx,
+      y: ty,
+      orientation,
+      variant: Math.floor(decoRng() * 4),
+      scale,
+    });
+    return true;
+  };
+
+  const isWebRichBiome =
+    biome === 'catacombs' ||
+    biome === 'courtyard' ||
+    biome === 'reliquary' ||
+    biome === 'void' ||
+    biome === 'scripture';
+  const isCryptBonesBiome =
+    biome === 'catacombs' ||
+    biome === 'reliquary' ||
+    biome === 'courtyard' ||
+    biome === 'void' ||
+    biome === 'wardengate';
+
+  const roomTileOwner = new Int16Array(width * height).fill(-1);
+
+  for (const room of rooms) {
+    const cornerCandidates: Array<{ tx: number; ty: number; orientation: 0 | 1 | 2 | 3 }> = [];
+    const spanCandidates: Array<{ tx: number; ty: number; orientation: 0 | 1 | 2 | 3 }> = [];
+    const wallEdgeFloorTiles: Array<{ tx: number; ty: number; orientation: 0 | 1 | 2 | 3 }> = [];
+    const pillarAdjTiles: Array<{ tx: number; ty: number; orientation: 0 | 1 | 2 | 3 }> = [];
+    const openInteriorTiles: Array<{ tx: number; ty: number }> = [];
+
+    const x0 = Math.max(1, room.x);
+    const y0 = Math.max(1, room.y);
+    const x1 = Math.min(width - 2, room.x + room.w - 1);
+    const y1 = Math.min(height - 2, room.y + room.h - 1);
+
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const idx = ty * width + tx;
+        roomTileOwner[idx] = room.id;
+        if (tiles[idx] !== 1) continue;
+
+        const n = tileAt(tx, ty - 1);
+        const s = tileAt(tx, ty + 1);
+        const w = tileAt(tx - 1, ty);
+        const e = tileAt(tx + 1, ty);
+        const nw = tileAt(tx - 1, ty - 1);
+        const ne = tileAt(tx + 1, ty - 1);
+
+        // True wall-to-wall room corners (0=NW, 1=NE, 2=SW, 3=SE)
+        if (n === 2 && w === 2) cornerCandidates.push({ tx, ty, orientation: 0 });
+        if (n === 2 && e === 2) cornerCandidates.push({ tx, ty, orientation: 1 });
+        if (s === 2 && w === 2) cornerCandidates.push({ tx, ty, orientation: 2 });
+        if (s === 2 && e === 2) cornerCandidates.push({ tx, ty, orientation: 3 });
+
+        // Pillar-to-wall or wall-ledge web spans
+        if ((n === 3 || nw === 3) && (w === 2 || n === 2)) {
+          spanCandidates.push({ tx, ty, orientation: 0 });
+        } else if ((n === 3 || ne === 3) && (e === 2 || n === 2)) {
+          spanCandidates.push({ tx, ty, orientation: 1 });
+        } else if (n === 2 && w !== 2 && e !== 2 && decoRng() < 0.25) {
+          spanCandidates.push({ tx, ty, orientation: decoRng() < 0.5 ? 0 : 1 });
+        }
+
+        const hasWallAdj = n === 2 || s === 2 || w === 2 || e === 2;
+        const hasPillarAdj = n === 3 || s === 3 || w === 3 || e === 3;
+
+        if (hasPillarAdj) {
+          const pOri: 0 | 1 | 2 | 3 = n === 3 ? 0 : e === 3 ? 1 : s === 3 ? 2 : 3;
+          pillarAdjTiles.push({ tx, ty, orientation: pOri });
+        }
+        if (hasWallAdj) {
+          const wOri: 0 | 1 | 2 | 3 = n === 2 ? 0 : e === 2 ? 1 : s === 2 ? 2 : 3;
+          wallEdgeFloorTiles.push({ tx, ty, orientation: wOri });
+        } else if (Math.abs(tx - room.cx) > 0 || Math.abs(ty - room.cy) > 0) {
+          openInteriorTiles.push({ tx, ty });
+        }
+      }
+    }
+
+    shuffleInPlace(cornerCandidates);
+    shuffleInPlace(spanCandidates);
+    shuffleInPlace(wallEdgeFloorTiles);
+    shuffleInPlace(pillarAdjTiles);
+    shuffleInPlace(openInteriorTiles);
+
+    const area = Math.max(1, room.w * room.h);
+
+    // 1. Cobwebs anchored into room corners & pillar-wall spans
+    const cornerQuota =
+      room.type === 'shrine'
+        ? 1
+        : room.type === 'start'
+          ? (isWebRichBiome ? 2 : 1)
+          : room.type === 'boss'
+            ? (isWebRichBiome ? 4 : 2)
+            : (isWebRichBiome ? 3 : 2);
+    let placedWebs = 0;
+    for (const c of cornerCandidates) {
+      if (placedWebs >= cornerQuota) break;
+      if (pushDecal(room.id, 'cobweb_corner', c.tx, c.ty, c.orientation, 1)) {
+        placedWebs++;
+      }
+    }
+    const spanQuota = room.type === 'combat' || room.type === 'boss' ? (isWebRichBiome ? 2 : 1) : 1;
+    let placedSpans = 0;
+    for (const sp of spanCandidates) {
+      if (placedSpans >= spanQuota) break;
+      if (pushDecal(room.id, 'cobweb_span', sp.tx, sp.ty, sp.orientation, 1)) {
+        placedSpans++;
+      }
+    }
+
+    // 2. Cracked flagstones & radial impact shatters
+    const shatterCandidates = [...pillarAdjTiles, ...openInteriorTiles.map((t) => ({ ...t, orientation: Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3 }))];
+    const shatterQuota = room.type === 'boss' ? 3 : room.type === 'combat' ? 1 : 0;
+    let placedShatters = 0;
+    for (const sc of shatterCandidates) {
+      if (placedShatters >= shatterQuota) break;
+      const scale: 1 | 2 = room.type === 'boss' || decoRng() > 0.45 ? 2 : 1;
+      if (pushDecal(room.id, 'crack_shatter', sc.tx, sc.ty, sc.orientation, scale)) {
+        placedShatters++;
+      }
+    }
+
+    const crackQuota = Math.max(
+      2,
+      Math.min(6, Math.round(area / 20) + (room.type === 'boss' ? 2 : room.type === 'shrine' ? -1 : 0))
+    );
+    const crackPool = [...openInteriorTiles, ...wallEdgeFloorTiles];
+    let placedCracks = 0;
+    for (const cp of crackPool) {
+      if (placedCracks >= crackQuota) break;
+      const ori = Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3;
+      if (pushDecal(room.id, 'crack_branch', cp.tx, cp.ty, ori, 1)) {
+        placedCracks++;
+      }
+    }
+
+    // 3. Fallen masonry rubble, bone scatter & biome shards
+    const rubbleQuota =
+      room.type === 'shrine' ? 1 : room.type === 'boss' ? 4 : Math.min(4, Math.max(2, Math.floor(area / 26)));
+    const rubblePool = [...wallEdgeFloorTiles, ...pillarAdjTiles];
+    let placedRubble = 0;
+    for (const rp of rubblePool) {
+      if (placedRubble >= rubbleQuota) break;
+      if (pushDecal(room.id, 'debris_rubble', rp.tx, rp.ty, rp.orientation, 1)) {
+        placedRubble++;
+      }
+    }
+
+    const boneQuota =
+      room.type === 'combat' || room.type === 'boss'
+        ? isCryptBonesBiome
+          ? 3
+          : 2
+        : room.type === 'treasure' || room.type === 'start'
+          ? 1
+          : 0;
+    const bonePool = [...wallEdgeFloorTiles, ...openInteriorTiles];
+    let placedBones = 0;
+    for (const bp of bonePool) {
+      if (placedBones >= boneQuota) break;
+      const ori = Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3;
+      if (pushDecal(room.id, 'debris_bones', bp.tx, bp.ty, ori, 1)) {
+        placedBones++;
+      }
+    }
+
+    const shardQuota =
+      room.type === 'treasure' || room.type === 'shrine' || room.type === 'boss' ? 3 : 2;
+    const shardPool = [...pillarAdjTiles, ...openInteriorTiles, ...wallEdgeFloorTiles];
+    let placedShards = 0;
+    for (const sp of shardPool) {
+      if (placedShards >= shardQuota) break;
+      const ori = Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3;
+      if (pushDecal(room.id, 'debris_shards', sp.tx, sp.ty, ori, 1)) {
+        placedShards++;
+      }
+    }
+  }
+
+  // 4. Sparse corridor cracks, rubble & bend cobwebs for seamless world richness
+  const corridorCandidates: Array<{ tx: number; ty: number; n: number; s: number; w: number; e: number }> = [];
+  for (let ty = 1; ty < height - 1; ty++) {
+    for (let tx = 1; tx < width - 1; tx++) {
+      const idx = ty * width + tx;
+      if (tiles[idx] !== 1 || roomTileOwner[idx] !== -1) continue;
+      corridorCandidates.push({
+        tx,
+        ty,
+        n: tileAt(tx, ty - 1),
+        s: tileAt(tx, ty + 1),
+        w: tileAt(tx - 1, ty),
+        e: tileAt(tx + 1, ty),
+      });
+    }
+  }
+  shuffleInPlace(corridorCandidates);
+  let corridorCount = 0;
+  for (const cc of corridorCandidates) {
+    if (corridorCount >= 14 || decals.length >= 130) break;
+    if (cc.n === 2 && cc.w === 2) {
+      if (pushDecal(-1, 'cobweb_corner', cc.tx, cc.ty, 0, 1)) {
+        corridorCount++;
+        continue;
+      }
+    } else if (cc.n === 2 && cc.e === 2) {
+      if (pushDecal(-1, 'cobweb_corner', cc.tx, cc.ty, 1, 1)) {
+        corridorCount++;
+        continue;
+      }
+    }
+    const roll = decoRng();
+    if (roll < 0.55) {
+      if (pushDecal(-1, 'crack_branch', cc.tx, cc.ty, Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3, 1)) {
+        corridorCount++;
+      }
+    } else if (roll < 0.85) {
+      if (pushDecal(-1, 'debris_rubble', cc.tx, cc.ty, Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3, 1)) {
+        corridorCount++;
+      }
+    } else {
+      if (pushDecal(-1, 'debris_shards', cc.tx, cc.ty, Math.floor(decoRng() * 4) as 0 | 1 | 2 | 3, 1)) {
+        corridorCount++;
+      }
+    }
+  }
+
+  return decals;
 }

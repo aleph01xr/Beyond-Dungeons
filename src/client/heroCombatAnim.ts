@@ -230,190 +230,190 @@ function getMeleeCurveSpec(
   if (style === 'greatsword') {
     if (isTactical || isUlt) {
       return {
-        windEnd: 0.24,
-        strikeEnd: 0.64,
-        windAngleDelta: -1.78 * swingAmp,
-        strikeAngleDelta: 1.55 * swingAmp,
-        windBackDist: 4,
-        strikeFwdDist: 14,
-        windUpLift: 4,
-        strikeDrop: 1,
-        windPerp: -5,
-        strikePerp: 6,
-        windTorsoLean: -0.16,
-        strikeTorsoLean: 0.24,
-        windTwist: -0.85,
-        strikeTwist: 0.95,
-        lungeStep: 7.0,
-        braceRecoil: 2.5,
-        offHandFwd: 8,
-        offHandPerp: -6,
+        windEnd: 0.22,
+        strikeEnd: 0.65,
+        windAngleDelta: -2.28 * swingAmp,
+        strikeAngleDelta: 1.98 * swingAmp,
+        windBackDist: 6.0,
+        strikeFwdDist: 17.5,
+        windUpLift: 5.5,
+        strikeDrop: 1.5,
+        windPerp: -8.0,
+        strikePerp: 8.5,
+        windTorsoLean: -0.22,
+        strikeTorsoLean: 0.32,
+        windTwist: -0.98,
+        strikeTwist: 1.08,
+        lungeStep: 9.5,
+        braceRecoil: 3.2,
+        offHandFwd: 9.5,
+        offHandPerp: -6.5,
         slashStyle: 'wide_arc',
         reverseArc: false,
-        radiusScale: 1.32,
-        arcSpan: 2.85,
+        radiusScale: 1.58,
+        arcSpan: 3.15,
       };
     }
     if (step === 0) {
-      // Beat 1: Wide Forehand Cleave (right-to-left horizontal sweep)
+      // Beat 1: Wide Sweeping Forehand Great-Cleave
       return {
-        windEnd: 0.24,
-        strikeEnd: 0.62,
-        windAngleDelta: -1.55,
-        strikeAngleDelta: 1.38,
-        windBackDist: 2.5,
-        strikeFwdDist: 11.5,
-        windUpLift: 2,
-        strikeDrop: 1,
-        windPerp: -5.5,
-        strikePerp: 6,
-        windTorsoLean: -0.12,
-        strikeTorsoLean: 0.18,
-        windTwist: -0.72,
-        strikeTwist: 0.78,
-        lungeStep: 4.5,
-        braceRecoil: 1.8,
-        offHandFwd: 4,
-        offHandPerp: -5,
+        windEnd: 0.22,
+        strikeEnd: 0.64,
+        windAngleDelta: -2.05,
+        strikeAngleDelta: 1.82,
+        windBackDist: 4.5,
+        strikeFwdDist: 15.5,
+        windUpLift: 2.5,
+        strikeDrop: 1.0,
+        windPerp: -8.0,
+        strikePerp: 8.5,
+        windTorsoLean: -0.18,
+        strikeTorsoLean: 0.26,
+        windTwist: -0.92,
+        strikeTwist: 0.98,
+        lungeStep: 7.2,
+        braceRecoil: 2.4,
+        offHandFwd: 6.0,
+        offHandPerp: -5.5,
         slashStyle: 'wide_arc',
         reverseArc: false,
-        radiusScale: 1.08,
-        arcSpan: 2.65,
+        radiusScale: 1.36,
+        arcSpan: 2.95,
       };
     }
     if (step === 1) {
-      // Beat 2: Sweeping Backhand Return Arc (left-to-right reverse cleave)
+      // Beat 2: Ferocious Backhand Reverse Cross-Cleave
       return {
-        windEnd: 0.2,
-        strikeEnd: 0.6,
-        windAngleDelta: 1.48,
-        strikeAngleDelta: -1.42,
-        windBackDist: 1.5,
-        strikeFwdDist: 12.0,
+        windEnd: 0.19,
+        strikeEnd: 0.62,
+        windAngleDelta: 1.98,
+        strikeAngleDelta: -1.86,
+        windBackDist: 3.5,
+        strikeFwdDist: 16.0,
         windUpLift: 1.5,
-        strikeDrop: 0.5,
-        windPerp: 6.0,
-        strikePerp: -6.5,
-        windTorsoLean: -0.09,
-        strikeTorsoLean: 0.19,
-        windTwist: 0.72,
-        strikeTwist: -0.82,
-        lungeStep: 5.2,
-        braceRecoil: 1.6,
-        offHandFwd: 5,
-        offHandPerp: -4,
+        strikeDrop: -0.5,
+        windPerp: 8.5,
+        strikePerp: -9.0,
+        windTorsoLean: -0.14,
+        strikeTorsoLean: 0.28,
+        windTwist: 0.94,
+        strikeTwist: -1.02,
+        lungeStep: 8.0,
+        braceRecoil: 2.2,
+        offHandFwd: 7.0,
+        offHandPerp: -5.0,
         slashStyle: 'wide_arc',
         reverseArc: true,
-        radiusScale: 1.12,
-        arcSpan: 2.7,
+        radiusScale: 1.42,
+        arcSpan: 3.05,
       };
     }
-    // Beat 3 Finisher: Heavy Overhead Sunforged Crusher
+    // Beat 3 Finisher: Full-Body Sunforged Great-Crusher Cleave
     return {
-      windEnd: 0.3,
-      strikeEnd: 0.66,
-      windAngleDelta: -1.92,
-      strikeAngleDelta: 1.62,
-      windBackDist: 4.5,
-      strikeFwdDist: 14.5,
-      windUpLift: 8.5,
+      windEnd: 0.28,
+      strikeEnd: 0.68,
+      windAngleDelta: -2.35,
+      strikeAngleDelta: 2.02,
+      windBackDist: 6.5,
+      strikeFwdDist: 18.0,
+      windUpLift: 9.5,
       strikeDrop: 3.5,
-      windPerp: -2.0,
-      strikePerp: 3.5,
-      windTorsoLean: -0.18,
-      strikeTorsoLean: 0.27,
-      windTwist: -0.55,
-      strikeTwist: 0.92,
-      lungeStep: 6.8,
-      braceRecoil: 2.5,
-      offHandFwd: 6.5,
-      offHandPerp: -5.5,
+      windPerp: -4.0,
+      strikePerp: 5.5,
+      windTorsoLean: -0.24,
+      strikeTorsoLean: 0.34,
+      windTwist: -0.85,
+      strikeTwist: 1.1,
+      lungeStep: 9.5,
+      braceRecoil: 3.2,
+      offHandFwd: 8.5,
+      offHandPerp: -6.0,
       slashStyle: 'wide_arc',
       reverseArc: false,
-      radiusScale: 1.28,
-      arcSpan: 2.95,
+      radiusScale: 1.6,
+      arcSpan: 3.25,
     };
   }
 
   if (style === 'war_axe') {
     if (step === 0) {
-      // Beat 1: Aggressive Diagonal Downward Chop
+      // Beat 1: Savage Diagonal Great-Chop
       return {
-        windEnd: 0.22,
-        strikeEnd: 0.58,
-        windAngleDelta: -1.35 * swingAmp,
-        strikeAngleDelta: 1.18 * swingAmp,
-        windBackDist: 3.5,
-        strikeFwdDist: 14.5,
-        windUpLift: 7.5,
+        windEnd: 0.21,
+        strikeEnd: 0.6,
+        windAngleDelta: -1.88 * swingAmp,
+        strikeAngleDelta: 1.65 * swingAmp,
+        windBackDist: 5.5,
+        strikeFwdDist: 17.0,
+        windUpLift: 8.0,
         strikeDrop: 3.0,
-        windPerp: -3.5,
-        strikePerp: 4.0,
-        windTorsoLean: -0.15,
-        strikeTorsoLean: 0.24,
-        windTwist: -0.65,
-        strikeTwist: 0.85,
-        lungeStep: 5.5,
-        braceRecoil: 2.2,
-        offHandFwd: -4,
-        offHandPerp: 4,
+        windPerp: -6.0,
+        strikePerp: 6.5,
+        windTorsoLean: -0.21,
+        strikeTorsoLean: 0.31,
+        windTwist: -0.88,
+        strikeTwist: 1.02,
+        lungeStep: 7.8,
+        braceRecoil: 2.8,
+        offHandFwd: -4.0,
+        offHandPerp: 4.5,
         slashStyle: 'heavy_chop',
         reverseArc: false,
-        radiusScale: 1.15,
-        arcSpan: 2.15,
+        radiusScale: 1.42,
+        arcSpan: 2.65,
       };
     }
     if (step === 1) {
-      // Beat 2: Savage Reverse Cross-Hack
+      // Beat 2: Sweeping Reverse Executioner Hook
       return {
-        windEnd: 0.2,
-        strikeEnd: 0.56,
-        windAngleDelta: 1.32 * swingAmp,
-        strikeAngleDelta: -1.25 * swingAmp,
-        windBackDist: 2.0,
-        strikeFwdDist: 15.0,
-        windUpLift: 1.0,
+        windEnd: 0.19,
+        strikeEnd: 0.58,
+        windAngleDelta: 1.85 * swingAmp,
+        strikeAngleDelta: -1.72 * swingAmp,
+        windBackDist: 4.0,
+        strikeFwdDist: 17.5,
+        windUpLift: 1.5,
         strikeDrop: -1.5,
-        windPerp: 6.5,
-        strikePerp: -6.0,
-        windTorsoLean: -0.1,
-        strikeTorsoLean: 0.22,
-        windTwist: 0.78,
-        strikeTwist: -0.88,
-        lungeStep: 6.0,
-        braceRecoil: 2.0,
-        offHandFwd: 7,
-        offHandPerp: -6,
+        windPerp: 8.5,
+        strikePerp: -8.0,
+        windTorsoLean: -0.15,
+        strikeTorsoLean: 0.29,
+        windTwist: 0.94,
+        strikeTwist: -1.04,
+        lungeStep: 8.4,
+        braceRecoil: 2.6,
+        offHandFwd: 8.0,
+        offHandPerp: -6.5,
         slashStyle: 'heavy_chop',
         reverseArc: true,
-        radiusScale: 1.18,
-        arcSpan: 2.25,
+        radiusScale: 1.46,
+        arcSpan: 2.75,
       };
     }
-    // Beat 3 Finisher: Leaping Executioner Overhead Cleaver
+    // Beat 3 Finisher: Leaping Executioner Wide Cleaver
     return {
-      windEnd: 0.3,
-      strikeEnd: 0.64,
-      windAngleDelta: -1.85 * swingAmp,
-      strikeAngleDelta: 1.38 * swingAmp,
-      windBackDist: 5.5,
-      strikeFwdDist: 16.5,
-      windUpLift: 10.5,
+      windEnd: 0.28,
+      strikeEnd: 0.66,
+      windAngleDelta: -2.28 * swingAmp,
+      strikeAngleDelta: 1.86 * swingAmp,
+      windBackDist: 7.0,
+      strikeFwdDist: 19.0,
+      windUpLift: 11.0,
       strikeDrop: 4.5,
-      windPerp: -1.5,
-      strikePerp: 2.5,
-      windTorsoLean: -0.22,
-      strikeTorsoLean: 0.3,
-      windTwist: -0.45,
-      strikeTwist: 0.95,
-      lungeStep: 7.5,
-      braceRecoil: 2.8,
-      offHandFwd: 8,
-      offHandPerp: 2,
+      windPerp: -3.5,
+      strikePerp: 4.5,
+      windTorsoLean: -0.26,
+      strikeTorsoLean: 0.36,
+      windTwist: -0.78,
+      strikeTwist: 1.12,
+      lungeStep: 10.2,
+      braceRecoil: 3.4,
+      offHandFwd: 9.0,
+      offHandPerp: 2.5,
       slashStyle: 'heavy_chop',
       reverseArc: false,
-      radiusScale: 1.32,
-      arcSpan: 2.5,
+      radiusScale: 1.62,
+      arcSpan: 2.95,
     };
   }
 
@@ -421,163 +421,163 @@ function getMeleeCurveSpec(
     if (step === 0) {
       // Beat 1: Centrifugal Momentum Forehand Whip-Swing
       return {
-        windEnd: 0.22,
-        strikeEnd: 0.6,
-        windAngleDelta: -1.65 * swingAmp,
-        strikeAngleDelta: 1.55 * swingAmp,
-        windBackDist: 3.0,
-        strikeFwdDist: 12.5,
-        windUpLift: 3.5,
+        windEnd: 0.21,
+        strikeEnd: 0.62,
+        windAngleDelta: -2.1 * swingAmp,
+        strikeAngleDelta: 1.92 * swingAmp,
+        windBackDist: 5.0,
+        strikeFwdDist: 15.5,
+        windUpLift: 4.0,
         strikeDrop: 1.5,
-        windPerp: -6.5,
-        strikePerp: 6.5,
-        windTorsoLean: -0.12,
-        strikeTorsoLean: 0.2,
-        windTwist: -0.85,
-        strikeTwist: 0.9,
-        lungeStep: 5.0,
-        braceRecoil: 2.0,
-        offHandFwd: 5,
-        offHandPerp: -5,
+        windPerp: -8.0,
+        strikePerp: 8.5,
+        windTorsoLean: -0.18,
+        strikeTorsoLean: 0.28,
+        windTwist: -0.98,
+        strikeTwist: 1.04,
+        lungeStep: 7.2,
+        braceRecoil: 2.5,
+        offHandFwd: 6.0,
+        offHandPerp: -5.5,
         slashStyle: 'whip_arc',
         reverseArc: false,
-        radiusScale: 1.12,
-        arcSpan: 2.55,
+        radiusScale: 1.38,
+        arcSpan: 2.9,
       };
     }
     if (step === 1) {
       // Beat 2: Momentum Reverse Back-Whip Swing
       return {
-        windEnd: 0.2,
-        strikeEnd: 0.58,
-        windAngleDelta: 1.62 * swingAmp,
-        strikeAngleDelta: -1.58 * swingAmp,
-        windBackDist: 2.0,
-        strikeFwdDist: 13.0,
-        windUpLift: 2.5,
+        windEnd: 0.19,
+        strikeEnd: 0.6,
+        windAngleDelta: 2.05 * swingAmp,
+        strikeAngleDelta: -1.92 * swingAmp,
+        windBackDist: 3.5,
+        strikeFwdDist: 16.0,
+        windUpLift: 3.0,
         strikeDrop: 1.0,
-        windPerp: 6.8,
-        strikePerp: -6.8,
-        windTorsoLean: -0.1,
-        strikeTorsoLean: 0.22,
-        windTwist: 0.85,
-        strikeTwist: -0.9,
-        lungeStep: 5.5,
-        braceRecoil: 1.8,
-        offHandFwd: 6,
-        offHandPerp: -4,
+        windPerp: 8.5,
+        strikePerp: -8.5,
+        windTorsoLean: -0.15,
+        strikeTorsoLean: 0.29,
+        windTwist: 0.98,
+        strikeTwist: -1.04,
+        lungeStep: 7.8,
+        braceRecoil: 2.4,
+        offHandFwd: 7.0,
+        offHandPerp: -4.5,
         slashStyle: 'whip_arc',
         reverseArc: true,
-        radiusScale: 1.15,
-        arcSpan: 2.6,
+        radiusScale: 1.42,
+        arcSpan: 2.95,
       };
     }
     // Beat 3 Finisher: Overhead Centrifugal Whirl into Downward Stormbreaker Slam
     return {
-      windEnd: 0.3,
-      strikeEnd: 0.66,
-      windAngleDelta: -1.85 * swingAmp,
-      strikeAngleDelta: 0.15 * swingAmp,
-      windBackDist: 4.0,
-      strikeFwdDist: 15.5,
-      windUpLift: 10.0,
+      windEnd: 0.28,
+      strikeEnd: 0.68,
+      windAngleDelta: -2.3 * swingAmp,
+      strikeAngleDelta: 0.32 * swingAmp,
+      windBackDist: 5.5,
+      strikeFwdDist: 18.0,
+      windUpLift: 11.0,
       strikeDrop: 5.0,
-      windPerp: -2.0,
+      windPerp: -3.0,
       strikePerp: 0,
-      windTorsoLean: -0.2,
-      strikeTorsoLean: 0.28,
-      windTwist: -0.5,
-      strikeTwist: 0.75,
-      lungeStep: 6.5,
-      braceRecoil: 2.4,
-      offHandFwd: 7.5,
-      offHandPerp: -6,
+      windTorsoLean: -0.25,
+      strikeTorsoLean: 0.34,
+      windTwist: -0.75,
+      strikeTwist: 0.95,
+      lungeStep: 9.2,
+      braceRecoil: 3.0,
+      offHandFwd: 8.5,
+      offHandPerp: -6.5,
       slashStyle: 'overhead_slam',
       reverseArc: false,
-      radiusScale: 1.25,
-      arcSpan: 2.4,
+      radiusScale: 1.54,
+      arcSpan: 2.8,
     };
   }
 
   if (style === 'dawn_mace') {
     if (step === 0) {
-      // Beat 1: Weighty Overhead Crown-Strike
+      // Beat 1: Weighty Sweeping Crown-Smash
       return {
-        windEnd: 0.26,
-        strikeEnd: 0.62,
-        windAngleDelta: -1.6 * swingAmp,
-        strikeAngleDelta: 1.15 * swingAmp,
-        windBackDist: 3.5,
-        strikeFwdDist: 12.0,
-        windUpLift: 8.0,
+        windEnd: 0.24,
+        strikeEnd: 0.64,
+        windAngleDelta: -2.0 * swingAmp,
+        strikeAngleDelta: 1.65 * swingAmp,
+        windBackDist: 5.0,
+        strikeFwdDist: 15.0,
+        windUpLift: 8.5,
         strikeDrop: 3.5,
-        windPerp: -2.0,
-        strikePerp: 2.5,
-        windTorsoLean: -0.14,
-        strikeTorsoLean: 0.22,
-        windTwist: -0.45,
-        strikeTwist: 0.72,
-        lungeStep: 4.5,
-        braceRecoil: 1.8,
-        offHandFwd: 4.5,
-        offHandPerp: -5,
+        windPerp: -4.5,
+        strikePerp: 5.5,
+        windTorsoLean: -0.19,
+        strikeTorsoLean: 0.28,
+        windTwist: -0.78,
+        strikeTwist: 0.95,
+        lungeStep: 6.8,
+        braceRecoil: 2.4,
+        offHandFwd: 5.5,
+        offHandPerp: -5.5,
         slashStyle: 'heavy_chop',
         reverseArc: false,
-        radiusScale: 1.05,
-        arcSpan: 2.1,
+        radiusScale: 1.32,
+        arcSpan: 2.65,
       };
     }
     if (step === 1) {
-      // Beat 2: Heavy Forearm Side Sweep (backhand across torso)
+      // Beat 2: Wide Forearm Side Sweep
       return {
-        windEnd: 0.22,
-        strikeEnd: 0.6,
-        windAngleDelta: 1.42 * swingAmp,
-        strikeAngleDelta: -1.35 * swingAmp,
-        windBackDist: 2.0,
-        strikeFwdDist: 11.5,
-        windUpLift: 1.5,
+        windEnd: 0.2,
+        strikeEnd: 0.62,
+        windAngleDelta: 1.88 * swingAmp,
+        strikeAngleDelta: -1.78 * swingAmp,
+        windBackDist: 3.5,
+        strikeFwdDist: 14.5,
+        windUpLift: 2.0,
         strikeDrop: 0.5,
-        windPerp: 5.5,
-        strikePerp: -5.5,
-        windTorsoLean: -0.1,
-        strikeTorsoLean: 0.18,
-        windTwist: 0.75,
-        strikeTwist: -0.8,
-        lungeStep: 4.8,
-        braceRecoil: 1.5,
-        offHandFwd: 5.5,
-        offHandPerp: -4,
+        windPerp: 7.5,
+        strikePerp: -7.5,
+        windTorsoLean: -0.14,
+        strikeTorsoLean: 0.26,
+        windTwist: 0.9,
+        strikeTwist: -0.96,
+        lungeStep: 7.2,
+        braceRecoil: 2.2,
+        offHandFwd: 6.5,
+        offHandPerp: -4.5,
         slashStyle: 'wide_arc',
         reverseArc: true,
-        radiusScale: 1.08,
-        arcSpan: 2.35,
+        radiusScale: 1.36,
+        arcSpan: 2.8,
       };
     }
     // Beat 3 Finisher: Rising Righteous Uppercut + Reliquary Burst
     return {
-      windEnd: 0.26,
-      strikeEnd: 0.64,
-      windAngleDelta: -1.75 * swingAmp,
-      strikeAngleDelta: 1.45 * swingAmp,
-      windBackDist: 4.0,
-      strikeFwdDist: 13.5,
-      windUpLift: 6.5,
+      windEnd: 0.25,
+      strikeEnd: 0.66,
+      windAngleDelta: -2.18 * swingAmp,
+      strikeAngleDelta: 1.82 * swingAmp,
+      windBackDist: 5.5,
+      strikeFwdDist: 16.5,
+      windUpLift: 7.5,
       strikeDrop: -2.0,
-      windPerp: -4.5,
-      strikePerp: 4.0,
-      windTorsoLean: -0.16,
-      strikeTorsoLean: 0.24,
-      windTwist: -0.7,
-      strikeTwist: 0.88,
-      lungeStep: 5.8,
-      braceRecoil: 2.0,
-      offHandFwd: 7.0,
-      offHandPerp: -3.5,
+      windPerp: -6.5,
+      strikePerp: 6.0,
+      windTorsoLean: -0.22,
+      strikeTorsoLean: 0.31,
+      windTwist: -0.88,
+      strikeTwist: 1.04,
+      lungeStep: 8.4,
+      braceRecoil: 2.6,
+      offHandFwd: 8.0,
+      offHandPerp: -4.0,
       slashStyle: 'wide_arc',
       reverseArc: false,
-      radiusScale: 1.2,
-      arcSpan: 2.65,
+      radiusScale: 1.48,
+      arcSpan: 3.05,
     };
   }
 
@@ -585,81 +585,81 @@ function getMeleeCurveSpec(
     if (step === 0) {
       // Beat 1: Pendulum Thurible Wide Forehand Arc
       return {
-        windEnd: 0.24,
-        strikeEnd: 0.62,
-        windAngleDelta: -1.55 * swingAmp,
-        strikeAngleDelta: 1.42 * swingAmp,
-        windBackDist: 3.0,
-        strikeFwdDist: 12.5,
-        windUpLift: 2.5,
+        windEnd: 0.22,
+        strikeEnd: 0.64,
+        windAngleDelta: -1.98 * swingAmp,
+        strikeAngleDelta: 1.82 * swingAmp,
+        windBackDist: 4.5,
+        strikeFwdDist: 15.5,
+        windUpLift: 3.0,
         strikeDrop: 1.0,
-        windPerp: -5.5,
-        strikePerp: 5.5,
-        windTorsoLean: -0.1,
-        strikeTorsoLean: 0.18,
-        windTwist: -0.75,
-        strikeTwist: 0.8,
-        lungeStep: 4.5,
-        braceRecoil: 1.6,
-        offHandFwd: 5,
-        offHandPerp: -5,
+        windPerp: -7.5,
+        strikePerp: 7.5,
+        windTorsoLean: -0.16,
+        strikeTorsoLean: 0.25,
+        windTwist: -0.9,
+        strikeTwist: 0.96,
+        lungeStep: 6.8,
+        braceRecoil: 2.2,
+        offHandFwd: 6.0,
+        offHandPerp: -5.5,
         slashStyle: 'censer_arc',
         reverseArc: false,
-        radiusScale: 1.12,
-        arcSpan: 2.45,
+        radiusScale: 1.38,
+        arcSpan: 2.85,
       };
     }
     if (step === 1) {
       // Beat 2: Reverse Incense Return Whip
       return {
-        windEnd: 0.22,
-        strikeEnd: 0.6,
-        windAngleDelta: 1.52 * swingAmp,
-        strikeAngleDelta: -1.48 * swingAmp,
-        windBackDist: 2.0,
-        strikeFwdDist: 12.5,
-        windUpLift: 2.0,
+        windEnd: 0.2,
+        strikeEnd: 0.62,
+        windAngleDelta: 1.92 * swingAmp,
+        strikeAngleDelta: -1.85 * swingAmp,
+        windBackDist: 3.5,
+        strikeFwdDist: 15.5,
+        windUpLift: 2.5,
         strikeDrop: 0.5,
-        windPerp: 6.0,
-        strikePerp: -6.0,
-        windTorsoLean: -0.09,
-        strikeTorsoLean: 0.19,
-        windTwist: 0.78,
-        strikeTwist: -0.82,
-        lungeStep: 4.8,
-        braceRecoil: 1.5,
-        offHandFwd: 6,
-        offHandPerp: -4,
+        windPerp: 8.0,
+        strikePerp: -8.0,
+        windTorsoLean: -0.14,
+        strikeTorsoLean: 0.26,
+        windTwist: 0.92,
+        strikeTwist: -0.98,
+        lungeStep: 7.2,
+        braceRecoil: 2.1,
+        offHandFwd: 7.0,
+        offHandPerp: -4.5,
         slashStyle: 'censer_arc',
         reverseArc: true,
-        radiusScale: 1.15,
-        arcSpan: 2.5,
+        radiusScale: 1.42,
+        arcSpan: 2.9,
       };
     }
     // Beat 3 Finisher: Overhead Censer Benediction Arc
     return {
-      windEnd: 0.28,
-      strikeEnd: 0.65,
-      windAngleDelta: -1.85 * swingAmp,
-      strikeAngleDelta: 1.35 * swingAmp,
-      windBackDist: 4.0,
-      strikeFwdDist: 14.0,
-      windUpLift: 9.0,
+      windEnd: 0.27,
+      strikeEnd: 0.67,
+      windAngleDelta: -2.25 * swingAmp,
+      strikeAngleDelta: 1.75 * swingAmp,
+      windBackDist: 5.5,
+      strikeFwdDist: 17.0,
+      windUpLift: 9.5,
       strikeDrop: 3.0,
-      windPerp: -2.0,
-      strikePerp: 2.5,
-      windTorsoLean: -0.17,
-      strikeTorsoLean: 0.24,
-      windTwist: -0.5,
-      strikeTwist: 0.85,
-      lungeStep: 6.0,
-      braceRecoil: 2.2,
-      offHandFwd: 7.5,
-      offHandPerp: -4,
+      windPerp: -4.0,
+      strikePerp: 4.5,
+      windTorsoLean: -0.22,
+      strikeTorsoLean: 0.31,
+      windTwist: -0.78,
+      strikeTwist: 1.02,
+      lungeStep: 8.6,
+      braceRecoil: 2.8,
+      offHandFwd: 8.5,
+      offHandPerp: -4.5,
       slashStyle: 'censer_arc',
       reverseArc: false,
-      radiusScale: 1.24,
-      arcSpan: 2.75,
+      radiusScale: 1.52,
+      arcSpan: 3.15,
     };
   }
 
@@ -667,160 +667,160 @@ function getMeleeCurveSpec(
     if (step === 0) {
       // Beat 1: Ceremonial Sweeping Crook Cleave
       return {
-        windEnd: 0.24,
-        strikeEnd: 0.62,
-        windAngleDelta: -1.48 * swingAmp,
-        strikeAngleDelta: 1.38 * swingAmp,
-        windBackDist: 3.0,
-        strikeFwdDist: 12.5,
-        windUpLift: 4.0,
+        windEnd: 0.22,
+        strikeEnd: 0.64,
+        windAngleDelta: -1.92 * swingAmp,
+        strikeAngleDelta: 1.78 * swingAmp,
+        windBackDist: 4.5,
+        strikeFwdDist: 15.5,
+        windUpLift: 4.5,
         strikeDrop: 1.0,
-        windPerp: -5.0,
-        strikePerp: 5.0,
-        windTorsoLean: -0.11,
-        strikeTorsoLean: 0.19,
-        windTwist: -0.7,
-        strikeTwist: 0.78,
-        lungeStep: 4.8,
-        braceRecoil: 1.6,
-        offHandFwd: 6.0,
-        offHandPerp: -4.5,
+        windPerp: -7.0,
+        strikePerp: 7.0,
+        windTorsoLean: -0.16,
+        strikeTorsoLean: 0.26,
+        windTwist: -0.86,
+        strikeTwist: 0.94,
+        lungeStep: 7.0,
+        braceRecoil: 2.2,
+        offHandFwd: 7.0,
+        offHandPerp: -5.0,
         slashStyle: 'wide_arc',
         reverseArc: false,
-        radiusScale: 1.15,
-        arcSpan: 2.5,
+        radiusScale: 1.4,
+        arcSpan: 2.9,
       };
     }
     if (step === 1) {
       // Beat 2: Reverse Golden Arc Return
       return {
-        windEnd: 0.22,
-        strikeEnd: 0.6,
-        windAngleDelta: 1.45 * swingAmp,
-        strikeAngleDelta: -1.35 * swingAmp,
-        windBackDist: 2.5,
-        strikeFwdDist: 12.5,
-        windUpLift: 3.0,
+        windEnd: 0.2,
+        strikeEnd: 0.62,
+        windAngleDelta: 1.88 * swingAmp,
+        strikeAngleDelta: -1.75 * swingAmp,
+        windBackDist: 4.0,
+        strikeFwdDist: 15.5,
+        windUpLift: 3.5,
         strikeDrop: 0,
-        windPerp: 5.5,
-        strikePerp: -5.5,
-        windTorsoLean: -0.1,
-        strikeTorsoLean: 0.2,
-        windTwist: 0.72,
-        strikeTwist: -0.78,
-        lungeStep: 5.0,
-        braceRecoil: 1.6,
-        offHandFwd: 7.0,
-        offHandPerp: -4.0,
+        windPerp: 7.5,
+        strikePerp: -7.5,
+        windTorsoLean: -0.14,
+        strikeTorsoLean: 0.27,
+        windTwist: 0.88,
+        strikeTwist: -0.94,
+        lungeStep: 7.4,
+        braceRecoil: 2.2,
+        offHandFwd: 8.0,
+        offHandPerp: -4.5,
         slashStyle: 'wide_arc',
         reverseArc: true,
-        radiusScale: 1.16,
-        arcSpan: 2.55,
+        radiusScale: 1.42,
+        arcSpan: 2.95,
       };
     }
     // Beat 3 Finisher: Raised Seraphic Crook Vertical Judgment Thrust/Plant
     return {
-      windEnd: 0.28,
-      strikeEnd: 0.64,
-      windAngleDelta: -0.55 * swingAmp,
-      strikeAngleDelta: 0.12 * swingAmp,
-      windBackDist: 2.0,
-      strikeFwdDist: 14.5,
-      windUpLift: 9.5,
+      windEnd: 0.27,
+      strikeEnd: 0.66,
+      windAngleDelta: -0.82 * swingAmp,
+      strikeAngleDelta: 0.22 * swingAmp,
+      windBackDist: 3.5,
+      strikeFwdDist: 17.5,
+      windUpLift: 10.5,
       strikeDrop: 2.5,
-      windPerp: -1.0,
+      windPerp: -1.5,
       strikePerp: 0,
-      windTorsoLean: -0.15,
-      strikeTorsoLean: 0.22,
-      windTwist: -0.4,
-      strikeTwist: 0.6,
-      lungeStep: 6.2,
-      braceRecoil: 2.2,
-      offHandFwd: 8.0,
-      offHandPerp: -4.0,
+      windTorsoLean: -0.2,
+      strikeTorsoLean: 0.28,
+      windTwist: -0.58,
+      strikeTwist: 0.78,
+      lungeStep: 8.6,
+      braceRecoil: 2.8,
+      offHandFwd: 9.0,
+      offHandPerp: -4.5,
       slashStyle: 'crook_plant',
       reverseArc: false,
-      radiusScale: 1.26,
-      arcSpan: 2.8,
+      radiusScale: 1.54,
+      arcSpan: 3.1,
     };
   }
 
   // Unarmed melee combos (Vanguard / Ranger / Cleric)
   if (step === 0) {
     return {
-      windEnd: 0.2,
-      strikeEnd: 0.56,
-      windAngleDelta: -0.45 * swingAmp,
-      strikeAngleDelta: 0.18 * swingAmp,
-      windBackDist: 4.5,
-      strikeFwdDist: 15.0,
-      windUpLift: 1.0,
+      windEnd: 0.19,
+      strikeEnd: 0.58,
+      windAngleDelta: -1.05 * swingAmp,
+      strikeAngleDelta: 0.42 * swingAmp,
+      windBackDist: 6.5,
+      strikeFwdDist: 18.0,
+      windUpLift: 1.5,
       strikeDrop: 0,
-      windPerp: 3.0,
-      strikePerp: 1.5,
-      windTorsoLean: -0.1,
-      strikeTorsoLean: 0.2,
-      windTwist: -0.65,
-      strikeTwist: 0.85,
-      lungeStep: 5.5,
-      braceRecoil: 1.5,
-      offHandFwd: -3.0,
-      offHandPerp: -4.0,
+      windPerp: -5.5,
+      strikePerp: 4.0,
+      windTorsoLean: -0.16,
+      strikeTorsoLean: 0.27,
+      windTwist: -0.88,
+      strikeTwist: 1.0,
+      lungeStep: 7.5,
+      braceRecoil: 2.2,
+      offHandFwd: -4.0,
+      offHandPerp: -5.0,
       slashStyle: 'punch_jab',
       reverseArc: false,
-      radiusScale: 0.88,
-      arcSpan: 1.75,
+      radiusScale: 1.24,
+      arcSpan: 2.35,
     };
   }
   if (step === 1) {
     return {
-      windEnd: 0.2,
-      strikeEnd: 0.56,
-      windAngleDelta: 1.15 * swingAmp,
-      strikeAngleDelta: -0.95 * swingAmp,
-      windBackDist: 3.0,
-      strikeFwdDist: 14.5,
-      windUpLift: 1.5,
+      windEnd: 0.19,
+      strikeEnd: 0.58,
+      windAngleDelta: 1.65 * swingAmp,
+      strikeAngleDelta: -1.52 * swingAmp,
+      windBackDist: 4.5,
+      strikeFwdDist: 17.5,
+      windUpLift: 2.0,
       strikeDrop: 0,
-      windPerp: 5.0,
-      strikePerp: -4.5,
-      windTorsoLean: -0.09,
-      strikeTorsoLean: 0.21,
-      windTwist: 0.7,
-      strikeTwist: -0.88,
-      lungeStep: 5.8,
-      braceRecoil: 1.5,
-      offHandFwd: 10.5,
-      offHandPerp: -2.0,
+      windPerp: 7.0,
+      strikePerp: -6.5,
+      windTorsoLean: -0.14,
+      strikeTorsoLean: 0.28,
+      windTwist: 0.88,
+      strikeTwist: -1.0,
+      lungeStep: 8.2,
+      braceRecoil: 2.2,
+      offHandFwd: 11.5,
+      offHandPerp: -3.0,
       slashStyle: 'punch_jab',
       reverseArc: true,
-      radiusScale: 0.92,
-      arcSpan: 1.9,
+      radiusScale: 1.28,
+      arcSpan: 2.55,
     };
   }
   return {
-    windEnd: 0.26,
-    strikeEnd: 0.62,
-    windAngleDelta: -1.25 * swingAmp,
-    strikeAngleDelta: 0.55 * swingAmp,
-    windBackDist: 5.0,
-    strikeFwdDist: 16.5,
-    windUpLift: 5.0,
+    windEnd: 0.25,
+    strikeEnd: 0.64,
+    windAngleDelta: -1.92 * swingAmp,
+    strikeAngleDelta: 1.12 * swingAmp,
+    windBackDist: 6.8,
+    strikeFwdDist: 19.0,
+    windUpLift: 6.0,
     strikeDrop: -2.0,
-    windPerp: -2.5,
-    strikePerp: 2.5,
-    windTorsoLean: -0.16,
-    strikeTorsoLean: 0.26,
-    windTwist: -0.6,
-    strikeTwist: 0.92,
-    lungeStep: 7.0,
-    braceRecoil: 2.2,
-    offHandFwd: 8.5,
-    offHandPerp: -3.0,
+    windPerp: -5.0,
+    strikePerp: 5.0,
+    windTorsoLean: -0.22,
+    strikeTorsoLean: 0.32,
+    windTwist: -0.82,
+    strikeTwist: 1.06,
+    lungeStep: 9.6,
+    braceRecoil: 2.8,
+    offHandFwd: 10.0,
+    offHandPerp: -4.0,
     slashStyle: 'punch_jab',
     reverseArc: false,
-    radiusScale: 1.05,
-    arcSpan: 2.2,
+    radiusScale: 1.44,
+    arcSpan: 2.8,
   };
 }
 
@@ -938,6 +938,9 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
   let trailFootDX = 0;
   let trailFootDY = 0;
   let trailFootLift = 0;
+  const footStanceBlend = moving ? 0.36 : 1.0;
+  const bodyLungeBlend = moving ? 0.65 : 1.0;
+  const footLiftBlend = moving ? 0.55 : 1.0;
 
   // ============================================================================
   // 1. RANGER BOWS (Recurve / Galewind Twinbow / Eclipse Siege Longbow)
@@ -1016,98 +1019,113 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
                 : 0
             : 0;
 
-      const drawReach = isEclipse ? 4.2 * swingAmp : isTwin ? 2.6 * swingAmp : 3.2 * swingAmp;
-      const kickBack = isEclipse ? 3.8 * swingAmp : isTwin ? 1.8 * swingAmp : 2.5 * swingAmp;
-      const stepBack = isTwin && comboStep === 1 ? -3.5 : isEclipse ? 4.2 : 2.8;
+      const drawReach = isEclipse ? 5.2 * swingAmp : isTwin ? 3.4 * swingAmp : 4.2 * swingAmp;
+      const kickBack = isEclipse ? 4.8 * swingAmp : isTwin ? 2.6 * swingAmp : 3.4 * swingAmp;
+      const stepBack = isTwin && comboStep === 1 ? -4.5 : isEclipse ? 5.4 : 3.8;
 
       const drawBowX = baseBowX + aimCos * drawReach;
-      const drawBowY = baseBowY + aimSin * drawReach * 0.85 - (comboStep === 2 ? 1.5 : 0);
+      const drawBowY = baseBowY + aimSin * drawReach * 0.85 - (comboStep === 2 ? 1.8 : 0);
       const recoilBowX = baseBowX - aimCos * kickBack;
-      const recoilBowY = baseBowY - aimSin * kickBack * 0.85 - (isEclipse ? 1.8 : 0.8);
-      const drawTilt = localAim + cantStep - 0.06 * swingAmp;
-      const recoilTilt = localAim + cantStep + (isEclipse ? 0.22 : 0.13) * swingAmp;
+      const recoilBowY = baseBowY - aimSin * kickBack * 0.85 - (isEclipse ? 2.2 : 1.0);
+      const drawTilt = localAim + cantStep - 0.08 * swingAmp;
+      const recoilTilt = localAim + cantStep + (isEclipse ? 0.28 : 0.17) * swingAmp;
 
+      const releaseTailEnd = Math.min(0.92, releasePhaseEnd + 0.16);
       if (atkProgress < drawPhaseEnd) {
         const t = easeOutCubic(atkProgress / drawPhaseEnd);
-        drawPull = t * (isEclipse ? 7.2 : isTwin ? 4.8 : 5.8);
-        bowFlex = t * (isEclipse ? 1.2 : isTwin ? 0.75 : 0.9);
+        drawPull = t * (isEclipse ? 7.8 : isTwin ? 5.4 : 6.4);
+        bowFlex = t * (isEclipse ? 1.35 : isTwin ? 0.85 : 1.0);
         bowTilt = lerp(baseBowTilt, drawTilt, t);
         bowOffX = lerp(baseBowX, drawBowX, t);
         bowOffY = lerp(baseBowY, drawBowY, t);
 
-        torsoX = -lungeDirX * 1.8 * t;
-        torsoY += (comboStep === 2 ? 1.5 : 0.8) * t - lungeDirY * 1.0 * t;
-        torsoLean -= lungeDirX * 0.08 * swingAmp * t;
-        twistYaw = -0.58 * t;
+        torsoX = -lungeDirX * 2.4 * t;
+        torsoY += (comboStep === 2 ? 1.8 : 1.0) * t - lungeDirY * 1.2 * t;
+        torsoLean -= lungeDirX * 0.11 * swingAmp * t;
+        twistYaw = -0.68 * t;
         leadFootDX = lungeDirX * stepBack * t;
-        trailFootDX = -lungeDirX * 2.2 * t;
+        trailFootDX = -lungeDirX * 2.8 * t;
       } else if (atkProgress < releasePhaseEnd) {
-        const t = (atkProgress - drawPhaseEnd) / (releasePhaseEnd - drawPhaseEnd);
-        const kick = Math.sin(t * Math.PI);
-        slashProg = t;
-        drawPull = lerp(1.5, -1.6, easeOutCubic(Math.min(1, t * 1.6)));
-        bowFlex = Math.max(0, 1 - t * 2.5) * 0.4;
-        releaseTwang = Math.sin(t * Math.PI * 5) * (1 - t) * (isEclipse ? 2.4 : 1.9);
+        const rawT = (atkProgress - drawPhaseEnd) / (releasePhaseEnd - drawPhaseEnd);
+        const t = easeOutCubic(rawT);
+        const kick = Math.sin(rawT * Math.PI);
+        slashProg = t * 0.72;
+        drawPull = lerp(1.5, -1.8, easeOutCubic(Math.min(1, rawT * 1.6)));
+        bowFlex = Math.max(0, 1 - rawT * 2.5) * 0.48;
+        releaseTwang = Math.sin(rawT * Math.PI * 5) * (1 - rawT) * (isEclipse ? 2.8 : 2.2);
         showNockedArrow = false;
-        bowTilt = lerp(drawTilt, recoilTilt, easeOutCubic(Math.min(1, t * 1.4)));
+        bowTilt = lerp(drawTilt, recoilTilt, easeOutCubic(Math.min(1, rawT * 1.4)));
         bowOffX = lerp(drawBowX, recoilBowX, kick);
         bowOffY = lerp(drawBowY, recoilBowY, kick);
 
         // Body snaps upright/back from recoil while front shoulder & foot absorb kick
-        torsoX = lerp(-lungeDirX * 1.8, lungeDirX * (isTwin && comboStep === 1 ? -2.0 : 1.4), kick);
-        torsoY += lungeDirY * 1.2 * kick;
-        torsoLean += lungeDirX * (isEclipse ? -0.14 : 0.06) * kick;
-        twistYaw = lerp(-0.58, 0.32, easeOutCubic(Math.min(1, t * 1.3)));
-        headX = -lungeDirX * (isEclipse ? 1.4 : 0.6) * kick;
-        leadFootDX = lungeDirX * (stepBack + (comboStep === 2 ? 1.5 : 0));
-        leadFootLift = comboStep === 2 ? kick * 2.4 : 0;
-        trailFootDX = -lungeDirX * (2.2 + kick * 1.2);
+        torsoX = lerp(-lungeDirX * 2.4, lungeDirX * (isTwin && comboStep === 1 ? -2.4 : 2.2), kick);
+        torsoY += lungeDirY * 1.5 * kick;
+        torsoLean += lungeDirX * (isEclipse ? -0.18 : 0.1) * kick;
+        twistYaw = lerp(-0.68, 0.42, easeOutCubic(Math.min(1, rawT * 1.3)));
+        headX = -lungeDirX * (isEclipse ? 1.8 : 0.9) * kick;
+        leadFootDX = lungeDirX * (stepBack + (comboStep === 2 ? 2.0 : 0.5));
+        leadFootLift = comboStep === 2 ? kick * 2.8 : 0;
+        trailFootDX = -lungeDirX * (2.8 + kick * 1.6);
       } else {
-        const t = easeOutCubic((atkProgress - releasePhaseEnd) / (1 - releasePhaseEnd));
+        const rawFollow = (atkProgress - releasePhaseEnd) / (1 - releasePhaseEnd);
+        const t = easeOutCubic(rawFollow);
+        const settle = Math.sin(rawFollow * Math.PI) * (1 - rawFollow);
+        if (atkProgress < releaseTailEnd) {
+          slashProg = 0.72 + ((atkProgress - releasePhaseEnd) / (releaseTailEnd - releasePhaseEnd)) * 0.28;
+        }
         drawPull = lerp(0, 0.5, t);
-        bowTilt = lerp(recoilTilt, baseBowTilt, t);
+        bowTilt = lerp(recoilTilt, baseBowTilt, t) + settle * 0.06;
         bowOffX = lerp(recoilBowX, baseBowX, t);
-        bowOffY = lerp(recoilBowY, baseBowY, t);
-        torsoX = lerp(lungeDirX * 1.0, 0, t);
-        twistYaw = lerp(0.28, 0, t);
+        bowOffY = lerp(recoilBowY, baseBowY, t) - settle * 0.8;
+        torsoX = lerp(lungeDirX * 1.4, 0, t);
+        twistYaw = lerp(0.36, 0, t);
         leadFootDX = lerp(lungeDirX * stepBack, 0, t);
-        trailFootDX = lerp(-lungeDirX * 2.2, 0, t);
+        trailFootDX = lerp(-lungeDirX * 2.6, 0, t);
       }
     }
 
+    const blendedTorsoX = torsoX * bodyLungeBlend;
     const bowGripX = bowOffX + Math.cos(bowTilt) * 4.2;
     const bowGripY = bowOffY + Math.sin(bowTilt) * 4.2;
     const stringWorldX = bowOffX + Math.cos(bowTilt) * (1.2 - drawPull);
     const stringWorldY = bowOffY + Math.sin(bowTilt) * (1.2 - drawPull);
     const mainShoulder = computeShoulderWorld(
-      torsoX,
+      blendedTorsoX,
       torsoY,
       torsoLean,
       5.4 + twistYaw * 1.6,
       -3.5
     );
     const offShoulder = computeShoulderWorld(
-      torsoX,
+      blendedTorsoX,
       torsoY,
       torsoLean,
       -5.4 - twistYaw * 1.4,
       -3.5
     );
 
-    // When not actively drawing or releasing, rest off-hand naturally on the left flank/quiver side
-    // instead of gluing both hands together across the chest/back!
     const activelyDrawing = isCharging || isAttacking;
     const offRestX = -9.0 + (moving ? strideB * 1.3 : idleWave * 0.4);
     const offRestY = (isBack ? -1.2 : 1.2) + bodyBob;
+    const rawBowHandX = bowOffX - aimCos * 5.2;
+    const rawBowHandY = bowOffY - aimSin * 4.2 - 1.5;
+    const bowReleaseBlend =
+      isAttacking && atkProgress >= (isTwin ? 0.62 : isEclipse || swingKind !== 'primary' ? 0.68 : 0.64)
+        ? easeOutCubic(
+            (atkProgress - (isTwin ? 0.62 : isEclipse || swingKind !== 'primary' ? 0.68 : 0.64)) /
+              (1 - (isTwin ? 0.62 : isEclipse || swingKind !== 'primary' ? 0.68 : 0.64))
+          )
+        : 0;
     const rawOffHandX = activelyDrawing
       ? showNockedArrow || isCharging
         ? stringWorldX
-        : bowOffX - aimCos * 5.2
+        : lerp(rawBowHandX, offRestX, bowReleaseBlend)
       : offRestX;
     const rawOffHandY = activelyDrawing
       ? showNockedArrow || isCharging
         ? stringWorldY
-        : bowOffY - aimSin * 4.2 - 1.5
+        : lerp(rawBowHandY, offRestY, bowReleaseBlend)
       : offRestY;
 
     const clampedMain = clampHandToReach(mainShoulder.x, mainShoulder.y, bowGripX, bowGripY, 14.5);
@@ -1119,22 +1137,22 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       isCharging,
       chargeRatio,
       footwork: {
-        leadX: baseLegs.leadX + leadFootDX,
-        leadY: baseLegs.leadY + leadFootDY,
-        leadLift: baseLegs.leadLift + leadFootLift,
-        trailX: baseLegs.trailX + trailFootDX,
-        trailY: baseLegs.trailY + trailFootDY,
-        trailLift: baseLegs.trailLift + trailFootLift,
+        leadX: baseLegs.leadX + leadFootDX * footStanceBlend,
+        leadY: baseLegs.leadY + leadFootDY * footStanceBlend,
+        leadLift: baseLegs.leadLift + leadFootLift * footLiftBlend,
+        trailX: baseLegs.trailX + trailFootDX * footStanceBlend,
+        trailY: baseLegs.trailY + trailFootDY * footStanceBlend,
+        trailLift: baseLegs.trailLift + trailFootLift * footLiftBlend,
       },
       torso: {
-        x: torsoX,
+        x: blendedTorsoX,
         y: torsoY,
         lean: torsoLean,
         twistYaw,
         shoulderShiftX: twistYaw * 3.0,
       },
       head: {
-        x: headX + torsoX * 0.65,
+        x: headX + blendedTorsoX * 0.65,
         y: headY + (torsoY - bodyBob) * 0.75,
         tilt: headTilt,
       },
@@ -1169,8 +1187,8 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
         progress: slashProg,
         reverse: comboStep === 1,
         style: 'arrow_release',
-        radiusScale: isEclipse ? 1.25 : isTwin ? 1.05 : 1.0,
-        arcSpan: 1.5,
+        radiusScale: (isEclipse ? 1.55 : isTwin ? 1.28 : 1.32) * (comboStep === 2 ? 1.15 : 1.0),
+        arcSpan: 1.9,
         isFinisher: comboStep === 2 || swingKind !== 'primary',
         slamOffsetX: 0,
         slamOffsetY: 0,
@@ -1223,70 +1241,70 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       );
 
       // Unique casting gesture curves per weapon & combo beat!
-      let windAngle = baseStaffAngle - (angleDelta >= 0 ? 0.38 : -0.38) * swingAmp;
-      let castAngle = baseStaffAngle + angleDelta * 0.72;
-      let windX = baseStaffX - aimCos * 3.5 * swingAmp;
-      let windY = baseStaffY - 2.5 - aimSin * 2.0;
-      let castX = baseStaffX + aimCos * 8.5 * swingAmp;
-      let castY = baseStaffY + aimSin * 7.2 * swingAmp;
-      let stepFwd = 2.6;
+      let windAngle = baseStaffAngle - (angleDelta >= 0 ? 0.55 : -0.55) * swingAmp;
+      let castAngle = baseStaffAngle + angleDelta * 0.85;
+      let windX = baseStaffX - aimCos * 5.2 * swingAmp;
+      let windY = baseStaffY - 3.2 - aimSin * 2.8;
+      let castX = baseStaffX + aimCos * 11.5 * swingAmp;
+      let castY = baseStaffY + aimSin * 9.5 * swingAmp;
+      let stepFwd = 4.6;
 
       if (style === 'cinder_rod') {
         // Pyromancy catalyst: Beat 0 low scoop, Beat 1 wide fire-whip cross, Beat 2 overhead brazier slam
         if (comboStep === 0) {
-          windAngle = baseStaffAngle + 0.55;
-          castAngle = baseStaffAngle + angleDelta * 0.85 - 0.25;
-          windY = baseStaffY + 3.5;
-          castY = baseStaffY + aimSin * 7 - 3.5;
+          windAngle = baseStaffAngle + 0.78;
+          castAngle = baseStaffAngle + angleDelta * 0.95 - 0.35;
+          windY = baseStaffY + 4.5;
+          castY = baseStaffY + aimSin * 8.5 - 4.0;
         } else if (comboStep === 1) {
-          windAngle = baseStaffAngle - 0.95;
-          castAngle = baseStaffAngle + 0.95 + angleDelta * 0.45;
-          windX = baseStaffX + perpX * -4 - aimCos * 2;
-          castX = baseStaffX + aimCos * 9 + perpX * 5;
+          windAngle = baseStaffAngle - 1.25;
+          castAngle = baseStaffAngle + 1.25 + angleDelta * 0.55;
+          windX = baseStaffX + perpX * -5.5 - aimCos * 3.0;
+          castX = baseStaffX + aimCos * 12 + perpX * 6.5;
         } else {
-          windAngle = -0.35 * aimDirX;
+          windAngle = -0.45 * aimDirX;
           castAngle = castDirAngle;
-          windY = baseStaffY - 8.5;
-          castX = baseStaffX + aimCos * 11 * swingAmp;
-          castY = baseStaffY + aimSin * 8 + 1.5;
-          stepFwd = 4.2;
+          windY = baseStaffY - 10.0;
+          castX = baseStaffX + aimCos * 13.5 * swingAmp;
+          castY = baseStaffY + aimSin * 10 + 1.5;
+          stepFwd = 6.2;
         }
       } else if (style === 'chrono_scepter') {
         // Chronostar Scepter: Beat 0 precise pointer thrust, Beat 1 reverse clockwork sweep, Beat 2 skyward convergence
         if (comboStep === 0) {
-          windAngle = baseStaffAngle - 0.25;
+          windAngle = baseStaffAngle - 0.42;
           castAngle = castDirAngle;
-          windX = baseStaffX - aimCos * 4.5;
-          castX = baseStaffX + aimCos * 10.5 * swingAmp;
-          castY = baseStaffY + aimSin * 8.5 * swingAmp;
+          windX = baseStaffX - aimCos * 6.0;
+          castX = baseStaffX + aimCos * 13.0 * swingAmp;
+          castY = baseStaffY + aimSin * 10.5 * swingAmp;
         } else if (comboStep === 1) {
-          windAngle = baseStaffAngle + 0.85;
-          castAngle = baseStaffAngle - 0.85;
-          windX = baseStaffX + perpX * 4;
-          castX = baseStaffX + aimCos * 7.5 - perpX * 5;
+          windAngle = baseStaffAngle + 1.15;
+          castAngle = baseStaffAngle - 1.15;
+          windX = baseStaffX + perpX * 5.5;
+          castX = baseStaffX + aimCos * 10.5 - perpX * 6.5;
         } else {
-          windAngle = -0.15 * aimDirX;
-          castAngle = baseStaffAngle + angleDelta * 0.6;
-          windY = baseStaffY - 9.0;
-          castY = baseStaffY + aimSin * 6.5 - 2.0;
-          stepFwd = 3.8;
+          windAngle = -0.25 * aimDirX;
+          castAngle = baseStaffAngle + angleDelta * 0.72;
+          windY = baseStaffY - 10.5;
+          castY = baseStaffY + aimSin * 8.5 - 2.5;
+          stepFwd = 5.6;
         }
       } else {
         // Runebound Spire & Unarmed: Beat 0 spiral weave, Beat 1 wide rift sweep, Beat 2 double-hand forward surge
         if (comboStep === 0) {
-          windAngle = baseStaffAngle - 0.48 * aimDirX;
-          castAngle = baseStaffAngle + angleDelta * 0.65;
+          windAngle = baseStaffAngle - 0.65 * aimDirX;
+          castAngle = baseStaffAngle + angleDelta * 0.8;
         } else if (comboStep === 1) {
-          windAngle = baseStaffAngle + 0.72 * aimDirX;
-          castAngle = baseStaffAngle - 0.72 * aimDirX + angleDelta * 0.4;
-          windX = baseStaffX + perpX * 3.5;
-          castX = baseStaffX + aimCos * 8 - perpX * 4.5;
+          windAngle = baseStaffAngle + 0.95 * aimDirX;
+          castAngle = baseStaffAngle - 0.95 * aimDirX + angleDelta * 0.52;
+          windX = baseStaffX + perpX * 5.0;
+          castX = baseStaffX + aimCos * 11 - perpX * 6.0;
         } else {
-          windAngle = -0.25 * aimDirX;
+          windAngle = -0.35 * aimDirX;
           castAngle = castDirAngle;
-          windY = baseStaffY - 7.5;
-          castX = baseStaffX + aimCos * 10.5 * swingAmp;
-          stepFwd = 4.2;
+          windY = baseStaffY - 9.0;
+          castX = baseStaffX + aimCos * 13.5 * swingAmp;
+          stepFwd = 6.2;
         }
       }
 
@@ -1294,50 +1312,57 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       const baseOffX = baseOffSide * 11;
       const baseOffY = (isBack ? -1.5 : -0.5) + floatBob;
 
+      const castTailEnd = 0.84;
       if (atkProgress < 0.25) {
         const t = easeOutCubic(atkProgress / 0.25);
         staffAngle = lerp(baseStaffAngle, windAngle, t);
         staffOffX = lerp(baseStaffX, windX, t);
         staffOffY = lerp(baseStaffY, windY, t);
-        flareIntensity = 0.65 * t;
-        torsoX = -lungeDirX * 1.6 * t;
-        torsoY -= lungeDirY * 1.0 * t;
-        torsoLean -= lungeDirX * 0.08 * t;
-        twistYaw = (comboStep === 1 ? 0.55 : -0.55) * t;
-        leadFootDX = -lungeDirX * 1.4 * t;
-        offHandX = lerp(baseOffX, aimCos * 2 + baseOffSide * 7, t);
-        offHandY = lerp(baseOffY, -4 + floatBob, t);
+        flareIntensity = 0.75 * t;
+        torsoX = -lungeDirX * 2.2 * t;
+        torsoY -= lungeDirY * 1.4 * t;
+        torsoLean -= lungeDirX * 0.12 * t;
+        twistYaw = (comboStep === 1 ? 0.68 : -0.68) * t;
+        leadFootDX = -lungeDirX * 2.0 * t;
+        offHandX = lerp(baseOffX, aimCos * 2.5 + baseOffSide * 7.5, t);
+        offHandY = lerp(baseOffY, -4.5 + floatBob, t);
       } else if (atkProgress < 0.65) {
-        const t = easeOutCubic((atkProgress - 0.25) / 0.4);
-        const thrustArc = Math.sin(t * Math.PI);
-        slashProg = t;
+        const rawT = (atkProgress - 0.25) / 0.4;
+        const t = easeOutCubic(rawT);
+        const thrustArc = Math.sin(rawT * Math.PI);
+        slashProg = t * 0.72;
         staffAngle = lerp(windAngle, castAngle, t);
-        staffOffX = lerp(windX, castX, t) + aimCos * thrustArc * 2.8;
-        staffOffY = lerp(windY, castY, t) + aimSin * thrustArc * 2.2;
-        flareIntensity = 0.65 + 0.55 * thrustArc;
-        torsoX = lerp(-lungeDirX * 1.6, lungeDirX * 2.4, t);
-        torsoY += lungeDirY * 1.8 * t;
-        torsoLean += lungeDirX * 0.14 * swingAmp * thrustArc;
-        twistYaw = lerp(comboStep === 1 ? 0.55 : -0.55, comboStep === 1 ? -0.65 : 0.65, t);
+        staffOffX = lerp(windX, castX, t) + aimCos * thrustArc * 3.8;
+        staffOffY = lerp(windY, castY, t) + aimSin * thrustArc * 3.0;
+        flareIntensity = 0.8 + 0.65 * thrustArc;
+        torsoX = lerp(-lungeDirX * 2.2, lungeDirX * 3.8, t);
+        torsoY += lungeDirY * 2.4 * t;
+        torsoLean += lungeDirX * 0.2 * swingAmp * thrustArc;
+        twistYaw = lerp(comboStep === 1 ? 0.68 : -0.68, comboStep === 1 ? -0.78 : 0.78, t);
         leadFootDX = lungeDirX * stepFwd * Math.sin(t * Math.PI * 0.85);
-        leadFootDY = lungeDirY * stepFwd * 0.6 * Math.sin(t * Math.PI * 0.85);
-        leadFootLift = comboStep === 2 ? thrustArc * 2.8 : thrustArc * 1.4;
-        trailFootDX = -lungeDirX * 1.8 * t;
+        leadFootDY = lungeDirY * stepFwd * 0.65 * Math.sin(t * Math.PI * 0.85);
+        leadFootLift = comboStep === 2 ? thrustArc * 3.2 : thrustArc * 1.8;
+        trailFootDX = -lungeDirX * 2.4 * t;
         // Double-hand convergence on Beat 2 finisher, off-hand rune projection on Beats 0/1
         offHandX =
           comboStep === 2
-            ? lerp(baseOffSide * 7, aimCos * 9.5, t)
-            : lerp(baseOffSide * 7, aimCos * 7.5 + baseOffSide * 4.5, thrustArc);
+            ? lerp(baseOffSide * 7.5, aimCos * 10.5, t)
+            : lerp(baseOffSide * 7.5, aimCos * 8.5 + baseOffSide * 4.5, thrustArc);
         offHandY =
           comboStep === 2
-            ? lerp(-4 + floatBob, aimSin * 5 + floatBob, t)
-            : lerp(-4 + floatBob, -5.5 + floatBob + aimSin * 3, thrustArc);
+            ? lerp(-4.5 + floatBob, aimSin * 5.5 + floatBob, t)
+            : lerp(-4.5 + floatBob, -6 + floatBob + aimSin * 3.5, thrustArc);
       } else {
-        const t = easeOutCubic((atkProgress - 0.65) / 0.35);
-        staffAngle = lerp(castAngle, baseStaffAngle, t);
+        const rawFollow = (atkProgress - 0.65) / 0.35;
+        const t = easeOutCubic(rawFollow);
+        const settle = Math.sin(rawFollow * Math.PI) * (1 - rawFollow);
+        if (atkProgress < castTailEnd) {
+          slashProg = 0.72 + ((atkProgress - 0.65) / (castTailEnd - 0.65)) * 0.28;
+        }
+        staffAngle = lerp(castAngle, baseStaffAngle, t) + settle * 0.08 * aimDirX;
         staffOffX = lerp(castX, baseStaffX, t);
-        staffOffY = lerp(castY, baseStaffY, t);
-        flareIntensity = Math.max(0, 0.6 * (1 - t));
+        staffOffY = lerp(castY, baseStaffY, t) - settle * 1.2;
+        flareIntensity = Math.max(0, 0.75 * Math.pow(1 - rawFollow, 1.5));
         torsoX = lerp(lungeDirX * 2.0, 0, t);
         twistYaw = lerp(comboStep === 1 ? -0.5 : 0.5, 0, t);
         leadFootDX = lerp(lungeDirX * stepFwd * 0.6, 0, t);
@@ -1346,16 +1371,17 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       }
     }
 
+    const blendedTorsoX = torsoX * bodyLungeBlend;
     const mainSideSign = staffSide >= 0 ? 1 : -1;
     const mainShoulder = computeShoulderWorld(
-      torsoX,
+      blendedTorsoX,
       torsoY,
       torsoLean,
       mainSideSign * (5.2 + twistYaw * 1.4),
       -3.8
     );
     const offShoulder = computeShoulderWorld(
-      torsoX,
+      blendedTorsoX,
       torsoY,
       torsoLean,
       -mainSideSign * (5.2 + twistYaw * 1.4),
@@ -1371,22 +1397,22 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       isCharging: false,
       chargeRatio: 0,
       footwork: {
-        leadX: baseLegs.leadX + leadFootDX,
-        leadY: baseLegs.leadY + floatBob - bodyBob + leadFootDY,
-        leadLift: baseLegs.leadLift * 0.6 + leadFootLift,
-        trailX: baseLegs.trailX + trailFootDX,
-        trailY: baseLegs.trailY + floatBob - bodyBob + trailFootDY,
-        trailLift: baseLegs.trailLift * 0.6 + trailFootLift,
+        leadX: baseLegs.leadX + leadFootDX * footStanceBlend,
+        leadY: baseLegs.leadY + floatBob - bodyBob + leadFootDY * footStanceBlend,
+        leadLift: baseLegs.leadLift * 0.6 + leadFootLift * footLiftBlend,
+        trailX: baseLegs.trailX + trailFootDX * footStanceBlend,
+        trailY: baseLegs.trailY + floatBob - bodyBob + trailFootDY * footStanceBlend,
+        trailLift: baseLegs.trailLift * 0.6 + trailFootLift * footLiftBlend,
       },
       torso: {
-        x: torsoX,
+        x: blendedTorsoX,
         y: torsoY,
         lean: torsoLean,
         twistYaw,
         shoulderShiftX: twistYaw * 2.6,
       },
       head: {
-        x: torsoX * 0.55,
+        x: blendedTorsoX * 0.55,
         y: headY,
         tilt: -torsoLean * 0.35,
       },
@@ -1421,8 +1447,8 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
         progress: slashProg,
         reverse: comboStep === 1,
         style: 'cast_burst',
-        radiusScale: comboStep === 2 ? 1.2 : 1.0,
-        arcSpan: 2.0,
+        radiusScale: comboStep === 2 ? 1.56 : 1.32,
+        arcSpan: 2.55,
         isFinisher: comboStep === 2 || swingKind !== 'primary',
         slamOffsetX: 0,
         slamOffsetY: 0,
@@ -1493,77 +1519,90 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
         : rawOffStrikeX;
     const offStrikeY = aimSin * (curve.offHandFwd * 0.7) + perpY * curve.offHandPerp + bodyBob - 1.5;
 
+    const slashFadeEnd = Math.min(0.92, curve.strikeEnd + 0.18);
     if (atkProgress < curve.windEnd) {
       const t = easeOutCubic(atkProgress / curve.windEnd);
       weaponAngle = lerp(baseWeaponAngle, windAngle, t);
       weaponOffX = lerp(baseWeaponX, windX, t);
       weaponOffY = lerp(baseWeaponY, windY, t);
 
-      torsoX = -lungeDirX * 2.2 * t;
-      torsoY = bodyBob + 1.2 * t - lungeDirY * 1.2 * t;
+      torsoX = -lungeDirX * 3.0 * t;
+      torsoY = bodyBob + 1.5 * t - lungeDirY * 1.6 * t;
       torsoLean += curve.windTorsoLean * lungeDirX * t;
       twistYaw = curve.windTwist * t;
-      headX = lungeDirX * 0.6 * t;
-      headY = headBob + 1.0 * t;
-      headTilt = -curve.windTorsoLean * 0.45 * lungeDirX * t;
+      headX = lungeDirX * 0.8 * t;
+      headY = headBob + 1.2 * t;
+      headTilt = -curve.windTorsoLean * 0.48 * lungeDirX * t;
 
-      leadFootDX = -lungeDirX * 1.8 * t;
-      leadFootDY = -lungeDirY * 1.2 * t;
-      leadFootLift = comboStep === 2 ? 2.4 * t : 1.0 * t;
-      trailFootDX = -lungeDirX * curve.braceRecoil * 0.5 * t;
+      leadFootDX = -lungeDirX * 2.4 * t;
+      leadFootDY = -lungeDirY * 1.6 * t;
+      leadFootLift = comboStep === 2 ? 2.8 * t : 1.2 * t;
+      trailFootDX = -lungeDirX * curve.braceRecoil * 0.65 * t;
 
       offHandX = lerp(offBaseX, offWindX, t);
       offHandY = lerp(offBaseY, offWindY, t);
-      offAngle = -0.2 * t;
-      chainSway = (curve.reverseArc ? -0.45 : 0.45) * t;
-      chainExtend = 1 + 0.18 * t;
+      offAngle = -0.25 * t;
+      chainSway = (curve.reverseArc ? -0.55 : 0.55) * t;
+      chainExtend = 1 + 0.25 * t;
     } else if (atkProgress < curve.strikeEnd) {
       const rawT = (atkProgress - curve.windEnd) / (curve.strikeEnd - curve.windEnd);
       const t = easeOutCubic(rawT);
       const peakImpulse = Math.sin(rawT * Math.PI);
-      slashProg = t;
+      const arcSweepDir = curve.reverseArc ? -1 : 1;
+      slashProg = t * 0.72;
 
       weaponAngle = lerp(windAngle, strikeAngle, t);
+      // Push weapon hand out along a curved forward arc rather than a vertical up-down chop
       weaponOffX =
-        lerp(windX, strikeX, t) + aimCos * peakImpulse * 3.8 * swingAmp;
+        lerp(windX, strikeX, t) +
+        aimCos * peakImpulse * 6.2 * swingAmp +
+        perpX * peakImpulse * arcSweepDir * 2.6;
       weaponOffY =
         lerp(windY, strikeY, t) +
-        aimSin * peakImpulse * 3.0 * swingAmp -
-        (curve.slashStyle === 'overhead_slam' ? peakImpulse * 5.0 : 0);
+        aimSin * peakImpulse * 5.0 * swingAmp +
+        perpY * peakImpulse * arcSweepDir * 2.0 -
+        (curve.slashStyle === 'overhead_slam' ? peakImpulse * 6.0 : 0);
 
-      torsoX = lerp(-lungeDirX * 2.2, lungeDirX * 3.4 * swingAmp, t);
+      torsoX = lerp(-lungeDirX * 3.0, lungeDirX * 5.2 * swingAmp, t);
       torsoY =
         bodyBob +
-        (curve.slashStyle === 'overhead_slam' ? easeInQuad(rawT) * 2.5 : -peakImpulse * 1.0) +
-        lungeDirY * 2.2 * t;
+        (curve.slashStyle === 'overhead_slam' ? easeInQuad(rawT) * 3.0 : -peakImpulse * 1.4) +
+        lungeDirY * 3.0 * t;
       torsoLean += lerp(curve.windTorsoLean, curve.strikeTorsoLean, t) * lungeDirX;
       twistYaw = lerp(curve.windTwist, curve.strikeTwist, t);
-      headX = lungeDirX * 1.8 * t;
+      headX = lungeDirX * 2.4 * t;
       headY = headBob + (torsoY - bodyBob) * 0.8;
-      headTilt = -lerp(curve.windTorsoLean, curve.strikeTorsoLean, t) * 0.4 * lungeDirX;
+      headTilt = -lerp(curve.windTorsoLean, curve.strikeTorsoLean, t) * 0.45 * lungeDirX;
 
       leadFootDX = lungeDirX * curve.lungeStep * t;
-      leadFootDY = 1.0 * peakImpulse + lungeDirY * curve.lungeStep * 0.55 * t;
-      leadFootLift = peakImpulse * (comboStep === 2 ? 3.2 : 1.6);
+      leadFootDY = 1.2 * peakImpulse + lungeDirY * curve.lungeStep * 0.65 * t;
+      leadFootLift = peakImpulse * (comboStep === 2 ? 3.8 : 2.0);
       trailFootDX = -lungeDirX * curve.braceRecoil * t;
-      trailFootLift = t > 0.5 ? (t - 0.5) * 2.4 : 0;
+      trailFootLift = t > 0.45 ? (t - 0.45) * 2.8 : 0;
 
       offHandX = lerp(offWindX, offStrikeX, t);
       offHandY = lerp(offWindY, offStrikeY, t);
-      offAngle = (swingKind === 'tactical' ? -0.36 : -0.25) * peakImpulse;
-      chainSway = (curve.reverseArc ? 0.65 : -0.65) * peakImpulse + 0.25;
-      chainExtend = 1 + 0.55 * peakImpulse;
+      offAngle = (swingKind === 'tactical' ? -0.42 : -0.3) * peakImpulse;
+      chainSway = (curve.reverseArc ? 0.85 : -0.85) * peakImpulse + 0.35;
+      chainExtend = 1 + 0.72 * peakImpulse;
     } else {
-      const t = easeOutCubic((atkProgress - curve.strikeEnd) / (1 - curve.strikeEnd));
-      weaponAngle = lerp(strikeAngle, baseWeaponAngle, t);
-      weaponOffX = lerp(strikeX, baseWeaponX, t);
-      weaponOffY = lerp(strikeY, baseWeaponY, t);
+      const rawFollow = (atkProgress - curve.strikeEnd) / (1 - curve.strikeEnd);
+      const t = easeOutCubic(rawFollow);
+      const settle = Math.sin(rawFollow * Math.PI) * (1 - rawFollow);
+      const overshootDir = curve.reverseArc ? -1 : 1;
+      if (atkProgress < slashFadeEnd) {
+        slashProg = 0.72 + ((atkProgress - curve.strikeEnd) / (slashFadeEnd - curve.strikeEnd)) * 0.28;
+      }
 
-      torsoX = lerp(lungeDirX * 3.0, 0, t);
-      torsoY = bodyBob + lerp(1.0 + lungeDirY * 1.8, 0, t);
-      torsoLean += lerp(curve.strikeTorsoLean * 0.7, 0, t) * lungeDirX;
+      weaponAngle = lerp(strikeAngle, baseWeaponAngle, t) + overshootDir * settle * 0.14;
+      weaponOffX = lerp(strikeX, baseWeaponX, t) + perpX * overshootDir * settle * 1.4;
+      weaponOffY = lerp(strikeY, baseWeaponY, t) + perpY * overshootDir * settle * 1.1;
+
+      torsoX = lerp(lungeDirX * 4.5, 0, t);
+      torsoY = bodyBob + lerp(1.2 + lungeDirY * 2.4, 0, t);
+      torsoLean += lerp(curve.strikeTorsoLean * 0.75, 0, t) * lungeDirX;
       twistYaw = lerp(curve.strikeTwist, 0, t);
-      headX = lerp(lungeDirX * 1.6, 0, t);
+      headX = lerp(lungeDirX * 2.0, 0, t);
       headY = headBob;
 
       leadFootDX = lerp(lungeDirX * curve.lungeStep, 0, t);
@@ -1573,24 +1612,26 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
       offHandX = lerp(offStrikeX, offBaseX, t);
       offHandY = lerp(offStrikeY, offBaseY, t);
       offAngle = lerp(-0.15, 0, t);
-      chainSway = lerp(0.32, 0.14, t);
+      chainSway = lerp(0.32, 0.14, t) + overshootDir * settle * 0.22;
       chainExtend = lerp(1.25, 1, t);
     }
   }
 
   // Keep shoulders anchored to torso translation & lean so arms never detach or X-cross!
+  const blendedTorsoX = torsoX * bodyLungeBlend;
+  const clampedShoulderTwist = Math.max(-2.1, Math.min(2.1, twistYaw * 1.35));
   const mainShoulder = computeShoulderWorld(
-    torsoX,
+    blendedTorsoX,
     torsoY,
     torsoLean,
-    5.8 + twistYaw * 1.8,
+    5.8 + clampedShoulderTwist,
     -3.5
   );
   const offShoulder = computeShoulderWorld(
-    torsoX,
+    blendedTorsoX,
     torsoY,
     torsoLean,
-    -5.8 - twistYaw * 1.6,
+    -5.8 - clampedShoulderTwist * 0.9,
     -3.5
   );
 
@@ -1603,22 +1644,22 @@ function computeHeroCombatPoseInternal(input: HeroCombatPoseInput): HeroCombatPo
     isCharging: false,
     chargeRatio: 0,
     footwork: {
-      leadX: baseLegs.leadX + leadFootDX,
-      leadY: baseLegs.leadY + leadFootDY,
-      leadLift: baseLegs.leadLift + leadFootLift,
-      trailX: baseLegs.trailX + trailFootDX,
-      trailY: baseLegs.trailY + trailFootDY,
-      trailLift: baseLegs.trailLift + trailFootLift,
+      leadX: baseLegs.leadX + leadFootDX * footStanceBlend,
+      leadY: baseLegs.leadY + leadFootDY * footStanceBlend,
+      leadLift: baseLegs.leadLift + leadFootLift * footLiftBlend,
+      trailX: baseLegs.trailX + trailFootDX * footStanceBlend,
+      trailY: baseLegs.trailY + trailFootDY * footStanceBlend,
+      trailLift: baseLegs.trailLift + trailFootLift * footLiftBlend,
     },
     torso: {
-      x: torsoX,
+      x: blendedTorsoX,
       y: torsoY,
       lean: torsoLean,
       twistYaw,
       shoulderShiftX: twistYaw * 3.2,
     },
     head: {
-      x: headX + torsoX * 0.6,
+      x: headX + blendedTorsoX * 0.6,
       y: headY + (torsoY - bodyBob) * 0.75,
       tilt: headTilt,
     },

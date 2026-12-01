@@ -16,9 +16,16 @@ import {
   createSteppedTorchGlowCanvas,
   drawOverworldFontZonePixel,
   drawOverworldPixelLandmarks,
+  drawOverworldTreeCanopyForeground,
   renderDungeonTileMap,
   renderOverworldTileMap,
 } from '../client/pixelArtWorld.ts';
+import {
+  drawClericPulseWavePixel,
+  drawDisintegrationBeamPixel,
+  drawTacticalSkillZonePixel,
+  TACTICAL_PIXEL_ZONE_KINDS,
+} from '../client/pixelSkillVfx.ts';
 import {
   drawDungeonPortal,
   drawDungeonProp,
@@ -88,6 +95,7 @@ import {
   resolveActiveTacticalDef,
   resolveEquippedWeaponForClass,
 } from '../shared/armaments.ts';
+import { computePlayerAttackCooldownMs } from '../shared/combatMechanics.ts';
 import {
   applySwingHitStop,
   computeEffectiveSwingProgress,
@@ -242,6 +250,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     comboStep: number;
   } | null>(null);
   const localComboStepRef = useRef<{ step: number; at: number }>({ step: -1, at: 0 });
+  const nextLocalPrimaryReadyAtRef = useRef(0);
+  const bufferedPrimarySwingUntilRef = useRef(0);
+  const prevLocalAttackHeldRef = useRef(false);
+  const pendingPredictedBackstepRef = useRef<{
+    angle: number;
+    distancePx: number;
+    durationMs: number;
+  } | null>(null);
   const startRoom = map.rooms.find((r) => r.type === 'start') ?? map.rooms[0];
   const initialCamX = startRoom ? startRoom.cx * TILE_SIZE + TILE_SIZE / 2 : 300;
   const initialCamY = startRoom ? startRoom.cy * TILE_SIZE + TILE_SIZE / 2 : 300;
@@ -519,21 +535,31 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     });
   };
 
-  const triggerLocalSwing = (kind: HeroSwingKind) => {
+  const triggerLocalSwing = (kind: HeroSwingKind, fromHoldCadence = false) => {
     const now = performance.now();
     const cur = localSwingTriggerRef.current;
-    if (cur && now - cur.bornAt < 130 && cur.kind === kind) return;
+    if (cur && now - cur.bornAt < 110 && cur.kind === kind) return;
     const snap = latestSnapshotRef.current;
     const me = snap?.players.find((p) => p.id === playerId) || snap?.players[0];
+    const activeWeaponDef = me
+      ? resolveEquippedWeaponForClass(me.heroClass, me.equippedWeapon)
+      : null;
     if (me) {
       if (me.downed) return;
-      if (
-        kind === 'primary' &&
-        resolveEquippedWeaponForClass(me.heroClass, me.equippedWeapon)?.modifiers.chargeToFire
-      ) {
+      if (kind === 'primary' && activeWeaponDef?.modifiers.chargeToFire) {
         return;
       }
-      if (kind === 'primary' && me.attackAnimMs > 120) return;
+      if (kind === 'primary') {
+        const isOnCooldown =
+          now < nextLocalPrimaryReadyAtRef.current - 18 ||
+          me.attackAnimMs > 155;
+        if (isOnCooldown) {
+          if (!fromHoldCadence) {
+            bufferedPrimarySwingUntilRef.current = now + 170;
+          }
+          return;
+        }
+      }
       if (kind === 'tactical' && me.skillCooldownMs > 45) return;
       if (kind === 'ult' && me.ultCooldownMs > 45) return;
     }
@@ -548,6 +574,21 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           ? (prevLocal.step + 1) % count
           : 0;
       localComboStepRef.current = { step: comboStep, at: now };
+      bufferedPrimarySwingUntilRef.current = 0;
+      const estimatedCdMs = me
+        ? me.noCooldownMode
+          ? 125
+          : computePlayerAttackCooldownMs(me, activeWeaponDef)
+        : 400;
+      nextLocalPrimaryReadyAtRef.current = now + estimatedCdMs;
+      if (heroClass === 'ranger') {
+        const isTwin = activeWeaponDef?.id === 'ranger_galewind_twinbow';
+        pendingPredictedBackstepRef.current = {
+          angle: aimAngleRef.current,
+          distancePx: isTwin ? 6 : 8,
+          durationMs: isTwin ? 65 : 80,
+        };
+      }
     }
     const durationMs = getWeaponSwingDurationMs(heroClass, equippedWeapon, comboStep, kind);
     localSwingTriggerRef.current = { bornAt: now, durationMs, kind, comboStep };
@@ -1239,6 +1280,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     const recentStatusLabels = new Map<string, { at: number; x: number; y: number }>();
     const clericPulses: { x: number; y: number; bornAt: number }[] = [];
     const playerFacingMap = new Map<string, { dir: Direction8; facingLeft: boolean }>();
+    const combatFacingUntilMap = new Map<string, number>();
     const enemyFacingMap = new Map<string, { dir: Direction8; facingLeft: boolean }>();
     const bossAnimMap = new Map<string, BossAnimRuntime>();
     const dyingBosses: DyingBossEntry[] = [];
@@ -1305,14 +1347,27 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       c.height = h;
       const gCtx = c.getContext('2d');
       if (gCtx) {
-        const grad = horizontal
-          ? gCtx.createLinearGradient(0, 0, w, 0)
-          : gCtx.createLinearGradient(0, 0, 0, h);
-        for (let s = 0; s < stops.length; s++) {
-          grad.addColorStop(stops[s][0], stops[s][1]);
+        gCtx.imageSmoothingEnabled = false;
+        const sorted = [...stops].sort((a, b) => a[0] - b[0]);
+        const bands = 6;
+        const length = horizontal ? w : h;
+        const bandLen = Math.max(2, Math.ceil(length / bands));
+        for (let pos = 0; pos < length; pos += bandLen) {
+          const t = Math.min(0.999, (pos + bandLen * 0.5) / Math.max(1, length));
+          let chosen = sorted[sorted.length - 1][1];
+          for (let s = sorted.length - 1; s >= 0; s--) {
+            if (t >= sorted[s][0] * 0.9) {
+              chosen = sorted[s][1];
+              break;
+            }
+          }
+          gCtx.fillStyle = chosen;
+          if (horizontal) {
+            gCtx.fillRect(pos, 0, Math.min(bandLen, w - pos), h);
+          } else {
+            gCtx.fillRect(0, pos, w, Math.min(bandLen, h - pos));
+          }
         }
-        gCtx.fillStyle = grad;
-        gCtx.fillRect(0, 0, w, h);
       }
       return c;
     };
@@ -1381,6 +1436,13 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       [0.55, 'rgba(56, 189, 248, 0.22)'],
       [1, 'rgba(56, 189, 248, 0)'],
     ]);
+    const tacticalSprites = {
+      fireballCraterSprite,
+      meteorFloorSprite,
+      meteorCoreSprite,
+      meteorTailSprite,
+      coneGlowSprite,
+    };
 
     let minimapTilesCanvas: HTMLCanvasElement | null = null;
     let minimapCachedScale = -1;
@@ -2116,8 +2178,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         if (detectedSwingKind) {
           const serverStep = p.attackComboStep ?? 0;
           const existingSwing = playerWeaponSwings.get(p.id);
+          const localProtectionMs = existingSwing
+            ? Math.min(220, Math.max(130, existingSwing.durationMs * 0.92))
+            : 130;
           const triggeredLocally =
-            p.id === playerId && existingSwing && now - existingSwing.bornAt < 130;
+            p.id === playerId &&
+            existingSwing &&
+            existingSwing.kind === detectedSwingKind &&
+            now - existingSwing.bornAt < localProtectionMs;
           if (!triggeredLocally) {
             playerWeaponSwings.set(
               p.id,
@@ -2128,6 +2196,16 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           }
           if (p.id === playerId && detectedSwingKind === 'primary') {
             localComboStepRef.current = { step: serverStep, at: now };
+            if (!triggeredLocally) {
+              const wDef = resolveEquippedWeaponForClass(p.heroClass, p.equippedWeapon);
+              const cdMs = p.noCooldownMode
+                ? 125
+                : computePlayerAttackCooldownMs(p, wDef);
+              nextLocalPrimaryReadyAtRef.current = Math.max(
+                nextLocalPrimaryReadyAtRef.current,
+                now + Math.max(80, cdMs - 30)
+              );
+            }
           }
         }
       }
@@ -2171,6 +2249,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       for (const z of snap.zones) {
         currentZoneIds.add(z.id);
       }
+      const newWandBlastPositions: Array<{ x: number; y: number }> = [];
       if (hasInitWorldEffects) {
         for (const z of snap.zones) {
           if (!prevZonesMap.has(z.id)) {
@@ -2181,7 +2260,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             } else if (z.kind === 'solar_beacon') {
               particleManager.spawnClericSolarBeaconCast(z.x, z.y, z.radius, now);
             } else if (z.kind === 'star_rift') {
-              particleManager.spawnArcanistBoltHit(z.x, z.y, now);
+              particleManager.spawnArcanistBoltHit(z.x, z.y, now, 'arcanist_runebound_spire');
             } else if (z.kind === 'chain_lightning_arc') {
               particleManager.spawnLightningConeBurst(
                 z.x,
@@ -2220,8 +2299,40 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               sfx.playExplosion('holy', z.radius || 110, { worldPos: { x: z.x, y: z.y } });
               screenShake = Math.min(8, Math.max(screenShake, 4.5));
             } else if (z.kind === 'cinderflare_blast') {
+              newWandBlastPositions.push({ x: z.x, y: z.y });
+              particleManager.spawnArcanistBoltHit(
+                z.x,
+                z.y,
+                now,
+                'arcanist_cinderflare_rod',
+                z.radius || 64
+              );
               sfx.playExplosion('fire', z.radius || 95, { worldPos: { x: z.x, y: z.y } });
-              screenShake = Math.min(9, Math.max(screenShake, 5.2));
+              const shakeAmt = (z.radius || 64) >= 85 ? 5.2 : 2.6;
+              screenShake = Math.min(9, Math.max(screenShake, shakeAmt));
+            } else if (z.kind === 'chronostar_blast') {
+              newWandBlastPositions.push({ x: z.x, y: z.y });
+              particleManager.spawnArcanistBoltHit(
+                z.x,
+                z.y,
+                now,
+                'arcanist_chronostar_scepter',
+                z.radius || 48
+              );
+              sfx.playExplosion('arcane', z.radius || 48, { worldPos: { x: z.x, y: z.y } });
+              screenShake = Math.min(6, Math.max(screenShake, 1.8));
+            } else if (z.kind === 'runebound_blast') {
+              newWandBlastPositions.push({ x: z.x, y: z.y });
+              const isSpire = (z.radius || 42) >= 34;
+              particleManager.spawnArcanistBoltHit(
+                z.x,
+                z.y,
+                now,
+                isSpire ? 'arcanist_runebound_spire' : null,
+                z.radius || 42
+              );
+              sfx.playExplosion('arcane', z.radius || 42, { worldPos: { x: z.x, y: z.y } });
+              screenShake = Math.min(5, Math.max(screenShake, isSpire ? 1.5 : 0.9));
             }
           }
         }
@@ -2383,7 +2494,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
                   particleManager.spawnRangerArrowHit(prevProj.x, prevProj.y, prevProj.angle, Boolean(prevProj.crit), now, prevProj.weaponId);
                 }
               } else if (prevProj.style === 'arcane') {
-                particleManager.spawnArcanistBoltHit(prevProj.x, prevProj.y, now, prevProj.weaponId);
+                const alreadyBlasted = newWandBlastPositions.some(
+                  (bp) => Math.hypot(bp.x - prevProj.x, bp.y - prevProj.y) <= 44
+                );
+                if (!alreadyBlasted) {
+                  particleManager.spawnArcanistBoltHit(prevProj.x, prevProj.y, now, prevProj.weaponId);
+                }
+              } else if (prevProj.style === 'astral_nova') {
+                particleManager.spawnAstralNovaShardHit(prevProj.x, prevProj.y, now);
               } else if (prevProj.style === 'radiant') {
                 particleManager.spawnClericSmiteHit(prevProj.x, prevProj.y, Boolean(prevProj.crit), now, prevProj.weaponId);
               } else if (prevProj.style === 'frost_lance') {
@@ -2420,6 +2538,12 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             } else if (prop.kind === 'chest' || prop.kind === 'relic_chest') {
               particleManager.spawnGoldPickupBurst(prop.x, prop.y, now);
               sfx.playPropBreak(prop.kind, { worldPos: { x: prop.x, y: prop.y } });
+            } else if (prop.kind === 'flame_jet') {
+              particleManager.spawnLootPickupBurst(prop.x, prop.y, '#F97316', now);
+            } else if (prop.kind === 'poison_vent') {
+              particleManager.spawnLootPickupBurst(prop.x, prop.y, '#4ADE80', now);
+            } else if (prop.kind === 'arcane_snare') {
+              particleManager.spawnLootPickupBurst(prop.x, prop.y, '#C084FC', now);
             }
           }
         }
@@ -2464,6 +2588,36 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       hasInitWorldEffects = true;
       }
 
+      // Handle continuous hold-to-attack, buffered rapid clicks, and mobile touch attacks with zero delay
+      const frameInputForAttack = localInputPropRef.current?.current ?? keysRef.current;
+      const isAttackHeldNow = Boolean(frameInputForAttack.attack);
+      const localMeForSwing = snap.players.find((p) => p.id === playerId) || snap.players[0];
+      if (!controlsBlockedRef.current && localMeForSwing && !localMeForSwing.downed) {
+        const isEclipse = Boolean(
+          resolveEquippedWeaponForClass(localMeForSwing.heroClass, localMeForSwing.equippedWeapon)
+            ?.modifiers.chargeToFire
+        );
+        const isLockedFromBasic = Boolean(
+          localMeForSwing.disintegrationState?.active ||
+            localMeForSwing.spellCastState ||
+            (localMeForSwing.stunnedMs || 0) > 0 ||
+            (localMeForSwing.frozenMs || 0) > 0 ||
+            (localMeForSwing.chronoSuspendedMs || 0) > 0
+        );
+        if (!isEclipse && !isLockedFromBasic) {
+          if (isAttackHeldNow && !prevLocalAttackHeldRef.current) {
+            triggerLocalSwing('primary', false);
+          } else if (
+            (isAttackHeldNow || now <= bufferedPrimarySwingUntilRef.current) &&
+            !localSwingTriggerRef.current &&
+            now >= nextLocalPrimaryReadyAtRef.current - 12
+          ) {
+            triggerLocalSwing('primary', true);
+          }
+        }
+      }
+      prevLocalAttackHeldRef.current = isAttackHeldNow;
+
       // Consume immediate local swing triggers and advance active swing/dash/hit-stop timers every render frame
       if (localSwingTriggerRef.current) {
         const trig = localSwingTriggerRef.current;
@@ -2475,6 +2629,11 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           );
         }
         localSwingTriggerRef.current = null;
+      }
+      if (pendingPredictedBackstepRef.current) {
+        const bs = pendingPredictedBackstepRef.current;
+        pendingPredictedBackstepRef.current = null;
+        localPredictor.triggerBackstep(bs.angle, bs.distancePx, bs.durationMs);
       }
       if (playerWeaponSwings.size > 0) {
         for (const [pid, activeSwing] of playerWeaponSwings.entries()) {
@@ -2515,7 +2674,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
       // Client-side prediction with server reconciliation for local player;
       // snapshot-age velocity lead + dt-normalized exponential smoothing for remote players & enemies
-      const snapAgeSec = Math.min(0.04, Math.max(0, (now - lastSnapshotAt) / 1000));
+      const snapAgeSec = Math.min(0.045, Math.max(0, (now - lastSnapshotAt) / 1000));
       const remoteBlend = computeExpSmoothingFactor(38, dtSec);
       const oneWaySec = Math.max(0.005, ((pingMsPropRef.current?.current ?? 18) * 0.5) / 1000);
       const activeLocalInput: PlayerInputState = localInputPropRef.current?.current ?? {
@@ -2852,145 +3011,31 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         ) {
           continue;
         }
-        if (z.kind === 'aegis_dome') {
-          const rot = now * 0.0012;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Outer bastion barrier ring
-          ctx.strokeStyle = 'rgba(147, 197, 253, 0.78)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Rotating golden-blue hexagonal sanctuary lattice
-          ctx.rotate(rot);
-          ctx.strokeStyle = 'rgba(251, 191, 36, 0.42)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          const hexR = z.radius * 0.86;
-          for (let i = 0; i < 6; i++) {
-            const ha = (i * Math.PI) / 3;
-            const hxPos = Math.cos(ha) * hexR;
-            const hyPos = Math.sin(ha) * hexR;
-            if (i === 0) ctx.moveTo(hxPos, hyPos);
-            else ctx.lineTo(hxPos, hyPos);
+        if (TACTICAL_PIXEL_ZONE_KINDS.has(z.kind)) {
+          drawTacticalSkillZonePixel(ctx, z, now, map, tacticalSprites);
+          if (z.kind === 'aegis_dome') {
+            particleManager.spawnVanguardAegisMotes(z.x, z.y, z.radius, now);
+          } else if (z.kind === 'solar_beacon') {
+            particleManager.spawnClericBeaconMotes(z.x, z.y, z.radius, now);
+          } else if (z.kind === 'chrono_well') {
+            particleManager.spawnArcanistChronoMotes(z.x, z.y, z.radius, now);
+          } else if (z.kind === 'star_rift') {
+            particleManager.spawnArcanistStarRiftWisps(z.x, z.y, z.radius, now);
+          } else if (z.kind === 'fireball_burn') {
+            if ((z.chronoSuspendedMs || 0) <= 0) {
+              particleManager.spawnFireballBurnEmbers(z.x, z.y, z.radius, now);
+            }
+          } else if (z.kind === 'arcane_meteor') {
+            const progress = 1 - Math.max(0, z.ttlMs) / Math.max(1, z.maxTtlMs);
+            const dropY = -(1 - progress) * 210;
+            if ((z.chronoSuspendedMs || 0) <= 0) {
+              particleManager.spawnArcaneMeteorDescent(z.x, z.y, dropY, now);
+            }
+          } else if (z.kind === 'cyclone_break') {
+            particleManager.spawnCycloneWhirlwindMotes(z.x, z.y, z.radius || 132, now);
+          } else if (z.kind === 'black_sun_zone') {
+            particleManager.spawnBlackSunZoneMotes(z.x, z.y, z.radius || 115, now);
           }
-          ctx.closePath();
-          ctx.stroke();
-
-          // Inner bastion emblem
-          ctx.rotate(-rot * 2);
-          ctx.strokeStyle = 'rgba(191, 219, 254, 0.5)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.36, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-          particleManager.spawnVanguardAegisMotes(z.x, z.y, z.radius, now);
-        } else if (z.kind === 'solar_beacon') {
-          const rot = now * 0.0018;
-          const pulse = 0.85 + Math.sin(now * 0.007) * 0.15;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = `rgba(253, 224, 71, ${0.78 * pulse})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Inner consecration ring & rotating 4-point solar cross
-          ctx.rotate(rot);
-          ctx.strokeStyle = 'rgba(254, 249, 195, 0.55)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.62, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
-          for (let r = 0; r < 4; r++) {
-            const ra = (r * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ra) * (z.radius * 0.25), Math.sin(ra) * (z.radius * 0.25));
-            ctx.lineTo(Math.cos(ra + 0.16) * (z.radius * 0.42), Math.sin(ra + 0.16) * (z.radius * 0.42));
-            ctx.lineTo(Math.cos(ra) * (z.radius * 0.92), Math.sin(ra) * (z.radius * 0.92));
-            ctx.lineTo(Math.cos(ra - 0.16) * (z.radius * 0.42), Math.sin(ra - 0.16) * (z.radius * 0.42));
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.restore();
-          particleManager.spawnClericBeaconMotes(z.x, z.y, z.radius, now);
-        } else if (z.kind === 'chrono_well') {
-          const rot = now * 0.0028;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = 'rgba(125, 211, 252, 0.78)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Counter-rotating cosmic clockwork arcs
-          ctx.rotate(rot);
-          ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.72, 0, Math.PI * 0.85);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.72, Math.PI, Math.PI * 1.85);
-          ctx.stroke();
-
-          ctx.rotate(-rot * 2.1);
-          ctx.strokeStyle = 'rgba(224, 242, 254, 0.75)';
-          ctx.lineWidth = 1.3;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.42, 0, Math.PI * 1.35);
-          ctx.stroke();
-          ctx.restore();
-          particleManager.spawnArcanistChronoMotes(z.x, z.y, z.radius, now);
-        } else if (z.kind === 'star_rift') {
-          // Arcanist Star Rift Zone: Spinning cosmic nebula portal
-          const rotAngle = now * 0.003;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-
-          ctx.fillStyle = 'rgba(126, 34, 206, 0.22)';
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.rotate(rotAngle);
-          ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.75, 0, Math.PI * 1.5);
-          ctx.stroke();
-
-          ctx.rotate(-rotAngle * 2.2);
-          ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.45, 0, Math.PI * 1.5);
-          ctx.stroke();
-
-          ctx.restore();
-          particleManager.spawnArcanistStarRiftWisps(z.x, z.y, z.radius, now);
         } else if (z.kind === 'boss_slam') {
           const progress = 1 - Math.max(0, z.ttlMs) / Math.max(1, z.maxTtlMs);
           const isCatacombs = map.biome === 'catacombs' || map.floor === 2;
@@ -4226,763 +4271,12 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           ctx.stroke();
 
           ctx.restore();
-        } else if (z.kind === 'fireball_burn') {
-          const lifeRatio = Math.max(0, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const fadeOut = lifeRatio < 0.25 ? lifeRatio / 0.25 : 1;
-          const pulse = 0.85 + 0.15 * Math.sin(now * 0.012);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-
-          // Scorched magma crater ground sprite
-          ctx.save();
-          ctx.globalAlpha = Math.max(0.05, Math.min(1, fadeOut * pulse));
-          ctx.drawImage(fireballCraterSprite, -z.radius, -z.radius, z.radius * 2, z.radius * 2);
-          ctx.restore();
-
-          // Glowing magma fissure cracks radiating from impact center
-          ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 * fadeOut * pulse).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          for (let c = 0; c < 6; c++) {
-            const baseA = (c * Math.PI) / 3 + 0.25;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            const midR = z.radius * 0.45;
-            const endR = z.radius * 0.84;
-            const bend = Math.sin(c * 2.3) * 0.22;
-            ctx.lineTo(Math.cos(baseA + bend) * midR, Math.sin(baseA + bend) * midR);
-            ctx.lineTo(Math.cos(baseA - bend * 0.6) * endR, Math.sin(baseA - bend * 0.6) * endR);
-            ctx.stroke();
-          }
-
-          // Pulsing burning rim
-          ctx.strokeStyle = `rgba(249, 115, 22, ${(0.72 * fadeOut * pulse).toFixed(3)})`;
-          ctx.lineWidth = 2.2;
-          ctx.setLineDash([8, 5]);
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius * 0.96, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-
-          if ((z.chronoSuspendedMs || 0) <= 0) {
-            particleManager.spawnFireballBurnEmbers(z.x, z.y, z.radius, now);
-          }
-        } else if (z.kind === 'arcane_meteor') {
-          const progress = 1 - Math.max(0, z.ttlMs) / Math.max(1, z.maxTtlMs);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-
-          // Arcane cosmic blast zone fill using cached sprite
-          ctx.save();
-          ctx.globalAlpha = 0.45 + progress * 0.55;
-          ctx.drawImage(meteorFloorSprite, -z.radius, -z.radius, z.radius * 2, z.radius * 2);
-          ctx.restore();
-
-          // Rotating celestial outer rune ring
-          ctx.save();
-          ctx.rotate(now * 0.003);
-          ctx.strokeStyle = 'rgba(232, 121, 249, 0.92)';
-          ctx.lineWidth = 2.6;
-          ctx.setLineDash([12, 6]);
-          ctx.beginPath();
-          ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-
-          // Dark impact shadow growing beneath meteor
-          ctx.fillStyle = `rgba(15, 23, 42, ${(0.18 + progress * 0.34).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, Math.max(8, z.radius * 0.32 * progress), Math.max(5, z.radius * 0.18 * progress), 0, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Shrinking countdown lock-on ring
-          const shrinkR = Math.max(6, z.radius * (1 - progress));
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.95)';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, shrinkR, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Falling celestial meteor comet descending from above
-          const dropY = -(1 - progress) * 210;
-          const mRadius = 11 + progress * 14;
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(-mRadius * 0.85, dropY);
-          ctx.lineTo(0, dropY - 76);
-          ctx.lineTo(mRadius * 0.85, dropY);
-          ctx.closePath();
-          ctx.clip();
-          ctx.drawImage(meteorTailSprite, -mRadius * 0.85, dropY - 76, mRadius * 1.7, 76);
-          ctx.restore();
-
-          const coreR = mRadius * 1.15;
-          ctx.drawImage(meteorCoreSprite, -coreR, dropY - coreR, coreR * 2, coreR * 2);
-          ctx.restore();
-
-          if ((z.chronoSuspendedMs || 0) <= 0) {
-            particleManager.spawnArcaneMeteorDescent(z.x, z.y, dropY, now);
-          }
-        } else if (z.kind === 'chain_lightning_arc') {
-          const alpha = Math.max(0.15, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const coneAngle = z.angle ?? 0;
-          const coneRange = z.radius || 340;
-          const halfArc = z.coneHalfAngleRad ?? 0.56;
-          const minA = coneAngle - halfArc;
-          const maxA = coneAngle + halfArc;
-
-          ctx.save();
-
-          // 1. Electrified cone flash sector + crisp cone edges using cached glow sprite
-          ctx.save();
-          ctx.globalAlpha = alpha;
-          ctx.beginPath();
-          ctx.moveTo(z.x, z.y);
-          ctx.arc(z.x, z.y, coneRange, minA, maxA);
-          ctx.closePath();
-          ctx.clip();
-          ctx.drawImage(coneGlowSprite, z.x - coneRange, z.y - coneRange, coneRange * 2, coneRange * 2);
-          ctx.restore();
-
-          ctx.strokeStyle = `rgba(253, 224, 71, ${(0.65 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(z.x, z.y);
-          ctx.lineTo(z.x + Math.cos(minA) * coneRange, z.y + Math.sin(minA) * coneRange);
-          ctx.moveTo(z.x, z.y);
-          ctx.lineTo(z.x + Math.cos(maxA) * coneRange, z.y + Math.sin(maxA) * coneRange);
-          ctx.stroke();
-
-          // 2. Animated forked electric bolts fanning across the cone
-          const drawJaggedBolt = (
-            x1: number,
-            y1: number,
-            x2: number,
-            y2: number,
-            seedOffset: number,
-            outerWidth: number,
-            amp: number
-          ) => {
-            const dx = x2 - x1;
-            const dy = y2 - y1;
-            const len = Math.max(1, Math.hypot(dx, dy));
-            const nx = -dy / len;
-            const ny = dx / len;
-            const segs = 7;
-            const pts: { x: number; y: number }[] = [{ x: x1, y: y1 }];
-            for (let s = 1; s < segs; s++) {
-              const t = s / segs;
-              const jitter = Math.sin(now * 0.065 + seedOffset * 5.7 + s * 3.1) * amp;
-              pts.push({
-                x: x1 + dx * t + nx * jitter,
-                y: y1 + dy * t + ny * jitter,
-              });
-            }
-            pts.push({ x: x2, y: y2 });
-
-            ctx.strokeStyle = `rgba(56, 189, 248, ${(0.72 * alpha).toFixed(3)})`;
-            ctx.lineWidth = outerWidth;
-            ctx.beginPath();
-            pts.forEach((pt, pi) => (pi === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-            ctx.stroke();
-
-            ctx.strokeStyle = `rgba(253, 224, 71, ${(0.92 * alpha).toFixed(3)})`;
-            ctx.lineWidth = Math.max(2, outerWidth * 0.48);
-            ctx.beginPath();
-            pts.forEach((pt, pi) => (pi === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-            ctx.stroke();
-
-            ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            pts.forEach((pt, pi) => (pi === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
-            ctx.stroke();
-          };
-
-          for (let f = 0; f < 5; f++) {
-            const frac = (f / 4) - 0.5;
-            const rayA = coneAngle + frac * halfArc * 1.78;
-            const rayLen = coneRange * (0.86 + (f % 2) * 0.12);
-            drawJaggedBolt(
-              z.x,
-              z.y,
-              z.x + Math.cos(rayA) * rayLen,
-              z.y + Math.sin(rayA) * rayLen,
-              f + 1,
-              4.2,
-              12
-            );
-          }
-
-          // 3. Direct bright discharge arcs locking onto every shocked foe in cone
-          if (z.chainPoints && z.chainPoints.length >= 2) {
-            const originPt = z.chainPoints[0];
-            for (let i = 1; i < z.chainPoints.length; i++) {
-              const targetPt = z.chainPoints[i];
-              drawJaggedBolt(originPt.x, originPt.y, targetPt.x, targetPt.y, 20 + i * 3, 6.2, 13);
-
-              ctx.fillStyle = `rgba(253, 224, 71, ${(0.85 * alpha).toFixed(3)})`;
-              ctx.beginPath();
-              ctx.arc(targetPt.x, targetPt.y, 9, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-              ctx.beginPath();
-              ctx.arc(targetPt.x, targetPt.y, 4.5, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          ctx.restore();
-        } else if (z.kind === 'sunforged_shockwave') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const coneAng = z.angle ?? 0;
-          const halfArc = z.coneHalfAngleRad ?? 0.58;
-          const r = (z.radius || 118) * (0.45 + 0.55 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(251, 191, 36, ${(0.24 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'stormbreaker_slam') {
-          const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const baseR = z.radius || 62;
-          const shockR = baseR * (0.48 + 0.52 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          // Ground impact crater fill
-          ctx.fillStyle = `rgba(56, 189, 248, ${(0.24 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR * 0.92, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(15, 23, 42, ${(0.42 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, baseR * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-          // Outer expanding thunder ring
-          ctx.strokeStyle = `rgba(125, 211, 252, ${(0.95 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, shockR, 0, Math.PI * 2);
-          ctx.stroke();
-          // Radial lightning impact fissures
-          ctx.strokeStyle = `rgba(253, 224, 71, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          for (let i = 0; i < 6; i++) {
-            const a = (i * Math.PI) / 3 + 0.2;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
-            ctx.lineTo(Math.cos(a + 0.14) * (baseR * 0.55), Math.sin(a + 0.14) * (baseR * 0.55));
-            ctx.lineTo(Math.cos(a - 0.08) * (baseR * 0.9), Math.sin(a - 0.08) * (baseR * 0.9));
-            ctx.stroke();
-          }
-          ctx.restore();
-        } else if (z.kind === 'bastion_counter_cleave') {
-          const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const coneAng = z.angle ?? 0;
-          const halfArc = z.coneHalfAngleRad ?? 1.05;
-          const maxR = z.radius || 116;
-          const r = maxR * (0.42 + 0.58 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          // Warm golden shockwave sector
-          ctx.fillStyle = `rgba(245, 158, 11, ${(0.3 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.closePath();
-          ctx.fill();
-          // Sunburst radial shock rays inside cleave arc
-          ctx.strokeStyle = `rgba(254, 249, 195, ${(0.55 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.6;
-          for (let ray = -2; ray <= 2; ray++) {
-            const ra = coneAng + (ray / 2) * (halfArc * 0.85);
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ra) * 14, Math.sin(ra) * 14);
-            ctx.lineTo(Math.cos(ra) * (r * 0.96), Math.sin(ra) * (r * 0.96));
-            ctx.stroke();
-          }
-          // Triple-layered blazing blade arc
-          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.88 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.92, coneAng - halfArc, coneAng + halfArc);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.98 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.72, coneAng - halfArc * 0.85, coneAng + halfArc * 0.85);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'cyclone_break') {
-          const alpha = Math.max(0.22, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const r = z.radius || 132;
-          const spin = now * 0.015;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-
-          // Swirling low-pressure whirlwind body fill
-          ctx.fillStyle = `rgba(14, 116, 144, ${(0.18 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(52, 211, 153, ${(0.12 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Outer wind-shear boundary ring
-          ctx.strokeStyle = `rgba(56, 189, 248, ${(0.78 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.4;
-          ctx.setLineDash([12, 8]);
-          ctx.beginPath();
-          ctx.arc(0, 0, r, spin * 0.4, spin * 0.4 + Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // 6 logarithmic inward-spiraling gale blades visually conveying strong inward suction
-          for (let arm = 0; arm < 6; arm++) {
-            const baseA = spin + (arm * Math.PI) / 3;
-            ctx.strokeStyle =
-              arm % 2 === 0
-                ? `rgba(110, 231, 183, ${(0.92 * alpha).toFixed(3)})`
-                : `rgba(56, 189, 248, ${(0.88 * alpha).toFixed(3)})`;
-            ctx.lineWidth = arm % 2 === 0 ? 2.6 : 2.1;
-            ctx.beginPath();
-            for (let step = 0; step <= 14; step++) {
-              const t = step / 14; // 0 = outer rim -> 1 = vortex eye
-              const rStep = r * (0.96 - t * 0.88);
-              const aStep = baseA + t * 2.35;
-              const sx = Math.cos(aStep) * rStep;
-              const sy = Math.sin(aStep) * rStep;
-              if (step === 0) ctx.moveTo(sx, sy);
-              else ctx.lineTo(sx, sy);
-            }
-            ctx.stroke();
-          }
-
-          // Fast inner vortex funnel rings & bright core eye
-          ctx.strokeStyle = `rgba(236, 253, 245, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.0;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.24, -spin * 1.4, -spin * 1.4 + Math.PI * 1.4);
-          ctx.stroke();
-          ctx.fillStyle = `rgba(167, 243, 208, ${(0.68 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(255, 255, 255, ${(0.85 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, 5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          particleManager.spawnCycloneWhirlwindMotes(z.x, z.y, r, now);
-        } else if (z.kind === 'black_sun_zone') {
-          const alpha = Math.max(0.2, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = z.radius || 115;
-          const spin = now * 0.005;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          // Dark eclipse void well
-          ctx.fillStyle = `rgba(30, 27, 75, ${(0.44 * alpha + 0.16).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          // Outer golden solar corona + flaring arcs
-          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.9 * alpha + 0.1).toFixed(3)})`;
-          ctx.lineWidth = 2.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          for (let f = 0; f < 4; f++) {
-            const fa = spin + (f * Math.PI) / 2;
-            ctx.strokeStyle = f % 2 === 0 ? 'rgba(253, 224, 71, 0.85)' : 'rgba(192, 132, 252, 0.85)';
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.86, fa, fa + 0.72);
-            ctx.stroke();
-          }
-          // Contracting convergence ring counting down celestial strike
-          const collapseR = Math.max(16, r * (1 - progress));
-          ctx.strokeStyle = `rgba(192, 132, 252, 0.94)`;
-          ctx.lineWidth = 2.4;
-          ctx.setLineDash([7, 5]);
-          ctx.beginPath();
-          ctx.arc(0, 0, collapseR, spin, spin + Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          // Obsidian Black Sun center core + solar rim
-          ctx.fillStyle = '#09090B';
-          ctx.beginPath();
-          ctx.arc(0, 0, 20, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.arc(0, 0, 20, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-          particleManager.spawnBlackSunZoneMotes(z.x, z.y, r, now);
-        } else if (z.kind === 'black_sun_burst') {
-          const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = (z.radius || 115) * (0.42 + 0.58 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(124, 58, 237, ${(0.36 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.96 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(233, 213, 255, ${(0.88 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
-          ctx.stroke();
-          // Descending celestial eclipse arrow & beam
-          const beamHalfW = Math.max(7, (z.radius || 115) * 0.22 * alpha);
-          ctx.fillStyle = `rgba(233, 213, 255, ${(0.52 * alpha).toFixed(3)})`;
-          ctx.fillRect(-beamHalfW, -200, beamHalfW * 2, 200);
-          ctx.fillStyle = `rgba(253, 224, 71, ${(0.78 * alpha).toFixed(3)})`;
-          ctx.fillRect(-beamHalfW * 0.45, -200, beamHalfW * 0.9, 200);
-          // Arrowhead embedded at impact
-          ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(0, 12);
-          ctx.lineTo(-14, -22);
-          ctx.lineTo(0, -14);
-          ctx.lineTo(14, -22);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-        } else if (z.kind === 'galeburst_nova') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = (z.radius || 88) * (0.35 + 0.65 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(52, 211, 153, ${(0.22 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(110, 231, 183, ${(0.95 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.8;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(186, 230, 253, ${(0.82 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          for (let i = 0; i < 4; i++) {
-            const a = progress * 2.5 + (i * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.arc(0, 0, r * 0.68, a, a + 0.9);
-            ctx.stroke();
-          }
-          ctx.restore();
-        } else if (z.kind === 'cinderflare_blast') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = (z.radius || 64) * (0.4 + 0.6 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(249, 115, 22, ${(0.28 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(253, 224, 71, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = `rgba(239, 68, 68, ${(0.35 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        } else if (z.kind === 'seraphim_holy_burst') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = z.radius || 110;
-          const spin = now * 0.005;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(250, 204, 21, ${(0.24 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.96 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.4;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * (0.52 + 0.48 * progress), 0, Math.PI * 2);
-          ctx.stroke();
-          // Angelic rotating 8-ray sacred halo inside impact ring
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.82 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          for (let ray = 0; ray < 8; ray++) {
-            const ra = spin + (ray * Math.PI) / 4;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ra) * 10, Math.sin(ra) * 10);
-            ctx.lineTo(Math.cos(ra) * (r * 0.72), Math.sin(ra) * (r * 0.72));
-            ctx.stroke();
-          }
-          // Descending radiant judgment pillar + golden seraph wings
-          const beamHalfW = Math.max(7, r * 0.25 * alpha);
-          ctx.fillStyle = `rgba(254, 249, 195, ${(0.48 * alpha).toFixed(3)})`;
-          ctx.fillRect(-beamHalfW, -195, beamHalfW * 2, 195);
-          ctx.fillStyle = `rgba(253, 224, 71, ${(0.72 * alpha).toFixed(3)})`;
-          ctx.fillRect(-beamHalfW * 0.42, -195, beamHalfW * 0.84, 195);
-          ctx.strokeStyle = `rgba(245, 158, 11, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.4;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'sacred_retribution') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const r = (z.radius || 145) * (0.25 + 0.75 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(253, 224, 71, ${(0.18 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(250, 204, 21, ${(0.8 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.65, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'bulwark_dash_shockwave') {
-          const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const bashR = (z.radius || 84) * (0.38 + 0.62 * progress);
-          const shieldR = (z.width || 170) * (0.3 + 0.7 * progress);
-          const aim = z.angle ?? 0;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          // Outer azure ally-shield wave
-          ctx.strokeStyle = `rgba(147, 197, 253, ${(0.72 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.2;
-          ctx.setLineDash([8, 6]);
-          ctx.beginPath();
-          ctx.arc(0, 0, shieldR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          // Inner golden stun-bash shockwave + directional shield slam arc
-          ctx.fillStyle = `rgba(245, 158, 11, ${(0.18 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, bashR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.95 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, bashR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, bashR * 0.78, aim - 0.9, aim + 0.9);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'frost_volley_cone') {
-          const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const coneAng = z.angle ?? 0;
-          const halfArc = z.coneHalfAngleRad ?? 0.34;
-          const r = (z.radius || 190) * (0.45 + 0.55 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(56, 189, 248, ${(0.18 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.closePath();
-          ctx.fill();
-          // 5 crystalline frost ray streaks matching arrow trajectories
-          ctx.strokeStyle = `rgba(224, 242, 254, ${(0.88 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          for (let k = -2; k <= 2; k++) {
-            const ka = coneAng + k * 0.14;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ka) * 16, Math.sin(ka) * 16);
-            ctx.lineTo(Math.cos(ka) * r, Math.sin(ka) * r);
-            ctx.stroke();
-          }
-          ctx.strokeStyle = `rgba(186, 230, 253, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, coneAng - halfArc, coneAng + halfArc);
-          ctx.stroke();
-          ctx.restore();
-        } else if (z.kind === 'sanctified_pulse_wave') {
-          const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - alpha;
-          const healR = (z.radius || 210) * (0.32 + 0.68 * progress);
-          const smiteR = (z.width || 135) * (0.35 + 0.65 * progress);
-          const spin = now * 0.004;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          // Outer emerald healing consecration wave (210px)
-          ctx.fillStyle = `rgba(52, 211, 153, ${(0.12 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, healR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(52, 211, 153, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, healR, 0, Math.PI * 2);
-          ctx.stroke();
-          // Inner golden smite wave (135px)
-          ctx.fillStyle = `rgba(250, 204, 21, ${(0.2 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, smiteR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.96 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, smiteR, 0, Math.PI * 2);
-          ctx.stroke();
-          // 8 rotating radiant sunburst spokes
-          ctx.strokeStyle = `rgba(255, 255, 255, ${(0.78 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.6;
-          for (let s = 0; s < 8; s++) {
-            const sa = spin + (s * Math.PI) / 4;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(sa) * 14, Math.sin(sa) * 14);
-            ctx.lineTo(Math.cos(sa) * (smiteR * 0.92), Math.sin(sa) * (smiteR * 0.92));
-            ctx.stroke();
-          }
-          ctx.restore();
-        } else if (z.kind === 'acid_pool') {
-          const alpha = Math.max(0.18, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const r = z.radius || 34;
-          const pulse = Math.sin(now * 0.008 + z.x * 0.05) * 2;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(21, 128, 61, ${(0.36 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = `rgba(132, 204, 22, ${(0.28 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, Math.max(8, r * 0.62 + pulse * 0.5), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(163, 230, 53, ${(0.88 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          // Bubbling caustic pockets
-          for (let b = 0; b < 4; b++) {
-            const ba = b * 1.57 + now * 0.002;
-            const br = r * 0.48;
-            const bx = Math.cos(ba) * br;
-            const by = Math.sin(ba) * br;
-            const bRad = 2.2 + Math.abs(Math.sin(now * 0.006 + b)) * 2.5;
-            ctx.fillStyle = `rgba(217, 249, 157, ${(0.75 * alpha).toFixed(3)})`;
-            ctx.beginPath();
-            ctx.arc(bx, by, bRad, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        } else if (z.kind === 'seismic_ring') {
-          const alpha = Math.max(0.16, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - Math.max(0, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const maxR = z.radius || 76;
-          const r = maxR * (0.28 + 0.72 * progress);
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(217, 119, 6, ${(0.2 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(251, 191, 36, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 3.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(245, 158, 11, ${(0.55 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.6;
-          ctx.setLineDash([6, 5]);
-          ctx.beginPath();
-          ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          // Jagged stone fissures
-          ctx.strokeStyle = `rgba(254, 240, 138, ${(0.82 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          for (let f = 0; f < 6; f++) {
-            const fa = (f * Math.PI) / 3 + 0.35;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(fa) * 8, Math.sin(fa) * 8);
-            ctx.lineTo(Math.cos(fa + 0.16) * (r * 0.56), Math.sin(fa + 0.16) * (r * 0.56));
-            ctx.lineTo(Math.cos(fa - 0.1) * (r * 0.92), Math.sin(fa - 0.1) * (r * 0.92));
-            ctx.stroke();
-          }
-          ctx.restore();
-        } else if (z.kind === 'void_sigil') {
-          const alpha = Math.max(0.2, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const progress = 1 - Math.max(0, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
-          const r = z.radius || 44;
-          const spin = now * 0.0045;
-          ctx.save();
-          ctx.translate(z.x, z.y);
-          ctx.fillStyle = `rgba(107, 33, 168, ${(0.3 * alpha).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = `rgba(217, 70, 239, ${(0.92 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(0, 0, r, 0, Math.PI * 2);
-          ctx.stroke();
-          // Contracting detonation ring
-          const innerR = Math.max(6, r * (1 - progress * 0.78));
-          ctx.strokeStyle = `rgba(244, 63, 94, ${(0.9 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.8;
-          ctx.setLineDash([5, 4]);
-          ctx.beginPath();
-          ctx.arc(0, 0, innerR, spin, spin + Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          // Rotating arcane cross-glyph
-          ctx.strokeStyle = `rgba(240, 171, 252, ${(0.82 * alpha).toFixed(3)})`;
-          ctx.lineWidth = 1.5;
-          for (let g = 0; g < 4; g++) {
-            const ga = spin + (g * Math.PI) / 2;
-            ctx.beginPath();
-            ctx.moveTo(Math.cos(ga) * (r * 0.25), Math.sin(ga) * (r * 0.25));
-            ctx.lineTo(Math.cos(ga) * (r * 0.85), Math.sin(ga) * (r * 0.85));
-            ctx.stroke();
-          }
-          ctx.restore();
+        } else if (
+          z.kind === 'acid_pool' ||
+          z.kind === 'seismic_ring' ||
+          z.kind === 'void_sigil'
+        ) {
+          drawTacticalSkillZonePixel(ctx, z, now, map, tacticalSprites);
         } else if (z.kind === 'overworld_font') {
           drawOverworldFontZonePixel(ctx, z, now);
         }
@@ -5883,6 +5177,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           pvpLeaderId = null;
         }
       }
+      const overworldCanopyPlayers: Array<{ x: number; y: number }> = [];
       for (const p of snap.players) {
         const basePos = smoothedPlayers.get(p.id) || { x: p.x, y: p.y };
         const dashVisual = !p.downed
@@ -5891,6 +5186,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const pos = dashVisual ? { x: dashVisual.x, y: dashVisual.y } : basePos;
         const hx = Math.round(pos.x);
         const hy = Math.round(pos.y);
+        if (isOverworldMap) {
+          overworldCanopyPlayers.push({ x: hx, y: hy });
+        }
         const def = HERO_CLASSES[p.heroClass];
         const isLocalPlayer = p.id === playerId;
         const ang = isLocalPlayer ? aimAngleRef.current : p.aimAngle;
@@ -6268,23 +5566,34 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           });
         }
 
-        // True 8-directional character facing (movement when moving, aimAngle when idle)
-        // with independent 360-degree weapon aiming.
+        // True 8-directional character facing:
+        // - Faces attack aim direction while swinging, charging, or holding attack so strafing/kiting stays fluid.
+        // - Faces movement direction otherwise when moving; aim angle when standing still.
+        const swingState = playerWeaponSwings.get(p.id);
+        const swingSample = swingState ? computeEffectiveSwingProgress(swingState, now) : undefined;
+        const isActivelyAttacking =
+          Boolean(swingSample && !swingSample.isDone) ||
+          p.attackAnimMs > 0 ||
+          (p.eclipseChargeRatio ?? 0) > 0.01 ||
+          (isLocalPlayer && activeLocalInput.attack);
+        if (isActivelyAttacking) {
+          combatFacingUntilMap.set(p.id, now + 220);
+        }
+        const inCombatFacingWindow =
+          isActivelyAttacking || now < (combatFacingUntilMap.get(p.id) ?? 0);
         const prevFacing = playerFacingMap.get(p.id);
         const playerPose = resolvePlayerDirection8({
           moveX,
           moveY,
           aimAngle: ang,
           isMoving: moving,
+          isAttacking: inCombatFacingWindow,
           prevFacingLeft: prevFacing?.facingLeft ?? Math.cos(ang) < 0,
         });
         playerFacingMap.set(p.id, {
           dir: playerPose.dir,
           facingLeft: playerPose.facingLeft,
         });
-
-        const swingState = playerWeaponSwings.get(p.id);
-        const swingSample = swingState ? computeEffectiveSwingProgress(swingState, now) : undefined;
         if (
           swingState &&
           swingSample &&
@@ -6393,75 +5702,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           }
           const finalLen = Math.max(18, Math.min(maxRange, bDist));
           const warmingUp = ch.activationRemainingMs > 0;
-          const widthScale = warmingUp ? 0.34 : 1.0 + Math.sin(now * 0.03) * 0.09;
-
-          ctx.save();
-          ctx.translate(hx, hy);
-          ctx.rotate(ch.angle);
-
-          // Casting muzzle arcane focal rune ring
-          ctx.strokeStyle = warmingUp ? 'rgba(232, 121, 249, 0.7)' : 'rgba(56, 189, 248, 0.9)';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(10, 0, 5, warmingUp ? 11 : 20, 0, 0, Math.PI * 2);
-          ctx.stroke();
-
-          // Outer violet plasma field (42u width when active)
-          const outerW = beamWidth * widthScale;
-          ctx.fillStyle = warmingUp ? 'rgba(192, 132, 252, 0.36)' : 'rgba(147, 51, 234, 0.42)';
-          ctx.fillRect(8, -outerW / 2, finalLen - 8, outerW);
-
-          // Mid magenta/indigo beam
-          const midW = outerW * 0.54;
-          ctx.fillStyle = warmingUp ? 'rgba(232, 121, 249, 0.58)' : 'rgba(217, 70, 239, 0.78)';
-          ctx.fillRect(8, -midW / 2, finalLen - 8, midW);
-
-          // High-energy white-cyan beam core
-          const coreW = Math.max(3.5, outerW * 0.24);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(8, -coreW / 2, finalLen - 8, coreW);
-
-          // Dual braided helical energy ribbons + pulse shock rings
-          if (!warmingUp) {
-            const amp = outerW * 0.38;
-            for (let strand = 0; strand < 2; strand++) {
-              const phaseShift = strand * Math.PI;
-              ctx.strokeStyle = strand === 0 ? 'rgba(56, 189, 248, 0.92)' : 'rgba(240, 171, 252, 0.9)';
-              ctx.lineWidth = 2.2;
-              ctx.beginPath();
-              for (let rx = 10; rx <= finalLen; rx += 10) {
-                const ry = Math.sin(rx * 0.08 - now * 0.022 + phaseShift) * amp;
-                if (rx === 10) ctx.moveTo(rx, ry);
-                else ctx.lineTo(rx, ry);
-              }
-              ctx.stroke();
-            }
-
-            ctx.strokeStyle = 'rgba(186, 230, 253, 0.88)';
-            ctx.lineWidth = 2;
-            const ringOffset = (now * 0.35) % 52;
-            for (let rx = 20 + ringOffset; rx < finalLen - 10; rx += 52) {
-              ctx.beginPath();
-              ctx.ellipse(rx, 0, 4.5, outerW * 0.49, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-          }
-
-          // Tip terminus dispersion flare
-          ctx.fillStyle = 'rgba(232, 121, 249, 0.75)';
-          ctx.beginPath();
-          ctx.arc(finalLen, 0, outerW * 0.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#38BDF8';
-          ctx.beginPath();
-          ctx.arc(finalLen, 0, outerW * 0.3, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(finalLen, 0, coreW * 1.15, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.restore();
+          drawDisintegrationBeamPixel(ctx, hx, hy, ch.angle, finalLen, beamWidth, warmingUp, now);
 
           particleManager.spawnDisintegrationBeamParticles(
             hx,
@@ -6486,16 +5727,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const progress = age / 800;
         const radius = 15 + progress * 140;
         const alpha = Math.max(0, 1 - progress);
-        ctx.strokeStyle = `rgba(34, 197, 94, ${alpha * 0.75})`;
-        ctx.lineWidth = 2.5 * alpha;
-        ctx.beginPath();
-        ctx.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = `rgba(34, 197, 94, ${alpha * 0.12})`;
-        ctx.beginPath();
-        ctx.arc(pulse.x, pulse.y, radius, 0, Math.PI * 2);
-        ctx.fill();
+        drawClericPulseWavePixel(ctx, pulse.x, pulse.y, radius, alpha);
       }
 
       // Enhanced Projectiles & Combat Trails (smoothly extrapolated & viewport-culled)
@@ -6504,14 +5736,26 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       for (const proj of snap.projectiles) {
         activeProjIds.add(proj.id);
         const isSuspendedProj = (proj.chronoSuspendedMs || 0) > 0;
+        const isPlayerSlash = proj.ownerType === 'player' && proj.style === 'slash';
         const canLead =
           projLeadSec > 0 &&
           !isSuspendedProj &&
-          proj.style !== 'slash' &&
           proj.style !== 'arcane_barrage' &&
-          (proj.vx !== 0 || proj.vy !== 0);
-        const px = canLead ? proj.x + proj.vx * projLeadSec : proj.x;
-        const py = canLead ? proj.y + proj.vy * projLeadSec : proj.y;
+          (proj.vx !== 0 || proj.vy !== 0 || isPlayerSlash);
+        let px = canLead ? proj.x + proj.vx * projLeadSec : proj.x;
+        let py = canLead ? proj.y + proj.vy * projLeadSec : proj.y;
+        if (isPlayerSlash && !isSuspendedProj) {
+          const slashOwner = snap.players.find((pl) => pl.id === proj.ownerId);
+          if (slashOwner && !slashOwner.downed) {
+            const smoothOwner = smoothedPlayers.get(slashOwner.id);
+            if (smoothOwner) {
+              px += (smoothOwner.x - slashOwner.x) * 0.85;
+              py += (smoothOwner.y - slashOwner.y) * 0.85;
+            }
+            px += (slashOwner.vx || 0) * projLeadSec * 0.78;
+            py += (slashOwner.vy || 0) * projLeadSec * 0.78;
+          }
+        }
         const pMargin = (proj.radius || 16) + 64;
         if (
           px < worldView.left - pMargin ||
@@ -6522,7 +5766,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           continue;
         }
         let drawProj = proj;
-        if (canLead) {
+        if (canLead || isPlayerSlash) {
           Object.assign(scratchProj, proj);
           scratchProj.x = px;
           scratchProj.y = py;
@@ -6534,6 +5778,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         }
       }
       particleManager.cleanupInactiveProjectiles(activeProjIds);
+
+      if (isOverworldMap && overworldCanopyPlayers.length > 0) {
+        drawOverworldTreeCanopyForeground(ctx, map, worldView, overworldCanopyPlayers);
+      }
 
       // Update and render combat particles inside world pixel buffer (viewport-culled)
       particleManager.updateAndDraw(ctx, now, dtSec, worldView);

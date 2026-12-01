@@ -122,6 +122,7 @@ interface PlayerRuntime {
   state: PlayerState;
   input: PlayerInputState;
   attackCooldownMs: number;
+  attackBufferMs: number;
   enteredRooms: Set<number>;
   attackCount: number;
   starRiftAttackCount: number;
@@ -137,6 +138,10 @@ interface PlayerRuntime {
   bastionBlockedHits: number;
   bastionAimAngle: number;
   lastPrimaryAttackAtMs: number;
+  backstepVx: number;
+  backstepVy: number;
+  backstepMs: number;
+  backstepTotalMs: number;
   npcSpeechIndices: Record<string, number>;
   dialogueSeq: number;
 }
@@ -166,6 +171,16 @@ interface EnemyRuntimeMeta {
   mobStrafeDir: number;
   mobStrafeFlipAtMs: number;
   mobShotCounter: number;
+  mobTargetId: string | null;
+  mobTargetSwitchAtMs: number;
+  mobAlertUntilMs: number;
+  mobDodgeCdAtMs: number;
+  mobDodgeTimerMs: number;
+  mobDodgeAngle: number;
+  mobKnockbackVx: number;
+  mobKnockbackVy: number;
+  mobKnockbackMs: number;
+  mobKnockbackTotalMs: number;
 }
 
 const MAX_FLOORS_FOR_VICTORY = 10;
@@ -225,6 +240,10 @@ export class GameRoom {
   private pvpGaleburstStacks = new Map<string, Map<string, number>>();
   private pvpStreaks = new Map<string, number>();
   private spikeTrapCooldowns = new Map<string, number>();
+  private snareTrapStates = new Map<
+    string,
+    { phase: 'armed' | 'primed' | 'active' | 'cooldown'; remMs: number }
+  >();
   private overworldFontCooldownMs = 1500;
   private overworldFontRegionCursor = 0;
   private overworldFontTypeCursor = 0;
@@ -806,6 +825,7 @@ export class GameRoom {
     this.pvpGaleburstStacks.clear();
     this.pvpStreaks.clear();
     this.spikeTrapCooldowns.clear();
+    this.snareTrapStates.clear();
     this.overworldFontCooldownMs = 1500;
     this.overworldFontChargeAcc = 0;
     this.overworldFontPulseAccumMs = 0;
@@ -1036,6 +1056,16 @@ export class GameRoom {
         mobStrafeDir: Math.random() < 0.5 ? 1 : -1,
         mobStrafeFlipAtMs: 0,
         mobShotCounter: 0,
+        mobTargetId: null,
+        mobTargetSwitchAtMs: 0,
+        mobAlertUntilMs: 0,
+        mobDodgeCdAtMs: 0,
+        mobDodgeTimerMs: 0,
+        mobDodgeAngle: 0,
+        mobKnockbackVx: 0,
+        mobKnockbackVy: 0,
+        mobKnockbackMs: 0,
+        mobKnockbackTotalMs: 0,
       };
       this.enemyMeta.set(enemy.id, meta);
     }
@@ -1128,12 +1158,253 @@ export class GameRoom {
     return true;
   }
 
+  private isMobHazardPosition(
+    x: number,
+    y: number,
+    extraRadius = 0,
+    skipTrapNearTarget?: PlayerState | null
+  ): boolean {
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      if (z.ttlMs <= 0) continue;
+      if (
+        z.kind === 'fireball_burn' ||
+        z.kind === 'star_rift' ||
+        z.kind === 'arcane_meteor'
+      ) {
+        if (Math.hypot(x - z.x, y - z.y) <= z.radius + extraRadius) {
+          return true;
+        }
+      }
+    }
+    for (let i = 0; i < this.props.length; i++) {
+      const pr = this.props[i];
+      if (
+        pr.kind !== 'spike_trap' &&
+        pr.kind !== 'flame_jet' &&
+        pr.kind !== 'poison_vent' &&
+        pr.kind !== 'arcane_snare'
+      ) {
+        continue;
+      }
+      if (!pr.locked && !pr.opened) continue;
+      if (
+        skipTrapNearTarget &&
+        Math.hypot(skipTrapNearTarget.x - pr.x, skipTrapNearTarget.y - pr.y) <= 22
+      ) {
+        continue;
+      }
+      if (Math.hypot(x - pr.x, y - pr.y) <= 24 + extraRadius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private computeMobHazardEscapeVector(
+    enemy: EnemyState,
+    skipTrapNearTarget?: PlayerState | null
+  ): { x: number; y: number } {
+    let ex = 0;
+    let ey = 0;
+    for (let i = 0; i < this.zones.length; i++) {
+      const z = this.zones[i];
+      if (z.ttlMs <= 0) continue;
+      if (
+        z.kind === 'fireball_burn' ||
+        z.kind === 'star_rift' ||
+        z.kind === 'arcane_meteor'
+      ) {
+        const zd = Math.hypot(enemy.x - z.x, enemy.y - z.y);
+        const dangerR = z.radius + enemy.radius + 8;
+        if (zd < dangerR) {
+          const ang = zd > 2 ? Math.atan2(enemy.y - z.y, enemy.x - z.x) : 0;
+          const weight = 1.35 * (1 - zd / dangerR) + 0.55;
+          ex += Math.cos(ang) * weight;
+          ey += Math.sin(ang) * weight;
+        }
+      }
+    }
+    for (let i = 0; i < this.props.length; i++) {
+      const pr = this.props[i];
+      if (
+        pr.kind !== 'spike_trap' &&
+        pr.kind !== 'flame_jet' &&
+        pr.kind !== 'poison_vent' &&
+        pr.kind !== 'arcane_snare'
+      ) {
+        continue;
+      }
+      if (!pr.locked && !pr.opened) continue;
+      if (
+        skipTrapNearTarget &&
+        Math.hypot(skipTrapNearTarget.x - pr.x, skipTrapNearTarget.y - pr.y) <= 22
+      ) {
+        continue;
+      }
+      const td = Math.hypot(enemy.x - pr.x, enemy.y - pr.y);
+      const dangerR = 26 + enemy.radius;
+      if (td < dangerR) {
+        const ang = td > 2 ? Math.atan2(enemy.y - pr.y, enemy.x - pr.x) : 0;
+        const weight = 1.45 * (1 - td / dangerR) + 0.6;
+        ex += Math.cos(ang) * weight;
+        ey += Math.sin(ang) * weight;
+      }
+    }
+    return { x: ex, y: ey };
+  }
+
+  private computeSmartMobSteerAngle(
+    enemy: EnemyState,
+    desiredAngle: number,
+    target: PlayerState,
+    skipTrapNearTarget?: PlayerState | null,
+    preferLoS = false,
+    maxWhiskerRad = 1.85
+  ): number {
+    const whiskerOffsets = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8];
+    const probeShort = enemy.radius + 8;
+    const probeFar = enemy.radius + 22;
+    let bestAngle = desiredAngle;
+    let bestScore = -Infinity;
+    const biasSign = enemy.id.charCodeAt(enemy.id.length - 1) % 2 === 0 ? 1 : -1;
+
+    for (const rawOff of whiskerOffsets) {
+      if (Math.abs(rawOff) > maxWhiskerRad) continue;
+      const off = rawOff * biasSign;
+      const cand = desiredAngle + off;
+      const cx1 = enemy.x + Math.cos(cand) * probeShort;
+      const cy1 = enemy.y + Math.sin(cand) * probeShort;
+      if (this.collidesCircle(cx1, cy1, enemy.radius - 2)) continue;
+      const cx2 = enemy.x + Math.cos(cand) * probeFar;
+      const cy2 = enemy.y + Math.sin(cand) * probeFar;
+
+      let score = Math.cos(off) * 100;
+      if (this.collidesCircle(cx2, cy2, enemy.radius - 2)) score -= 42;
+      if (this.isMobHazardPosition(cx1, cy1, enemy.radius * 0.4, skipTrapNearTarget)) score -= 95;
+      if (this.isMobHazardPosition(cx2, cy2, enemy.radius * 0.2, skipTrapNearTarget)) score -= 35;
+      if (preferLoS && this.hasLineOfSight(cx1, cy1, target.x, target.y)) score += 28;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestAngle = cand;
+      }
+    }
+    return bestAngle;
+  }
+
+  private tryMobProjectileDodge(
+    enemy: EnemyState,
+    meta: EnemyRuntimeMeta,
+    dtMs: number,
+    dtSec: number,
+    spd: number,
+    target: PlayerState
+  ): boolean {
+    if (meta.mobDodgeTimerMs > 0) {
+      meta.mobDodgeTimerMs = Math.max(0, meta.mobDodgeTimerMs - dtMs);
+      const dodgeSpd = spd * 1.65;
+      enemy.vx = Math.cos(meta.mobDodgeAngle) * dodgeSpd;
+      enemy.vy = Math.sin(meta.mobDodgeAngle) * dodgeSpd;
+      this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+      return true;
+    }
+
+    if (this.simTimeMs < meta.mobDodgeCdAtMs || this.projectiles.length === 0) {
+      return false;
+    }
+
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const proj = this.projectiles[i];
+      if (proj.ownerType !== 'player' || (proj.chronoSuspendedMs || 0) > 0) continue;
+      if (proj.style === 'slash' || proj.radius >= 12) continue;
+      const toEnemyX = enemy.x - proj.x;
+      const toEnemyY = enemy.y - proj.y;
+      const distSq = toEnemyX * toEnemyX + toEnemyY * toEnemyY;
+      const minDodgeDist = enemy.radius + proj.radius + 26;
+      if (distSq > 120 * 120 || distSq < minDodgeDist * minDodgeDist) continue;
+      const pSpd = Math.hypot(proj.vx, proj.vy);
+      if (pSpd < 40) continue;
+      const dirX = proj.vx / pSpd;
+      const dirY = proj.vy / pSpd;
+      const forwardDot = toEnemyX * dirX + toEnemyY * dirY;
+      if (forwardDot <= 0) continue;
+      const perpDist = Math.abs(toEnemyX * dirY - toEnemyY * dirX);
+      if (perpDist > enemy.radius + proj.radius + 14) continue;
+
+      const projAngle = Math.atan2(dirY, dirX);
+      const sideSign = toEnemyX * dirY - toEnemyY * dirX >= 0 ? -1 : 1;
+      const candA = projAngle + sideSign * (Math.PI / 2);
+      const candB = projAngle - sideSign * (Math.PI / 2);
+      const probe = enemy.radius + 18;
+      const aOk =
+        !this.collidesCircle(enemy.x + Math.cos(candA) * probe, enemy.y + Math.sin(candA) * probe, enemy.radius - 2) &&
+        !this.isMobHazardPosition(enemy.x + Math.cos(candA) * probe, enemy.y + Math.sin(candA) * probe, enemy.radius * 0.3, target);
+      const bOk =
+        !this.collidesCircle(enemy.x + Math.cos(candB) * probe, enemy.y + Math.sin(candB) * probe, enemy.radius - 2) &&
+        !this.isMobHazardPosition(enemy.x + Math.cos(candB) * probe, enemy.y + Math.sin(candB) * probe, enemy.radius * 0.3, target);
+      if (!aOk && !bOk) continue;
+
+      meta.mobDodgeAngle = aOk ? candA : candB;
+      meta.mobDodgeTimerMs = 175;
+      meta.mobDodgeCdAtMs = this.simTimeMs + (enemy.elite ? 1350 : 1950);
+      const dodgeSpd = spd * 1.65;
+      enemy.vx = Math.cos(meta.mobDodgeAngle) * dodgeSpd;
+      enemy.vy = Math.sin(meta.mobDodgeAngle) * dodgeSpd;
+      this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+      return true;
+    }
+    return false;
+  }
+
+  private moveSmartMeleeApproach(
+    enemy: EnemyState,
+    meta: EnemyRuntimeMeta,
+    target: PlayerState,
+    nearestDist: number,
+    directAngle: number,
+    spd: number,
+    stopDist: number,
+    flankWeight: number,
+    dtSec: number
+  ): void {
+    const skipTrapTarget = nearestDist <= enemy.radius + 20 ? target : null;
+    const esc = this.computeMobHazardEscapeVector(enemy, skipTrapTarget);
+    const hasEscape = Math.hypot(esc.x, esc.y) > 0.1;
+
+    if (nearestDist <= stopDist && !hasEscape) {
+      enemy.vx = 0;
+      enemy.vy = 0;
+      return;
+    }
+
+    let vxDes = 0;
+    let vyDes = 0;
+    if (nearestDist > stopDist) {
+      let flankOffset = 0;
+      if (flankWeight > 0 && nearestDist > 75 && nearestDist < 190) {
+        flankOffset = meta.mobStrafeDir * flankWeight;
+      }
+      const approachAng = directAngle + flankOffset;
+      vxDes += Math.cos(approachAng);
+      vyDes += Math.sin(approachAng);
+    }
+    vxDes += esc.x * 1.3;
+    vyDes += esc.y * 1.3;
+
+    const desiredAngle = Math.atan2(vyDes, vxDes);
+    const steerAngle = this.computeSmartMobSteerAngle(enemy, desiredAngle, target, skipTrapTarget, false);
+    enemy.vx = Math.cos(steerAngle) * spd;
+    enemy.vy = Math.sin(steerAngle) * spd;
+    this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+  }
+
   private moveSkirmishRange(
     enemy: EnemyState,
     meta: EnemyRuntimeMeta,
+    target: PlayerState,
     nearestDist: number,
     directAngle: number,
-    moveAngle: number,
     spd: number,
     minDist: number,
     maxDist: number,
@@ -1147,19 +1418,40 @@ export class GameRoom {
     const prevX = enemy.x;
     const prevY = enemy.y;
     const strafeAng = directAngle + (Math.PI / 2) * meta.mobStrafeDir;
+    const hasLoS = this.hasLineOfSight(enemy.x, enemy.y, target.x, target.y);
+    const esc = this.computeMobHazardEscapeVector(enemy, null);
+    const hasEscape = Math.hypot(esc.x, esc.y) > 0.1;
 
-    if (nearestDist < minDist) {
-      const rx = (-Math.cos(directAngle) * 0.8 + Math.cos(strafeAng) * 0.45) * spd * dtSec;
-      const ry = (-Math.sin(directAngle) * 0.8 + Math.sin(strafeAng) * 0.45) * spd * dtSec;
-      this.moveWithCollision(enemy, rx, ry, enemy.radius - 2);
+    let vxDes = esc.x * 1.4;
+    let vyDes = esc.y * 1.4;
+    let activeSpeed = spd;
+
+    if (!hasLoS) {
+      // Strafe laterally + step toward angle to gain clear line-of-sight around pillars/corners
+      vxDes += Math.cos(directAngle) * 0.45 + Math.cos(strafeAng) * 0.9;
+      vyDes += Math.sin(directAngle) * 0.45 + Math.sin(strafeAng) * 0.9;
+    } else if (nearestDist < minDist) {
+      const away = directAngle + Math.PI;
+      vxDes += Math.cos(away) * 0.92 + Math.cos(strafeAng) * 0.22;
+      vyDes += Math.sin(away) * 0.92 + Math.sin(strafeAng) * 0.22;
     } else if (nearestDist > maxDist) {
-      const ax = (Math.cos(moveAngle) * 0.85 + Math.cos(strafeAng) * 0.35) * spd * dtSec;
-      const ay = (Math.sin(moveAngle) * 0.85 + Math.sin(strafeAng) * 0.35) * spd * dtSec;
-      this.moveWithCollision(enemy, ax, ay, enemy.radius - 2);
-    } else if (strafeWeight > 0) {
-      const sx = Math.cos(strafeAng) * spd * strafeWeight * dtSec;
-      const sy = Math.sin(strafeAng) * spd * strafeWeight * dtSec;
-      this.moveWithCollision(enemy, sx, sy, enemy.radius - 2);
+      vxDes += Math.cos(directAngle) * 0.85 + Math.cos(strafeAng) * 0.35;
+      vyDes += Math.sin(directAngle) * 0.85 + Math.sin(strafeAng) * 0.35;
+    } else if (strafeWeight > 0 || hasEscape) {
+      vxDes += Math.cos(strafeAng) * Math.max(0.35, strafeWeight);
+      vyDes += Math.sin(strafeAng) * Math.max(0.35, strafeWeight);
+      if (!hasEscape) activeSpeed = spd * Math.max(0.35, strafeWeight);
+    }
+
+    if (Math.hypot(vxDes, vyDes) > 0.08) {
+      const desiredAngle = Math.atan2(vyDes, vxDes);
+      const steerAngle = this.computeSmartMobSteerAngle(enemy, desiredAngle, target, null, !hasLoS, 0.95);
+      this.moveWithCollision(
+        enemy,
+        Math.cos(steerAngle) * activeSpeed * dtSec,
+        Math.sin(steerAngle) * activeSpeed * dtSec,
+        enemy.radius - 2
+      );
       if (Math.hypot(enemy.x - prevX, enemy.y - prevY) < 0.2) {
         meta.mobStrafeDir = -meta.mobStrafeDir;
       }
@@ -1170,6 +1462,131 @@ export class GameRoom {
       enemy.vx = distMoved > 0.05 ? (enemy.x - prevX) / dtSec : 0;
       enemy.vy = distMoved > 0.05 ? (enemy.y - prevY) / dtSec : 0;
     }
+  }
+
+  private applyEnemyKnockback(
+    enemy: EnemyState,
+    fromX: number,
+    fromY: number,
+    distPx: number,
+    fallbackAngle = 0,
+    durationMs = 90
+  ): void {
+    if (!enemy || enemy.hp <= 0 || enemy.kind === 'boss' || distPx <= 0 || !this.enemies.includes(enemy)) {
+      return;
+    }
+    const dx = enemy.x - fromX;
+    const dy = enemy.y - fromY;
+    const d = Math.hypot(dx, dy);
+    const nx = d > 0.5 ? dx / d : Math.cos(fallbackAngle);
+    const ny = d > 0.5 ? dy / d : Math.sin(fallbackAngle);
+    const effectiveDist = distPx * (enemy.elite ? 0.75 : 1.0);
+    const immediateDist = effectiveDist * 0.35;
+    const glideDist = effectiveDist * 0.65;
+
+    this.moveWithCollision(
+      enemy,
+      nx * immediateDist,
+      ny * immediateDist,
+      Math.max(6, enemy.radius - 2)
+    );
+
+    const meta = this.getEnemyMeta(enemy);
+    const safeDurMs = Math.max(40, durationMs);
+    const avgSpd = glideDist / (safeDurMs / 1000);
+    meta.mobKnockbackVx = nx * avgSpd * 1.45;
+    meta.mobKnockbackVy = ny * avgSpd * 1.45;
+    meta.mobKnockbackMs = safeDurMs;
+    meta.mobKnockbackTotalMs = safeDurMs;
+  }
+
+  private stepEnemyKnockback(
+    enemy: EnemyState,
+    meta: EnemyRuntimeMeta,
+    dtMs: number,
+    dtSec: number
+  ): void {
+    if (meta.mobKnockbackMs <= 0 || enemy.hp <= 0 || enemy.kind === 'boss') {
+      meta.mobKnockbackMs = 0;
+      meta.mobKnockbackVx = 0;
+      meta.mobKnockbackVy = 0;
+      return;
+    }
+    const stepMs = Math.min(dtMs, meta.mobKnockbackMs);
+    const stepSec = Math.min(dtSec, stepMs / 1000);
+    const ratio = meta.mobKnockbackTotalMs > 0 ? meta.mobKnockbackMs / meta.mobKnockbackTotalMs : 0;
+    const decay = 0.4 + 0.6 * ratio;
+    this.moveWithCollision(
+      enemy,
+      meta.mobKnockbackVx * decay * stepSec,
+      meta.mobKnockbackVy * decay * stepSec,
+      Math.max(6, enemy.radius - 2)
+    );
+    meta.mobKnockbackMs = Math.max(0, meta.mobKnockbackMs - dtMs);
+    if (meta.mobKnockbackMs <= 0) {
+      meta.mobKnockbackVx = 0;
+      meta.mobKnockbackVy = 0;
+    }
+  }
+
+  private triggerRangerAttackBackstep(
+    p: PlayerState,
+    shotAngle: number,
+    distancePx = 15,
+    durationMs = 95
+  ): void {
+    if (p.heroClass !== 'ranger' || p.downed) return;
+    if ((p.chronoSuspendedMs || 0) > 0 || (p.stunnedMs || 0) > 0 || (p.frozenMs || 0) > 0) return;
+    const pr = this.players.get(p.id);
+    if (!pr) return;
+    const trappedSingularity = this.getActiveSingularityAt(p.x, p.y, 10);
+    const effectiveDist = trappedSingularity ? distancePx * 0.25 : distancePx;
+    if (effectiveDist <= 0.5) return;
+    const safeDurMs = Math.max(40, durationMs);
+    // Integral of (0.2 + 0.8 * (1 - t/T)) dt over [0, T] is 0.6 * T
+    const initSpeed = effectiveDist / ((safeDurMs / 1000) * 0.6);
+    const backX = -Math.cos(shotAngle);
+    const backY = -Math.sin(shotAngle);
+    pr.backstepVx = backX * initSpeed;
+    pr.backstepVy = backY * initSpeed;
+    pr.backstepMs = safeDurMs;
+    pr.backstepTotalMs = safeDurMs;
+  }
+
+  private stepPlayerBackstep(
+    pr: PlayerRuntime,
+    dtMs: number,
+    dtSec: number
+  ): { vx: number; vy: number } {
+    const p = pr.state;
+    if (
+      pr.backstepMs <= 0 ||
+      p.downed ||
+      (p.chronoSuspendedMs || 0) > 0 ||
+      (p.stunnedMs || 0) > 0 ||
+      (p.frozenMs || 0) > 0 ||
+      p.disintegrationState?.active
+    ) {
+      pr.backstepMs = 0;
+      pr.backstepTotalMs = 0;
+      pr.backstepVx = 0;
+      pr.backstepVy = 0;
+      return { vx: 0, vy: 0 };
+    }
+    const stepMs = Math.min(dtMs, pr.backstepMs);
+    const stepSec = Math.min(dtSec, stepMs / 1000);
+    const ratio = pr.backstepTotalMs > 0 ? pr.backstepMs / pr.backstepTotalMs : 0;
+    const decay = 0.2 + 0.8 * ratio;
+    const stepVx = pr.backstepVx * decay;
+    const stepVy = pr.backstepVy * decay;
+    this.moveWithCollision(p, stepVx * stepSec, stepVy * stepSec, 9);
+    pr.backstepMs = Math.max(0, pr.backstepMs - dtMs);
+    if (pr.backstepMs <= 0) {
+      pr.backstepTotalMs = 0;
+      pr.backstepVx = 0;
+      pr.backstepVy = 0;
+    }
+    return { vx: stepVx, vy: stepVy };
   }
 
   private clearEnemyChargeState(enemy: EnemyState): void {
@@ -1549,7 +1966,12 @@ export class GameRoom {
       pr.state.ready = false;
       pr.state.attackAnimMs = 0;
       pr.state.attackComboStep = 0;
+      pr.attackBufferMs = 0;
       pr.lastPrimaryAttackAtMs = -99999;
+      pr.backstepVx = 0;
+      pr.backstepVy = 0;
+      pr.backstepMs = 0;
+      pr.backstepTotalMs = 0;
       pr.state.hasteMs = 0;
       pr.state.slowedMs = 0;
       pr.state.stunnedMs = 0;
@@ -1642,6 +2064,7 @@ export class GameRoom {
     this.pendingEvents = [];
     this.pvpStreaks.clear();
     this.spikeTrapCooldowns.clear();
+    this.snareTrapStates.clear();
     this.floor = 1;
     this.status = 'waiting';
     this.startedAt = Date.now();
@@ -2023,6 +2446,7 @@ export class GameRoom {
         aimAngle: 0,
       },
       attackCooldownMs: 0,
+      attackBufferMs: 0,
       enteredRooms: new Set<number>([0]),
       attackCount: 0,
       starRiftAttackCount: 0,
@@ -2037,6 +2461,10 @@ export class GameRoom {
       bastionBlockedHits: 0,
       bastionAimAngle: 0,
       lastPrimaryAttackAtMs: -99999,
+      backstepVx: 0,
+      backstepVy: 0,
+      backstepMs: 0,
+      backstepTotalMs: 0,
       npcSpeechIndices: {},
       dialogueSeq: 0,
     });
@@ -2182,6 +2610,7 @@ export class GameRoom {
       p.heroClass === 'ranger' && p.equippedWeapon === 'ranger_eclipse_longbow';
 
     if (isEclipse && !p.downed && !p.spellCastState && !p.disintegrationState?.active && (p.chronoSuspendedMs || 0) <= 0) {
+      pr.attackBufferMs = 0;
       if (!prevAttack && nextAttack && (pr.attackCooldownMs <= 0 || p.noCooldownMode)) {
         pr.eclipseHoldActive = true;
         pr.eclipseHoldStartMs = this.simTimeMs;
@@ -2193,6 +2622,9 @@ export class GameRoom {
       }
     } else if (!isEclipse) {
       this.clearEclipseCharge(pr);
+      if (!prevAttack && nextAttack && !p.downed) {
+        pr.attackBufferMs = 170;
+      }
     }
 
     pr.input = {
@@ -3949,7 +4381,14 @@ export class GameRoom {
           }
         }
 
-        if (prop.kind === 'spike_trap') continue;
+        if (
+          prop.kind === 'spike_trap' ||
+          prop.kind === 'flame_jet' ||
+          prop.kind === 'poison_vent' ||
+          prop.kind === 'arcane_snare'
+        ) {
+          continue;
+        }
         const isToggleableChest = prop.kind === 'chest' || prop.kind === 'relic_chest';
         if (prop.opened && !isToggleableChest) continue;
         const dist = Math.hypot(prop.x - p.x, prop.y - p.y);
@@ -4355,7 +4794,7 @@ export class GameRoom {
           const spawned = this.spawnProjectile({
             ownerType: 'player',
             ownerId: p.id,
-            style: 'arcane',
+            style: 'astral_nova',
             damageCategory: 'arcane',
             x: p.x + Math.cos(ang) * 14,
             y: p.y + Math.sin(ang) * 14,
@@ -4366,6 +4805,7 @@ export class GameRoom {
             damage: baseDmg,
             pierce: 2,
             ttlMs: 450,
+            weaponId: p.equippedWeapon ?? undefined,
           });
           this.tacticalProjIds.add(spawned.id);
         }
@@ -5489,6 +5929,7 @@ export class GameRoom {
       if (p.starRiftCooldownMs && p.starRiftCooldownMs > 0) {
         p.starRiftCooldownMs = Math.max(0, p.starRiftCooldownMs - dtMs);
       }
+      pr.attackBufferMs = Math.max(0, pr.attackBufferMs - dtMs);
       p.attackAnimMs = Math.max(0, p.attackAnimMs - dtMs);
       p.hasteMs = Math.max(0, p.hasteMs - dtMs);
       p.slowedMs = Math.max(0, (p.slowedMs || 0) - dtMs);
@@ -5497,6 +5938,7 @@ export class GameRoom {
       p.spawnProtectionMs = Math.max(0, (p.spawnProtectionMs || 0) - dtMs);
 
       if (p.downed) {
+        pr.attackBufferMs = 0;
         if (p.disintegrationState?.active) {
           this.stopDisintegrationChannel(p.id);
         }
@@ -5675,6 +6117,11 @@ export class GameRoom {
         if (p.vx !== 0 || p.vy !== 0) {
           this.moveWithCollision(p, p.vx * dtSec, p.vy * dtSec, 9);
         }
+        if (pr.backstepMs > 0) {
+          const backVel = this.stepPlayerBackstep(pr, dtMs, dtSec);
+          p.vx += backVel.vx;
+          p.vy += backVel.vy;
+        }
       }
 
       if (activePassive === 'momentum') {
@@ -5802,7 +6249,8 @@ export class GameRoom {
         if (pr.eclipseHoldActive || pr.pendingEclipseReleaseMs !== null || (p.eclipseChargeRatio || 0) > 0) {
           this.clearEclipseCharge(pr);
         }
-        if (pr.input.attack && (pr.attackCooldownMs <= 0 || p.noCooldownMode)) {
+        if ((pr.input.attack || pr.attackBufferMs > 0) && (pr.attackCooldownMs <= 0 || p.noCooldownMode)) {
+          pr.attackBufferMs = 0;
           pr.attackCooldownMs = p.noCooldownMode
             ? 0
             : computePlayerAttackCooldownMs(p, activeWeaponDef);
@@ -5921,6 +6369,11 @@ export class GameRoom {
         meta.bleedMultiplier = null;
       }
 
+      if (meta.mobKnockbackMs > 0 && enemy.hp > 0) {
+        this.stepEnemyKnockback(enemy, meta, dtMs, dtSec);
+        continue;
+      }
+
       if (enemy.stunnedMs > 0 || enemy.frozenMs > 0) {
         if (enemy.charging || (enemy.chargeWindupMs || 0) > 0 || enemy.chargeAngle !== undefined) {
           this.clearEnemyChargeState(enemy);
@@ -5934,7 +6387,6 @@ export class GameRoom {
       let nearestDist = Infinity;
       let enemyRoom: ReturnType<GameRoom['findRoomContaining']> = undefined;
       if (alivePlayersWithRoom.length > 0) {
-        let nearestDistSq = Infinity;
         enemyRoom = this.findRoomContaining(enemy.x, enemy.y);
         const enemyRoomId = enemyRoom?.id;
         const isBoss = enemy.kind === 'boss';
@@ -5944,35 +6396,87 @@ export class GameRoom {
           enemy.kind === 'hymn_phantom' ||
           enemy.kind === 'veiled_heretic' ||
           enemy.kind === 'astral_sentinel';
-        const isAlerted = enemy.markedMs > 0 || enemy.hp < enemy.maxHp;
+        const isAlerted =
+          enemy.markedMs > 0 || enemy.hp < enemy.maxHp || meta.mobAlertUntilMs > this.simTimeMs;
+
+        const detectedCandidates: Array<{ state: PlayerState; dist: number; los: boolean }> = [];
+        let closestDistSq = Infinity;
+        let closestPlayer: PlayerState | null = null;
 
         for (let pIdx = 0; pIdx < alivePlayersWithRoom.length; pIdx++) {
           const pInfo = alivePlayersWithRoom[pIdx];
           const pState = pInfo.state;
           const inSameRoom = enemyRoomId !== undefined && pInfo.roomId === enemyRoomId;
 
-          let maxDetectDist = isBoss ? 380 : inSameRoom ? (isRanged ? 265 : 240) : 140;
-          if (isAlerted) maxDetectDist += 65;
+          let maxDetectDist = isBoss ? 380 : inSameRoom ? (isRanged ? 220 : 180) : 155;
+          if (isAlerted) maxDetectDist += 75;
 
           const dxP = pState.x - enemy.x;
           const dyP = pState.y - enemy.y;
           const distSq = dxP * dxP + dyP * dyP;
 
-          // Skip if outside detection range or farther than current nearest
-          if (distSq > maxDetectDist * maxDetectDist || distSq >= nearestDistSq) continue;
+          if (distSq > maxDetectDist * maxDetectDist) continue;
 
-          // If not in the same room, line of sight is strictly required (cannot detect through solid walls)
-          if (!inSameRoom && !isBoss && !isAlerted) {
-            if (!this.hasLineOfSight(enemy.x, enemy.y, pState.x, pState.y)) {
-              continue;
-            }
+          const los = this.hasLineOfSight(enemy.x, enemy.y, pState.x, pState.y);
+          if (!inSameRoom && !isBoss && !isAlerted && !los) {
+            continue;
           }
 
-          nearestDistSq = distSq;
-          nearest = pState;
+          const dist = Math.sqrt(distSq);
+          detectedCandidates.push({ state: pState, dist, los });
+          if (distSq < closestDistSq) {
+            closestDistSq = distSq;
+            closestPlayer = pState;
+          }
         }
-        if (nearest) {
-          nearestDist = Math.sqrt(nearestDistSq);
+
+        if (detectedCandidates.length === 1) {
+          nearest = detectedCandidates[0].state;
+          nearestDist = detectedCandidates[0].dist;
+          meta.mobTargetId = nearest.id;
+        } else if (detectedCandidates.length > 1) {
+          if (isBoss) {
+            nearest = closestPlayer;
+            nearestDist = Math.sqrt(closestDistSq);
+          } else {
+            const current = detectedCandidates.find((c) => c.state.id === meta.mobTargetId);
+            const hasMuchCloserThreat =
+              current &&
+              closestPlayer &&
+              closestPlayer.id !== current.state.id &&
+              Math.sqrt(closestDistSq) < current.dist * 0.7;
+            if (
+              current &&
+              current.los &&
+              !hasMuchCloserThreat &&
+              this.simTimeMs - meta.mobTargetSwitchAtMs < 450
+            ) {
+              nearest = current.state;
+              nearestDist = current.dist;
+            } else {
+              let bestScore = -Infinity;
+              let bestCand = detectedCandidates[0];
+              for (const cand of detectedCandidates) {
+                const c = cand.state;
+                const hpMissing = 1 - c.hp / Math.max(1, c.maxHp);
+                let score = 120 - cand.dist * 0.45;
+                if (cand.los) score += 32;
+                score += hpMissing * 40;
+                if (c.disintegrationState?.active || c.spellCastState) score += 26;
+                if (c.heroClass === 'cleric' || c.heroClass === 'arcanist') score += 12;
+                if (score > bestScore) {
+                  bestScore = score;
+                  bestCand = cand;
+                }
+              }
+              if (bestCand.state.id !== meta.mobTargetId) {
+                meta.mobTargetSwitchAtMs = this.simTimeMs;
+              }
+              meta.mobTargetId = bestCand.state.id;
+              nearest = bestCand.state;
+              nearestDist = bestCand.dist;
+            }
+          }
         }
       }
 
@@ -5996,40 +6500,46 @@ export class GameRoom {
       const directAngle = Math.atan2(dy, dx);
       const angle = directAngle;
 
-      // Smart obstacle steering: If moving directly toward target hits a wall/corner,
-      // steer 38° to the side so the enemy glides smoothly around doorframes & pillars
-      let moveAngle = directAngle;
-      const stepProbe = enemy.radius + 6;
-      if (this.collidesCircle(enemy.x + Math.cos(directAngle) * stepProbe, enemy.y + Math.sin(directAngle) * stepProbe, enemy.radius - 2)) {
-        const leftAng = directAngle + 0.65;
-        const rightAng = directAngle - 0.65;
-        const leftClear = !this.collidesCircle(enemy.x + Math.cos(leftAng) * stepProbe, enemy.y + Math.sin(leftAng) * stepProbe, enemy.radius - 2);
-        const rightClear = !this.collidesCircle(enemy.x + Math.cos(rightAng) * stepProbe, enemy.y + Math.sin(rightAng) * stepProbe, enemy.radius - 2);
-        if (leftClear && !rightClear) {
-          moveAngle = leftAng;
-        } else if (rightClear && !leftClear) {
-          moveAngle = rightAng;
-        } else if (leftClear && rightClear) {
-          moveAngle = (enemy.id.charCodeAt(0) % 2 === 0) ? leftAng : rightAng;
+      // Alert nearby packmates in the same room when engaging a hero
+      if (enemy.kind !== 'boss' && enemyRoom) {
+        for (let aIdx = 0; aIdx < this.enemies.length; aIdx++) {
+          const ally = this.enemies[aIdx];
+          if (ally === enemy || ally.hp <= 0 || ally.kind === 'boss') continue;
+          if (ally.roomId === enemyRoom.id) {
+            const allyMeta = this.getEnemyMeta(ally);
+            if (allyMeta.mobAlertUntilMs < this.simTimeMs + 1500) {
+              allyMeta.mobAlertUntilMs = this.simTimeMs + 3500;
+            }
+          }
         }
       }
 
       // Soft crowd separation: nudge away from other nearby enemies so they don't jam in doorways
-      for (let oIdx = eIdx - 1; oIdx >= Math.max(0, eIdx - 6); oIdx--) {
-        const other = this.enemies[oIdx];
-        if (other.hp <= 0) continue;
-        const edx = enemy.x - other.x;
-        const edy = enemy.y - other.y;
-        const minDist = enemy.radius + other.radius + 2;
-        const distSq = edx * edx + edy * edy;
-        if (distSq > 0 && distSq < minDist * minDist) {
-          const dist = Math.sqrt(distSq);
-          const push = (minDist - dist) * 0.4;
-          const nx = (edx / dist) * push;
-          const ny = (edy / dist) * push;
-          if (!this.collidesCircle(enemy.x + nx, enemy.y + ny, enemy.radius - 2)) {
-            enemy.x += nx;
-            enemy.y += ny;
+      // (paused while enemies are tightly clumped inside a whirlwind or blackhole vortex)
+      const inVortexPull =
+        enemy.slowedMs > 0 &&
+        this.zones.some(
+          (z) =>
+            (z.kind === 'cyclone_break' || z.kind === 'singularity') &&
+            Math.hypot(enemy.x - z.x, enemy.y - z.y) <= z.radius + 45
+        );
+      if (!inVortexPull) {
+        for (let oIdx = eIdx - 1; oIdx >= Math.max(0, eIdx - 6); oIdx--) {
+          const other = this.enemies[oIdx];
+          if (other.hp <= 0) continue;
+          const edx = enemy.x - other.x;
+          const edy = enemy.y - other.y;
+          const minDist = enemy.radius + other.radius + 2;
+          const distSq = edx * edx + edy * edy;
+          if (distSq > 0 && distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq);
+            const push = (minDist - dist) * 0.4;
+            const nx = (edx / dist) * push;
+            const ny = (edy / dist) * push;
+            if (!this.collidesCircle(enemy.x + nx, enemy.y + ny, enemy.radius - 2)) {
+              enemy.x += nx;
+              enemy.y += ny;
+            }
           }
         }
       }
@@ -6040,7 +6550,7 @@ export class GameRoom {
       }
 
       if (enemy.kind === 'slime') {
-        // Mire Slime: Acidic Pounce lunge + caustic pool hazard + toxic slow
+        // Mire Slime: Predictive Acidic Pounce lunge + caustic pool hazard + toxic slow
         const inCharge = this.stepMobCharge(
           enemy,
           265 * mobMoveMult,
@@ -6076,18 +6586,12 @@ export class GameRoom {
             nearestDist <= 155 &&
             this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
           ) {
-            this.startMobCharge(enemy, directAngle, 320, 250);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, 265, 0.45);
+            this.startMobCharge(enemy, leadAngle, 320, 250);
             enemy.abilityCdMs = Math.round(3200 * eliteCdMult);
           } else {
             const spd = 96 * mobMoveMult;
-            if (nearestDist > enemy.radius + 13) {
-              enemy.vx = Math.cos(moveAngle) * spd;
-              enemy.vy = Math.sin(moveAngle) * spd;
-              this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
-            } else {
-              enemy.vx = 0;
-              enemy.vy = 0;
-            }
+            this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 13, 0.22, dtSec);
             if (nearestDist <= enemy.radius + 22 && enemy.windupMs <= 0) {
               this.damagePlayer(nearest, this.computeEnemyDamage(13, enemy), 'poison');
               nearest.slowedMs = Math.max(nearest.slowedMs || 0, 1000);
@@ -6096,7 +6600,7 @@ export class GameRoom {
           }
         }
       } else if (enemy.kind === 'goblin') {
-        // Grimalkin Raider: Agile flanker with curved approach and telegraphed dagger lunge
+        // Grimalkin Raider: Projectile-dodging flanker with predictive dagger lunge
         const inCharge = this.stepMobCharge(
           enemy,
           310 * mobMoveMult,
@@ -6110,62 +6614,49 @@ export class GameRoom {
           }
         );
         if (!inCharge) {
-          if (
-            enemy.windupMs <= 0 &&
-            (enemy.abilityCdMs ?? 0) <= 0 &&
-            nearestDist >= 56 &&
-            nearestDist <= 150 &&
-            this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
-          ) {
-            this.startMobCharge(enemy, directAngle, 250, 210);
-            enemy.abilityCdMs = Math.round(2900 * eliteCdMult);
-          } else {
-            const spd = 142 * mobMoveMult;
-            const flankBias = enemy.windupMs <= 0 && nearestDist > 68 ? meta.mobStrafeDir * 0.36 : 0;
-            const flankAngle = moveAngle + flankBias;
-            if (nearestDist > enemy.radius + 13) {
-              enemy.vx = Math.cos(flankAngle) * spd;
-              enemy.vy = Math.sin(flankAngle) * spd;
-              this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+          const spd = 136 * mobMoveMult;
+          if (!this.tryMobProjectileDodge(enemy, meta, dtMs, dtSec, spd, nearest)) {
+            if (
+              enemy.windupMs <= 0 &&
+              (enemy.abilityCdMs ?? 0) <= 0 &&
+              nearestDist >= 56 &&
+              nearestDist <= 155 &&
+              this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
+            ) {
+              const leadAngle = this.aimAngleWithLead(enemy, nearest, 310, 0.55);
+              this.startMobCharge(enemy, leadAngle, 250, 210);
+              enemy.abilityCdMs = Math.round(2800 * eliteCdMult);
             } else {
-              enemy.vx = 0;
-              enemy.vy = 0;
-            }
-            if (nearestDist <= enemy.radius + 22 && enemy.windupMs <= 0) {
-              this.damagePlayer(nearest, this.computeEnemyDamage(15, enemy), 'physical');
-              enemy.windupMs = Math.round(720 * eliteCdMult);
+              this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 13, 0.26, dtSec);
+              if (nearestDist <= enemy.radius + 22 && enemy.windupMs <= 0) {
+                this.damagePlayer(nearest, this.computeEnemyDamage(15, enemy), 'physical');
+                enemy.windupMs = Math.round(700 * eliteCdMult);
+              }
             }
           }
         }
       } else if (enemy.kind === 'knight') {
-        // Dread Halberdier: Raises bastion Shield Wall while advancing, unleashes Halberd Cleave + Crescent Shockwave
-        if ((enemy.abilityCdMs ?? 0) <= 0 && nearestDist <= 175 && (enemy.shieldWallMs || 0) <= 0) {
+        // Dread Halberdier: Raises bastion Shield Wall while advancing, flanks in packs & cleaves
+        if ((enemy.abilityCdMs ?? 0) <= 0 && nearestDist <= 185 && (enemy.shieldWallMs || 0) <= 0) {
           enemy.shieldWallMs = 1500;
-          enemy.abilityCdMs = Math.round(4500 * eliteCdMult);
+          enemy.abilityCdMs = Math.round(4400 * eliteCdMult);
           this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SHIELD WALL', '#94A3B8', 2500);
         }
-        const spd = (enemy.shieldWallMs || 0) > 0 ? 112 * mobMoveMult : 104 * mobMoveMult;
-        if (nearestDist > enemy.radius + 15) {
-          enemy.vx = Math.cos(moveAngle) * spd;
-          enemy.vy = Math.sin(moveAngle) * spd;
-          this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
-        } else {
-          enemy.vx = 0;
-          enemy.vy = 0;
-        }
+        const spd = (enemy.shieldWallMs || 0) > 0 ? 114 * mobMoveMult : 106 * mobMoveMult;
+        this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 15, 0.30, dtSec);
         if (nearestDist <= enemy.radius + 26 && enemy.windupMs <= 0) {
           this.damagePlayer(nearest, this.computeEnemyDamage(22, enemy), 'physical');
           this.applyPlayerStatus(nearest, 'guard_broken', 1800);
-          // Crescent halberd shockwave slash
+          const leadAngle = this.aimAngleWithLead(enemy, nearest, 215, 0.45);
           this.spawnProjectile({
             ownerType: 'enemy',
             ownerId: enemy.id,
             style: 'slash',
             x: enemy.x,
             y: enemy.y,
-            vx: Math.cos(angle) * 215,
-            vy: Math.sin(angle) * 215,
-            angle,
+            vx: Math.cos(leadAngle) * 215,
+            vy: Math.sin(leadAngle) * 215,
+            angle: leadAngle,
             radius: 8,
             damage: this.computeEnemyDamage(16, enemy, { skipPoison: true }),
             pierce: 1,
@@ -6174,7 +6665,7 @@ export class GameRoom {
           enemy.windupMs = Math.round(920 * eliteCdMult);
         }
       } else if (enemy.kind === 'shadow_stalker') {
-        // Abyssal Stalker: True shadow-step ambush dash + voidmark pressure
+        // Abyssal Stalker: Evasive shadow-step flanker with predictive ambush dash & voidmark pressure
         const inCharge = this.stepMobCharge(
           enemy,
           365 * mobMoveMult,
@@ -6189,45 +6680,41 @@ export class GameRoom {
           }
         );
         if (!inCharge) {
-          if (
-            enemy.windupMs <= 0 &&
-            (enemy.abilityCdMs ?? 0) <= 0 &&
-            nearestDist >= 58 &&
-            nearestDist <= 190 &&
-            this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
-          ) {
-            this.startMobCharge(enemy, directAngle, 260, 230);
-            enemy.abilityCdMs = Math.round(3300 * eliteCdMult);
-            this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SHADOW LUNGE!', '#C084FC', 1800);
-          } else {
-            const spd = 152 * mobMoveMult;
-            if (nearestDist > enemy.radius + 14) {
-              enemy.vx = Math.cos(moveAngle) * spd;
-              enemy.vy = Math.sin(moveAngle) * spd;
-              this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+          const spd = 154 * mobMoveMult;
+          if (!this.tryMobProjectileDodge(enemy, meta, dtMs, dtSec, spd, nearest)) {
+            if (
+              enemy.windupMs <= 0 &&
+              (enemy.abilityCdMs ?? 0) <= 0 &&
+              nearestDist >= 58 &&
+              nearestDist <= 195 &&
+              this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
+            ) {
+              const leadAngle = this.aimAngleWithLead(enemy, nearest, 365, 0.55);
+              this.startMobCharge(enemy, leadAngle, 260, 230);
+              enemy.abilityCdMs = Math.round(3200 * eliteCdMult);
+              this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SHADOW LUNGE!', '#C084FC', 1800);
             } else {
-              enemy.vx = 0;
-              enemy.vy = 0;
-            }
-            if (nearestDist <= enemy.radius + 24 && enemy.windupMs <= 0) {
-              this.damagePlayer(nearest, this.computeEnemyDamage(23, enemy), 'physical');
-              nearest.hasteMs = Math.min(nearest.hasteMs, 0);
-              nearest.slowedMs = Math.max(nearest.slowedMs || 0, 1200);
-              enemy.windupMs = Math.round(720 * eliteCdMult);
+              this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 14, 0.48, dtSec);
+              if (nearestDist <= enemy.radius + 24 && enemy.windupMs <= 0) {
+                this.damagePlayer(nearest, this.computeEnemyDamage(23, enemy), 'physical');
+                nearest.hasteMs = Math.min(nearest.hasteMs, 0);
+                nearest.slowedMs = Math.max(nearest.slowedMs || 0, 1200);
+                enemy.windupMs = Math.round(700 * eliteCdMult);
+              }
             }
           }
         }
       } else if (enemy.kind === 'astral_sentinel') {
-        // Celestial Sentinel: Strafing crystal construct firing 3-prism fans + periodic Starbeam lock-on
-        const spd = 86 * mobMoveMult;
-        this.moveSkirmishRange(enemy, meta, nearestDist, directAngle, moveAngle, spd, 130, 235, 0.72, dtSec);
+        // Celestial Sentinel: Crystal construct seeking LoS, firing 3-prism fans + predictive Starbeam
+        const spd = 88 * mobMoveMult;
+        this.moveSkirmishRange(enemy, meta, nearest, nearestDist, directAngle, spd, 130, 235, 0.72, dtSec);
 
         if (enemy.windupMs <= 0) {
           if (enemy.silencedMs > 0) {
             this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
             enemy.windupMs = 1100;
-          } else {
-            const leadAngle = this.aimAngleWithLead(enemy, nearest, 255, 0.45);
+          } else if (this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, 255, 0.52);
             const projDmg = this.computeEnemyDamage(19, enemy, { skipPoison: true });
             for (let k = -1; k <= 1; k++) {
               const a = leadAngle + k * 0.20;
@@ -6247,35 +6734,36 @@ export class GameRoom {
               });
             }
             if ((enemy.abilityCdMs ?? 0) <= 0 && !this.isTavern && !this.isOpenWorld) {
+              const beamPt = this.predictTargetPosition(nearest, 0.45, enemyRoom);
               this.zones.push({
                 id: this.nextId('zone'),
                 kind: 'starlight_beam',
-                x: nearest.x,
-                y: nearest.y,
+                x: beamPt.x,
+                y: beamPt.y,
                 radius: 42,
                 ttlMs: 1100,
                 maxTtlMs: 1100,
                 ownerId: enemy.id,
                 damage: this.computeEnemyDamage(22, enemy),
               });
-              enemy.abilityCdMs = Math.round(4200 * eliteCdMult);
+              enemy.abilityCdMs = Math.round(4000 * eliteCdMult);
             }
-            enemy.windupMs = Math.round(1500 * eliteCdMult);
+            enemy.windupMs = Math.round(1450 * eliteCdMult);
           }
         }
       } else if (enemy.kind === 'skeleton') {
-        // Bone Marksman: Kiting archer with predictive aim and every-3rd-shot triple bone fan
-        const spd = 96 * mobMoveMult;
-        this.moveSkirmishRange(enemy, meta, nearestDist, directAngle, moveAngle, spd, 118, 215, 0.30, dtSec);
+        // Bone Marksman: Kiting archer seeking LoS + predictive aim & 3-bone fan volley
+        const spd = 86 * mobMoveMult;
+        this.moveSkirmishRange(enemy, meta, nearest, nearestDist, directAngle, spd, 120, 215, 0.32, dtSec);
 
         if (enemy.windupMs <= 0) {
           if (enemy.silencedMs > 0) {
             this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
             enemy.windupMs = 1050;
-          } else {
+          } else if (this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
             meta.mobShotCounter = (meta.mobShotCounter + 1) % 3;
             const projSpd = 275;
-            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.45);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.52);
             const projDmg = this.computeEnemyDamage(15, enemy, { skipPoison: true });
             const isFanVolley = meta.mobShotCounter === 0;
             const offsets = isFanVolley ? [-0.19, 0, 0.19] : [0];
@@ -6296,21 +6784,21 @@ export class GameRoom {
                 ttlMs: 1750,
               });
             }
-            enemy.windupMs = Math.round((isFanVolley ? 1550 : 1220) * eliteCdMult);
+            enemy.windupMs = Math.round((isFanVolley ? 1500 : 1180) * eliteCdMult);
           }
         }
       } else if (enemy.kind === 'cultist') {
-        // Void Acolyte: Strafes at range, fires 3-orb void fans, and casts telegraphed Void Sigils
-        const spd = 92 * mobMoveMult;
-        this.moveSkirmishRange(enemy, meta, nearestDist, directAngle, moveAngle, spd, 125, 220, 0.65, dtSec);
+        // Void Acolyte: Kiter seeking LoS, firing 3-orb fans + predictive Void Sigils
+        const spd = 94 * mobMoveMult;
+        this.moveSkirmishRange(enemy, meta, nearest, nearestDist, directAngle, spd, 125, 220, 0.65, dtSec);
 
         if (enemy.windupMs <= 0) {
           if (enemy.silencedMs > 0) {
             this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
             enemy.windupMs = 1100;
-          } else {
+          } else if (this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
             const projSpd = 225;
-            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.38);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.48);
             const projDmg = this.computeEnemyDamage(16, enemy, { skipPoison: true });
             for (let k = -1; k <= 1; k++) {
               const a = leadAngle + k * 0.23;
@@ -6330,34 +6818,37 @@ export class GameRoom {
               });
             }
             if ((enemy.abilityCdMs ?? 0) <= 0 && !this.isTavern && !this.isOpenWorld) {
+              const sigilPt = this.predictTargetPosition(nearest, 0.45, enemyRoom);
               this.zones.push({
                 id: this.nextId('zone'),
                 kind: 'void_sigil',
-                x: nearest.x,
-                y: nearest.y,
+                x: sigilPt.x,
+                y: sigilPt.y,
                 radius: 42,
                 ttlMs: 1100,
                 maxTtlMs: 1100,
                 ownerId: enemy.id,
                 damage: this.computeEnemyDamage(18, enemy),
               });
-              enemy.abilityCdMs = Math.round(4300 * eliteCdMult);
+              enemy.abilityCdMs = Math.round(4100 * eliteCdMult);
             }
-            enemy.windupMs = Math.round(1650 * eliteCdMult);
+            enemy.windupMs = Math.round(1600 * eliteCdMult);
           }
         }
       } else if (enemy.kind === 'hymn_phantom') {
-        // Hymn Phantom: Glides smoothly at mid-range, looses 3-note Choral Wail + periodic Lament Ring
-        const spd = 104 * mobMoveMult;
-        this.moveSkirmishRange(enemy, meta, nearestDist, directAngle, moveAngle, spd, 125, 225, 0.78, dtSec);
+        // Hymn Phantom: Evasive wraith seeking LoS, firing 3-note Choral Wail + predictive Lament Ring
+        const spd = 106 * mobMoveMult;
+        if (!this.tryMobProjectileDodge(enemy, meta, dtMs, dtSec, spd, nearest)) {
+          this.moveSkirmishRange(enemy, meta, nearest, nearestDist, directAngle, spd, 125, 225, 0.78, dtSec);
+        }
 
         if (enemy.windupMs <= 0) {
           if (enemy.silencedMs > 0) {
             this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
             enemy.windupMs = 1100;
-          } else {
+          } else if (this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
             const projSpd = 245;
-            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.42);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.50);
             const projDmg = this.computeEnemyDamage(18, enemy, { skipPoison: true });
             for (let k = -1; k <= 1; k++) {
               const a = leadAngle + k * 0.17;
@@ -6377,35 +6868,29 @@ export class GameRoom {
               });
             }
             if ((enemy.abilityCdMs ?? 0) <= 0 && !this.isTavern && !this.isOpenWorld) {
+              const lamentPt = this.predictTargetPosition(nearest, 0.45, enemyRoom);
               this.zones.push({
                 id: this.nextId('zone'),
                 kind: 'lament_mark',
-                x: nearest.x,
-                y: nearest.y,
+                x: lamentPt.x,
+                y: lamentPt.y,
                 radius: 42,
                 ttlMs: 1150,
                 maxTtlMs: 1150,
                 ownerId: enemy.id,
                 damage: this.computeEnemyDamage(20, enemy),
               });
-              enemy.abilityCdMs = Math.round(4600 * eliteCdMult);
+              enemy.abilityCdMs = Math.round(4400 * eliteCdMult);
             }
             this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'CHORAL WAIL', '#C084FC', 2500);
-            enemy.windupMs = Math.round(1480 * eliteCdMult);
+            enemy.windupMs = Math.round(1450 * eliteCdMult);
           }
         }
       } else if (enemy.kind === 'relic_golem') {
-        // Relic Golem: Heavy juggernaut with Seismic Slam tremor rings + 8-way rock shrapnel
-        const spd = 84 * mobMoveMult;
-        if (nearestDist > enemy.radius + 14) {
-          enemy.vx = Math.cos(moveAngle) * spd;
-          enemy.vy = Math.sin(moveAngle) * spd;
-          this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
-        } else {
-          enemy.vx = 0;
-          enemy.vy = 0;
-        }
-        if ((enemy.abilityCdMs ?? 0) <= 0 && nearestDist <= 95 && !this.isTavern && !this.isOpenWorld) {
+        // Relic Golem: Heavy juggernaut with Seismic Slam tremor rings, 8-way shrapnel & aimed stone hurl if kited
+        const spd = 86 * mobMoveMult;
+        this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 14, 0.24, dtSec);
+        if ((enemy.abilityCdMs ?? 0) <= 0 && nearestDist <= 105 && !this.isTavern && !this.isOpenWorld) {
           this.zones.push({
             id: this.nextId('zone'),
             kind: 'seismic_ring',
@@ -6417,7 +6902,7 @@ export class GameRoom {
             ownerId: enemy.id,
             damage: this.computeEnemyDamage(24, enemy),
           });
-          enemy.abilityCdMs = Math.round(4100 * eliteCdMult);
+          enemy.abilityCdMs = Math.round(4000 * eliteCdMult);
           this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'QUAKE!', '#F59E0B', 2200);
         }
         if (nearestDist <= enemy.radius + 28 && enemy.windupMs <= 0) {
@@ -6442,19 +6927,43 @@ export class GameRoom {
             });
           }
           enemy.windupMs = Math.round(1450 * eliteCdMult);
+        } else if (
+          nearestDist > 110 &&
+          nearestDist <= 220 &&
+          enemy.windupMs <= 0 &&
+          this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
+        ) {
+          const leadAngle = this.aimAngleWithLead(enemy, nearest, 220, 0.45);
+          this.spawnProjectile({
+            ownerType: 'enemy',
+            ownerId: enemy.id,
+            style: 'slash',
+            x: enemy.x,
+            y: enemy.y,
+            vx: Math.cos(leadAngle) * 220,
+            vy: Math.sin(leadAngle) * 220,
+            angle: leadAngle,
+            radius: 8,
+            damage: this.computeEnemyDamage(18, enemy, { skipPoison: true }),
+            pierce: 1,
+            ttlMs: 1100,
+          });
+          enemy.windupMs = Math.round(1650 * eliteCdMult);
         }
       } else if (enemy.kind === 'veiled_heretic') {
-        // Veiled Heretic: Kiting hex-caster with 3-bolt void fan + Silence Seal hazard
-        const spd = 94 * mobMoveMult;
-        this.moveSkirmishRange(enemy, meta, nearestDist, directAngle, moveAngle, spd, 132, 230, 0.72, dtSec);
+        // Veiled Heretic: Evasive hex-caster seeking LoS with 3-bolt void fan + predictive Silence Seal
+        const spd = 96 * mobMoveMult;
+        if (!this.tryMobProjectileDodge(enemy, meta, dtMs, dtSec, spd, nearest)) {
+          this.moveSkirmishRange(enemy, meta, nearest, nearestDist, directAngle, spd, 132, 230, 0.72, dtSec);
+        }
 
         if (enemy.windupMs <= 0) {
           if (enemy.silencedMs > 0) {
             this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
             enemy.windupMs = 1100;
-          } else {
+          } else if (this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
             const projSpd = 240;
-            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.45);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, projSpd, 0.52);
             const projDmg = this.computeEnemyDamage(20, enemy, { skipPoison: true });
             for (let k = -1; k <= 1; k++) {
               const a = leadAngle + k * 0.21;
@@ -6474,25 +6983,26 @@ export class GameRoom {
               });
             }
             if ((enemy.abilityCdMs ?? 0) <= 0 && !this.isTavern && !this.isOpenWorld) {
+              const sealPt = this.predictTargetPosition(nearest, 0.48, enemyRoom);
               this.zones.push({
                 id: this.nextId('zone'),
                 kind: 'silence_seal',
-                x: nearest.x,
-                y: nearest.y,
+                x: sealPt.x,
+                y: sealPt.y,
                 radius: 44,
                 ttlMs: 1150,
                 maxTtlMs: 1150,
                 ownerId: enemy.id,
                 damage: this.computeEnemyDamage(20, enemy),
               });
-              enemy.abilityCdMs = Math.round(4500 * eliteCdMult);
+              enemy.abilityCdMs = Math.round(4300 * eliteCdMult);
             }
             this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'CORRUPTED SCRIPTURE', '#A855F7', 2500);
-            enemy.windupMs = Math.round(1580 * eliteCdMult);
+            enemy.windupMs = Math.round(1540 * eliteCdMult);
           }
         }
       } else if (enemy.kind === 'celestial_arbiter') {
-        // Celestial Arbiter: Swift radiant judge with Solar Thrust Dash + Judgement Cleave + Starlight Rays
+        // Celestial Arbiter: Evasive radiant judge with predictive Solar Thrust + Judgement + Solar Rays
         const inCharge = this.stepMobCharge(
           enemy,
           335 * mobMoveMult,
@@ -6506,62 +7016,58 @@ export class GameRoom {
           }
         );
         if (!inCharge) {
-          if (
-            enemy.windupMs <= 0 &&
-            (enemy.abilityCdMs ?? 0) <= 0 &&
-            nearestDist >= 72 &&
-            nearestDist <= 190 &&
-            this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
-          ) {
-            this.startMobCharge(enemy, directAngle, 280, 235);
-            enemy.abilityCdMs = Math.round(3500 * eliteCdMult);
-            this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SOLAR THRUST', '#FBBF24', 2000);
-          } else {
-            const spd = 124 * mobMoveMult;
-            if (nearestDist > enemy.radius + 16) {
-              enemy.vx = Math.cos(moveAngle) * spd;
-              enemy.vy = Math.sin(moveAngle) * spd;
-              this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
+          const spd = 126 * mobMoveMult;
+          if (!this.tryMobProjectileDodge(enemy, meta, dtMs, dtSec, spd, nearest)) {
+            if (
+              enemy.windupMs <= 0 &&
+              (enemy.abilityCdMs ?? 0) <= 0 &&
+              nearestDist >= 72 &&
+              nearestDist <= 195 &&
+              this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
+            ) {
+              const leadAngle = this.aimAngleWithLead(enemy, nearest, 335, 0.52);
+              this.startMobCharge(enemy, leadAngle, 280, 235);
+              enemy.abilityCdMs = Math.round(3400 * eliteCdMult);
+              this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SOLAR THRUST', '#FBBF24', 2000);
             } else {
-              enemy.vx = 0;
-              enemy.vy = 0;
-            }
+              this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 16, 0.36, dtSec);
 
-            if (enemy.windupMs <= 0) {
-              if (nearestDist <= enemy.radius + 26) {
-                this.damagePlayer(nearest, this.computeEnemyDamage(25, enemy), 'divine');
-                this.applyPlayerStatus(nearest, 'impaled', 2000);
-                this.emitEvent('status', nearest.x, nearest.y - 14, 'JUDGEMENT!', '#FDE047');
-                enemy.windupMs = Math.round(920 * eliteCdMult);
-              } else if (nearestDist <= 240) {
-                if (enemy.silencedMs > 0) {
-                  this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
-                  enemy.windupMs = 1100;
-                } else {
-                  const leadAngle = this.aimAngleWithLead(enemy, nearest, 330, 0.4);
-                  this.spawnProjectile({
-                    ownerType: 'enemy',
-                    ownerId: enemy.id,
-                    style: 'radiant',
-                    x: enemy.x,
-                    y: enemy.y,
-                    vx: Math.cos(leadAngle) * 330,
-                    vy: Math.sin(leadAngle) * 330,
-                    angle: leadAngle,
-                    radius: 8,
-                    damage: this.computeEnemyDamage(22, enemy, { skipPoison: true }),
-                    pierce: 1,
-                    ttlMs: 1650,
-                  });
-                  this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SOLAR RAY', '#FBBF24', 2200);
-                  enemy.windupMs = Math.round(1180 * eliteCdMult);
+              if (enemy.windupMs <= 0) {
+                if (nearestDist <= enemy.radius + 26) {
+                  this.damagePlayer(nearest, this.computeEnemyDamage(25, enemy), 'divine');
+                  this.applyPlayerStatus(nearest, 'impaled', 2000);
+                  this.emitEvent('status', nearest.x, nearest.y - 14, 'JUDGEMENT!', '#FDE047');
+                  enemy.windupMs = Math.round(920 * eliteCdMult);
+                } else if (nearestDist <= 240 && this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)) {
+                  if (enemy.silencedMs > 0) {
+                    this.emitEvent('status', enemy.x, enemy.y - enemy.radius - 12, '[SILENCED]', '#C084FC');
+                    enemy.windupMs = 1100;
+                  } else {
+                    const leadAngle = this.aimAngleWithLead(enemy, nearest, 330, 0.50);
+                    this.spawnProjectile({
+                      ownerType: 'enemy',
+                      ownerId: enemy.id,
+                      style: 'radiant',
+                      x: enemy.x,
+                      y: enemy.y,
+                      vx: Math.cos(leadAngle) * 330,
+                      vy: Math.sin(leadAngle) * 330,
+                      angle: leadAngle,
+                      radius: 8,
+                      damage: this.computeEnemyDamage(22, enemy, { skipPoison: true }),
+                      pierce: 1,
+                      ttlMs: 1650,
+                    });
+                    this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SOLAR RAY', '#FBBF24', 2200);
+                    enemy.windupMs = Math.round(1150 * eliteCdMult);
+                  }
                 }
               }
             }
           }
         }
       } else if (enemy.kind === 'warden_enforcer') {
-        // Warden Enforcer: Bastion juggernaut with Shield Bash Rush, Shield Wall, and 3-way Halberd Arc
+        // Warden Enforcer: Bastion juggernaut with predictive Shield Bash Rush, Shield Wall, and 3-way Halberd Arc
         const inCharge = this.stepMobCharge(
           enemy,
           295 * mobMoveMult,
@@ -6579,31 +7085,26 @@ export class GameRoom {
             enemy.windupMs <= 0 &&
             (enemy.abilityCdMs ?? 0) <= 0 &&
             nearestDist >= 65 &&
-            nearestDist <= 175 &&
+            nearestDist <= 180 &&
             this.hasLineOfSight(enemy.x, enemy.y, nearest.x, nearest.y)
           ) {
             enemy.shieldWallMs = 1500;
-            this.startMobCharge(enemy, directAngle, 300, 235);
-            enemy.abilityCdMs = Math.round(3900 * eliteCdMult);
+            const leadAngle = this.aimAngleWithLead(enemy, nearest, 295, 0.48);
+            this.startMobCharge(enemy, leadAngle, 300, 235);
+            enemy.abilityCdMs = Math.round(3800 * eliteCdMult);
             this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'BASTION RUSH!', '#38BDF8', 2200);
           } else {
-            const spd = 104 * mobMoveMult;
-            if (nearestDist > enemy.radius + 14) {
-              enemy.vx = Math.cos(moveAngle) * spd;
-              enemy.vy = Math.sin(moveAngle) * spd;
-              this.moveWithCollision(enemy, enemy.vx * dtSec, enemy.vy * dtSec, enemy.radius - 2);
-            } else {
-              enemy.vx = 0;
-              enemy.vy = 0;
-            }
+            const spd = 106 * mobMoveMult;
+            this.moveSmartMeleeApproach(enemy, meta, nearest, nearestDist, directAngle, spd, enemy.radius + 14, 0.28, dtSec);
 
             if (nearestDist <= enemy.radius + 28 && enemy.windupMs <= 0) {
               this.damagePlayer(nearest, this.computeEnemyDamage(27, enemy), 'physical');
               this.emitEvent('status', nearest.x, nearest.y - 14, 'HALBERD CLEAVE!', '#38BDF8');
               enemy.shieldWallMs = Math.max(enemy.shieldWallMs || 0, 1200);
+              const leadAngle = this.aimAngleWithLead(enemy, nearest, 245, 0.42);
               const waveDmg = this.computeEnemyDamage(19, enemy, { skipPoison: true });
               for (let off = -0.25; off <= 0.25; off += 0.25) {
-                const a = angle + off;
+                const a = leadAngle + off;
                 this.spawnProjectile({
                   ownerType: 'enemy',
                   ownerId: enemy.id,
@@ -6755,6 +7256,19 @@ export class GameRoom {
         const latOffset = (proj.helixSign || 1) * amp * Math.sin(tSec * 16 + (proj.helixPhase || 0));
         proj.x = baseX - Math.sin(proj.angle) * latOffset;
         proj.y = baseY + Math.cos(proj.angle) * latOffset;
+      } else if (proj.ownerType === 'player' && proj.style === 'slash') {
+        const owner = this.players.get(proj.ownerId)?.state;
+        const carryVx = owner && !owner.downed ? owner.vx * 0.78 : 0;
+        const carryVy = owner && !owner.downed ? owner.vy * 0.78 : 0;
+        const nextX = proj.x + (proj.vx + carryVx) * dtSec;
+        const nextY = proj.y + (proj.vy + carryVy) * dtSec;
+        if (!this.isWallAtWorld(nextX, nextY)) {
+          proj.x = nextX;
+          proj.y = nextY;
+        } else {
+          proj.x += proj.vx * dtSec;
+          proj.y += proj.vy * dtSec;
+        }
       } else {
         proj.x += proj.vx * dtSec;
         proj.y += proj.vy * dtSec;
@@ -7108,6 +7622,37 @@ export class GameRoom {
                 dealtPrimary
               );
             }
+            if (
+              proj.ownerType === 'player' &&
+              dealtPrimary > 0 &&
+              enemy.hp > 0 &&
+              this.enemies.includes(enemy) &&
+              proj.style !== 'cyclone_arrow'
+            ) {
+              const isFinisherBeat = ownerPr?.state.attackComboStep === 2;
+              if (proj.style === 'slash') {
+                const kbFromX = ownerPr?.state.x ?? proj.originX ?? proj.x;
+                const kbFromY = ownerPr?.state.y ?? proj.originY ?? proj.y;
+                this.applyEnemyKnockback(
+                  enemy,
+                  kbFromX,
+                  kbFromY,
+                  isFinisherBeat ? 12.5 : 9.5,
+                  proj.angle
+                );
+              } else {
+                const kbDist = isPrimaryProj ? (isFinisherBeat ? 6.5 : 5.0) : 5.0;
+                const dirX = Math.cos(proj.angle);
+                const dirY = Math.sin(proj.angle);
+                this.applyEnemyKnockback(
+                  enemy,
+                  enemy.x - dirX * 16,
+                  enemy.y - dirY * 16,
+                  kbDist,
+                  proj.angle
+                );
+              }
+            }
             proj.pierce -= 1;
             if (proj.pierce <= 0) {
               this.cleanupProjectileTracking(proj.id);
@@ -7308,21 +7853,15 @@ export class GameRoom {
       }
     }
 
-    const cycleMs = 2800;
-    const warnStartMs = 1550;
-    const activeStartMs = 2100;
-
-    for (const prop of this.props) {
-      if (prop.kind !== 'spike_trap') continue;
-      const phaseMs = (this.simTimeMs + (prop.value || 0)) % cycleMs;
-      const isWarning = phaseMs >= warnStartMs && phaseMs < activeStartMs;
-      const isActive = phaseMs >= activeStartMs;
-      prop.locked = isWarning;
-      prop.opened = isActive;
-
-      if (!isActive) continue;
-
-      const enemyDmg = Math.round(20 + this.floor * 5);
+    const applyTrapHitToEntities = (
+      prop: PropState,
+      enemyDmg: number,
+      playerDmg: number,
+      dmgCat: DamageCategory,
+      label: string,
+      labelColor: string,
+      applyStatusFn?: (player: PlayerState | null, enemy: EnemyState | null) => void
+    ) => {
       const enemiesSnap = [...this.enemies];
       for (const enemy of enemiesSnap) {
         if (!enemy || enemy.hp <= 0 || enemy.kind === 'boss' || !this.enemies.includes(enemy)) {
@@ -7333,14 +7872,13 @@ export class GameRoom {
           const cdKey = `${prop.id}:${enemy.id}`;
           if ((this.spikeTrapCooldowns.get(cdKey) || 0) > 0) continue;
           this.spikeTrapCooldowns.set(cdKey, 650);
-          this.damageEnemy(enemy, enemyDmg, null, false, 'physical', false);
-          if (enemy.hp > 0 && this.enemies.includes(enemy)) {
-            this.applyDotStatus(enemy, 'bleed', null, 2000, 'class');
+          this.damageEnemy(enemy, enemyDmg, null, false, dmgCat, false);
+          if (enemy.hp > 0 && this.enemies.includes(enemy) && applyStatusFn) {
+            applyStatusFn(null, enemy);
           }
         }
       }
 
-      const playerDmg = Math.round(14 + this.floor * 3);
       for (const pr of this.players.values()) {
         const p = pr.state;
         if (!p.connected || p.downed) continue;
@@ -7348,8 +7886,163 @@ export class GameRoom {
           const cdKey = `${prop.id}:${p.id}`;
           if ((this.spikeTrapCooldowns.get(cdKey) || 0) > 0) continue;
           this.spikeTrapCooldowns.set(cdKey, 650);
-          this.damagePlayer(p, playerDmg, 'physical');
-          this.emitEvent('status', p.x, p.y - 20, 'SPIKE TRAP!', '#EF4444');
+          this.damagePlayer(p, playerDmg, dmgCat);
+          if (applyStatusFn) applyStatusFn(p, null);
+          this.emitEvent('status', p.x, p.y - 20, label, labelColor);
+        }
+      }
+    };
+
+    for (const prop of this.props) {
+      if (prop.kind === 'spike_trap') {
+        const cycleMs = 2800;
+        const warnStartMs = 1550;
+        const activeStartMs = 2100;
+        const phaseMs = (this.simTimeMs + (prop.value || 0)) % cycleMs;
+        const isWarning = phaseMs >= warnStartMs && phaseMs < activeStartMs;
+        const isActive = phaseMs >= activeStartMs;
+        prop.locked = isWarning;
+        prop.opened = isActive;
+        if (!isActive) continue;
+
+        applyTrapHitToEntities(
+          prop,
+          Math.round(20 + this.floor * 5),
+          Math.round(14 + this.floor * 3),
+          'physical',
+          'SPIKE TRAP!',
+          '#EF4444',
+          (_pl, en) => {
+            if (en) this.applyDotStatus(en, 'bleed', null, 2000, 'class');
+          }
+        );
+      } else if (prop.kind === 'flame_jet') {
+        const cycleMs = 3200;
+        const warnStartMs = 1850;
+        const activeStartMs = 2450;
+        const phaseMs = (this.simTimeMs + (prop.value || 0)) % cycleMs;
+        const isWarning = phaseMs >= warnStartMs && phaseMs < activeStartMs;
+        const isActive = phaseMs >= activeStartMs;
+        prop.locked = isWarning;
+        prop.opened = isActive;
+        if (!isActive) continue;
+
+        applyTrapHitToEntities(
+          prop,
+          Math.round(22 + this.floor * 5),
+          Math.round(13 + this.floor * 3),
+          'fire',
+          'FLAME JET!',
+          '#F97316',
+          (pl, en) => {
+            if (en) this.applyDotStatus(en, 'burn', null, 2200, 'class');
+            if (pl) this.applyPlayerStatus(pl, 'scorched', 1800);
+          }
+        );
+      } else if (prop.kind === 'poison_vent') {
+        const cycleMs = 3400;
+        const warnStartMs = 1950;
+        const activeStartMs = 2550;
+        const phaseMs = (this.simTimeMs + (prop.value || 0)) % cycleMs;
+        const isWarning = phaseMs >= warnStartMs && phaseMs < activeStartMs;
+        const isActive = phaseMs >= activeStartMs;
+        prop.locked = isWarning;
+        prop.opened = isActive;
+        if (!isActive) continue;
+
+        applyTrapHitToEntities(
+          prop,
+          Math.round(18 + this.floor * 4),
+          Math.round(11 + this.floor * 2.5),
+          'poison',
+          'MIASMA VENT!',
+          '#4ADE80',
+          (pl, en) => {
+            if (en) {
+              this.applyDotStatus(en, 'poison', null, 2500, 'class');
+              this.applySoftCc(en, 1400);
+            }
+            if (pl) pl.slowedMs = Math.max(pl.slowedMs || 0, 1500);
+          }
+        );
+      } else if (prop.kind === 'arcane_snare') {
+        let snare = this.snareTrapStates.get(prop.id);
+        if (!snare) {
+          snare = { phase: 'armed', remMs: 0 };
+          this.snareTrapStates.set(prop.id, snare);
+        }
+
+        if (snare.phase === 'armed') {
+          let tripped = false;
+          for (const pr of this.players.values()) {
+            const p = pr.state;
+            if (!p.connected || p.downed) continue;
+            if (Math.hypot(p.x - prop.x, p.y - prop.y) <= 22) {
+              tripped = true;
+              break;
+            }
+          }
+          if (tripped) {
+            snare.phase = 'primed';
+            snare.remMs = 550;
+            prop.locked = true;
+            prop.opened = false;
+            prop.value = 0;
+          } else {
+            prop.locked = false;
+            prop.opened = false;
+            prop.value = 0;
+          }
+        } else if (snare.phase === 'primed') {
+          snare.remMs -= dtMs;
+          if (snare.remMs <= 0) {
+            snare.phase = 'active';
+            snare.remMs = 850;
+            prop.locked = false;
+            prop.opened = true;
+            applyTrapHitToEntities(
+              prop,
+              Math.round(24 + this.floor * 5),
+              Math.round(15 + this.floor * 3),
+              'arcane',
+              'ARCANE SNARE!',
+              '#C084FC',
+              (pl, en) => {
+                if (en) this.applySoftCc(en, 1800);
+                if (pl) pl.slowedMs = Math.max(pl.slowedMs || 0, 1400);
+              }
+            );
+          }
+        } else if (snare.phase === 'active') {
+          applyTrapHitToEntities(
+            prop,
+            Math.round(24 + this.floor * 5),
+            Math.round(15 + this.floor * 3),
+            'arcane',
+            'ARCANE SNARE!',
+            '#C084FC',
+            (pl, en) => {
+              if (en) this.applySoftCc(en, 1800);
+              if (pl) pl.slowedMs = Math.max(pl.slowedMs || 0, 1400);
+            }
+          );
+          snare.remMs -= dtMs;
+          if (snare.remMs <= 0) {
+            snare.phase = 'cooldown';
+            snare.remMs = 3400;
+            prop.locked = false;
+            prop.opened = false;
+            prop.value = 1;
+          }
+        } else if (snare.phase === 'cooldown') {
+          snare.remMs -= dtMs;
+          if (snare.remMs <= 0) {
+            snare.phase = 'armed';
+            snare.remMs = 0;
+            prop.locked = false;
+            prop.opened = false;
+            prop.value = 0;
+          }
         }
       }
     }
@@ -7680,7 +8373,10 @@ export class GameRoom {
         const diff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - cleaveAngle));
         if (diff <= halfAngle) {
           this.applyHardCc(enemy, 'stun', 700);
-          this.damageEnemy(enemy, cleaveDmg, p, blockedHits > 0, 'physical', false);
+          const dealtBastion = this.damageEnemy(enemy, cleaveDmg, p, blockedHits > 0, 'physical', false);
+          if (dealtBastion > 0 && enemy.hp > 0 && this.enemies.includes(enemy)) {
+            this.applyEnemyKnockback(enemy, p.x, p.y, 11, cleaveAngle);
+          }
         }
       }
     }
@@ -7815,9 +8511,26 @@ export class GameRoom {
     this.onConfirmedPrimaryHit(owner, proj.id);
 
     const weaponDef = resolveEquippedWeaponForClass(owner.heroClass, proj.weaponId);
-    if (!weaponDef) return;
-    const mods = weaponDef.modifiers;
     const triggeredBefore = this.triggeredOnceProjIds.has(proj.id);
+
+    // Unarmed Arcanist: compact arcane pop explosion on confirmed hit
+    if (!weaponDef) {
+      if (proj.style === 'arcane') {
+        this.zones.push({
+          id: this.nextId('zone'),
+          kind: 'runebound_blast',
+          x: targetX,
+          y: targetY,
+          radius: 26,
+          angle: proj.angle,
+          ttlMs: 170,
+          maxTtlMs: 170,
+          ownerId: owner.id,
+        });
+      }
+      return;
+    }
+    const mods = weaponDef.modifiers;
 
     // Galewind Twinbow: Deterministic per-target 3-hit Galeburst air AoE
     if (mods.galeburstTriggerHits && mods.galeburstRadiusPx && mods.galeburstDamageRatio) {
@@ -7883,58 +8596,156 @@ export class GameRoom {
     }
 
     // Cinderflare Catalyst: Non-recursive Ember Detonation Fire AoE on confirmed hit
-    if (mods.emberSplashRadiusPx && mods.emberSplashRatio && !triggeredBefore) {
-      this.triggeredOnceProjIds.add(proj.id);
+    if (mods.emberSplashRadiusPx && mods.emberSplashRatio) {
       const splashRad = mods.emberSplashRadiusPx;
-      const splashBase = Math.max(2, Math.round(proj.damage * mods.emberSplashRatio));
       this.zones.push({
         id: this.nextId('zone'),
         kind: 'cinderflare_blast',
         x: targetX,
         y: targetY,
         radius: splashRad,
+        angle: proj.angle,
         ttlMs: ARMAMENT_TUNING.weapons.cinderflare.blastZoneTtlMs,
         maxTtlMs: ARMAMENT_TUNING.weapons.cinderflare.blastZoneTtlMs,
         ownerId: owner.id,
       });
 
-      let splashed = 0;
-      const enemiesSnap = [...this.enemies];
-      for (const other of enemiesSnap) {
-        if (!other || other === enemy || other.hp <= 0 || !this.enemies.includes(other)) continue;
-        const dx = other.x - targetX;
-        const dy = other.y - targetY;
-        const hitR = splashRad + other.radius * 0.35;
-        if (dx * dx + dy * dy <= hitR * hitR) {
-          this.damageEnemy(other, splashBase, owner, false, 'fire', false);
-          if (other.hp > 0 && Math.random() < 0.35) {
-            const fireRes = GameRoom.getEnemyResistance(other.resistances, 'fire');
-            this.applyDotStatus(other, 'burn', owner, Math.round(3500 * (1 - fireRes * 0.4)), 'weapon');
+      if (!triggeredBefore) {
+        this.triggeredOnceProjIds.add(proj.id);
+        const splashBase = Math.max(2, Math.round(proj.damage * mods.emberSplashRatio));
+        let splashed = 0;
+        const enemiesSnap = [...this.enemies];
+        for (const other of enemiesSnap) {
+          if (!other || other === enemy || other.hp <= 0 || !this.enemies.includes(other)) continue;
+          const dx = other.x - targetX;
+          const dy = other.y - targetY;
+          const hitR = splashRad + other.radius * 0.35;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            this.damageEnemy(other, splashBase, owner, false, 'fire', false);
+            if (other.hp > 0 && Math.random() < 0.35) {
+              const fireRes = GameRoom.getEnemyResistance(other.resistances, 'fire');
+              this.applyDotStatus(other, 'burn', owner, Math.round(3500 * (1 - fireRes * 0.4)), 'weapon');
+            }
+            splashed++;
           }
-          splashed++;
+        }
+        for (const otherRival of this.getPvpTargetsFor(owner)) {
+          if (otherRival === pvpTarget) continue;
+          const dx = otherRival.x - targetX;
+          const dy = otherRival.y - targetY;
+          const hitR = splashRad + 14;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            this.damagePlayer(otherRival, splashBase, 'fire', owner);
+            splashed++;
+          }
+        }
+        for (const otherDummy of this.trainingDummies) {
+          if (!otherDummy || otherDummy === dummy) continue;
+          const dx = otherDummy.x - targetX;
+          const dy = otherDummy.y - targetY;
+          if (dx * dx + dy * dy <= (splashRad + 18) * (splashRad + 18)) {
+            this.damageDummy(otherDummy, splashBase, owner, false, false, 'fire');
+            splashed++;
+          }
+        }
+        if (splashed > 0 || enemy || dummy || pvpTarget) {
+          this.emitEvent('status', targetX, targetY - 18, 'EMBER BLAST!', '#F97316');
         }
       }
-      for (const otherRival of this.getPvpTargetsFor(owner)) {
-        if (otherRival === pvpTarget) continue;
-        const dx = otherRival.x - targetX;
-        const dy = otherRival.y - targetY;
-        const hitR = splashRad + 14;
-        if (dx * dx + dy * dy <= hitR * hitR) {
-          this.damagePlayer(otherRival, splashBase, 'fire', owner);
-          splashed++;
+    } else if (weaponDef.id === 'arcanist_chronostar_scepter') {
+      // Chronostar Scepter: Temporal Astrolabe Starburst Explosion on confirmed hit
+      const chronoRad = 48;
+      this.zones.push({
+        id: this.nextId('zone'),
+        kind: 'chronostar_blast',
+        x: targetX,
+        y: targetY,
+        radius: chronoRad,
+        angle: proj.angle,
+        ttlMs: 230,
+        maxTtlMs: 230,
+        ownerId: owner.id,
+      });
+
+      if (!triggeredBefore) {
+        this.triggeredOnceProjIds.add(proj.id);
+        const splashRad = 38;
+        const splashBase = Math.max(2, Math.round(proj.damage * 0.22));
+        const enemiesSnap = [...this.enemies];
+        for (const other of enemiesSnap) {
+          if (!other || other === enemy || other.hp <= 0 || !this.enemies.includes(other)) continue;
+          const dx = other.x - targetX;
+          const dy = other.y - targetY;
+          const hitR = splashRad + other.radius * 0.35;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            this.damageEnemy(other, splashBase, owner, false, 'arcane', false);
+            if (other.hp > 0 && Math.random() < 0.25) {
+              this.applySoftCc(other, 800);
+            }
+          }
+        }
+        for (const otherRival of this.getPvpTargetsFor(owner)) {
+          if (otherRival === pvpTarget) continue;
+          const dx = otherRival.x - targetX;
+          const dy = otherRival.y - targetY;
+          if (dx * dx + dy * dy <= (splashRad + 14) * (splashRad + 14)) {
+            this.damagePlayer(otherRival, splashBase, 'arcane', owner);
+          }
+        }
+        for (const otherDummy of this.trainingDummies) {
+          if (!otherDummy || otherDummy === dummy) continue;
+          const dx = otherDummy.x - targetX;
+          const dy = otherDummy.y - targetY;
+          if (dx * dx + dy * dy <= (splashRad + 18) * (splashRad + 18)) {
+            this.damageDummy(otherDummy, splashBase, owner, false, false, 'arcane');
+          }
         }
       }
-      for (const otherDummy of this.trainingDummies) {
-        if (!otherDummy || otherDummy === dummy) continue;
-        const dx = otherDummy.x - targetX;
-        const dy = otherDummy.y - targetY;
-        if (dx * dx + dy * dy <= (splashRad + 18) * (splashRad + 18)) {
-          this.damageDummy(otherDummy, splashBase, owner, false, false, 'fire');
-          splashed++;
+    } else if (weaponDef.id === 'arcanist_runebound_spire' || proj.style === 'arcane') {
+      // Runebound Spire: Astral Crystal Rune Detonation on confirmed hit
+      const runeRad = 42;
+      this.zones.push({
+        id: this.nextId('zone'),
+        kind: 'runebound_blast',
+        x: targetX,
+        y: targetY,
+        radius: runeRad,
+        angle: proj.angle,
+        ttlMs: 215,
+        maxTtlMs: 215,
+        ownerId: owner.id,
+      });
+
+      if (!triggeredBefore) {
+        this.triggeredOnceProjIds.add(proj.id);
+        const splashRad = 34;
+        const splashBase = Math.max(2, Math.round(proj.damage * 0.2));
+        const enemiesSnap = [...this.enemies];
+        for (const other of enemiesSnap) {
+          if (!other || other === enemy || other.hp <= 0 || !this.enemies.includes(other)) continue;
+          const dx = other.x - targetX;
+          const dy = other.y - targetY;
+          const hitR = splashRad + other.radius * 0.35;
+          if (dx * dx + dy * dy <= hitR * hitR) {
+            this.damageEnemy(other, splashBase, owner, false, 'arcane', false);
+          }
         }
-      }
-      if (splashed > 0 || enemy || dummy || pvpTarget) {
-        this.emitEvent('status', targetX, targetY - 18, 'EMBER BLAST!', '#F97316');
+        for (const otherRival of this.getPvpTargetsFor(owner)) {
+          if (otherRival === pvpTarget) continue;
+          const dx = otherRival.x - targetX;
+          const dy = otherRival.y - targetY;
+          if (dx * dx + dy * dy <= (splashRad + 14) * (splashRad + 14)) {
+            this.damagePlayer(otherRival, splashBase, 'arcane', owner);
+          }
+        }
+        for (const otherDummy of this.trainingDummies) {
+          if (!otherDummy || otherDummy === dummy) continue;
+          const dx = otherDummy.x - targetX;
+          const dy = otherDummy.y - targetY;
+          if (dx * dx + dy * dy <= (splashRad + 18) * (splashRad + 18)) {
+            this.damageDummy(otherDummy, splashBase, owner, false, false, 'arcane');
+          }
+        }
       }
     }
 
@@ -8072,6 +8883,12 @@ export class GameRoom {
     if (chargeT >= 0.85) {
       this.emitEvent('status', p.x, p.y - 26, 'ECLIPSE FULL DRAW!', '#FBBF24');
     }
+    this.triggerRangerAttackBackstep(
+      p,
+      p.aimAngle,
+      Math.round(7 + chargeT * 9),
+      Math.round(75 + chargeT * 35)
+    );
   }
 
   public firePrimaryAttack(p: PlayerState): void {
@@ -8163,7 +8980,12 @@ export class GameRoom {
         if (Math.hypot(enemy.x - slamPos.x, enemy.y - slamPos.y) <= slamRadius + enemy.radius * 0.35) {
           hitIds.add(enemy.id);
           const dealt = this.damageEnemy(enemy, slamDmg, p, hasCrit, category, true);
-          if (dealt > 0) this.onConfirmedPrimaryHit(p);
+          if (dealt > 0) {
+            this.onConfirmedPrimaryHit(p);
+            if (enemy.hp > 0 && this.enemies.includes(enemy)) {
+              this.applyEnemyKnockback(enemy, p.x, p.y, 11, p.aimAngle);
+            }
+          }
         }
       }
       for (const rival of this.getPvpTargetsFor(p)) {
@@ -8213,7 +9035,10 @@ export class GameRoom {
         if (dist <= sfCfg.shockwaveRangePx + enemy.radius * 0.35) {
           const diff = Math.abs(normalizeAngle(Math.atan2(dy, dx) - p.aimAngle));
           if (diff <= sfCfg.shockwaveHalfAngleRad) {
-            this.damageEnemy(enemy, sfDmg, p, false, category, false);
+            const dealtSf = this.damageEnemy(enemy, sfDmg, p, false, category, false);
+            if (dealtSf > 0 && enemy.hp > 0 && this.enemies.includes(enemy)) {
+              this.applyEnemyKnockback(enemy, p.x, p.y, 6, p.aimAngle);
+            }
           }
         }
       }
@@ -8388,6 +9213,10 @@ export class GameRoom {
         });
       }
       this.primaryAttackProjIds.add(spawned.id);
+    }
+    if (p.heroClass === 'ranger') {
+      const isTwin = weaponDef?.id === 'ranger_galewind_twinbow';
+      this.triggerRangerAttackBackstep(p, p.aimAngle, isTwin ? 6 : 8, isTwin ? 65 : 80);
     }
   }
 
@@ -10087,6 +10916,30 @@ export class GameRoom {
       const bossMeta = this.getEnemyMeta(enemy);
       bossMeta.bossRecentDmgTaken += finalDmg;
       bossMeta.bossRecentDmgAtMs = this.simTimeMs;
+    } else if (attacker) {
+      const mobMeta = this.getEnemyMeta(enemy);
+      mobMeta.mobAlertUntilMs = Math.max(mobMeta.mobAlertUntilMs, this.simTimeMs + 5500);
+      if (
+        (enemy.kind === 'knight' || enemy.kind === 'warden_enforcer') &&
+        enemy.hp > 0 &&
+        (enemy.abilityCdMs ?? 0) <= 0 &&
+        (enemy.shieldWallMs || 0) <= 0
+      ) {
+        enemy.shieldWallMs = 1500;
+        enemy.abilityCdMs = 4400;
+        this.emitThrottledEntityStatus(enemy.id, enemy.x, enemy.y - enemy.radius - 12, 'SHIELD WALL', '#94A3B8', 2500);
+      }
+      for (let i = 0; i < this.enemies.length; i++) {
+        const ally = this.enemies[i];
+        if (ally === enemy || ally.hp <= 0 || ally.kind === 'boss') continue;
+        if (
+          (enemy.roomId > 0 && ally.roomId === enemy.roomId) ||
+          Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= 185
+        ) {
+          const allyMeta = this.getEnemyMeta(ally);
+          allyMeta.mobAlertUntilMs = Math.max(allyMeta.mobAlertUntilMs, this.simTimeMs + 5500);
+        }
+      }
     }
 
     if (attacker) {
