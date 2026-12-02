@@ -22,6 +22,7 @@ import {
 } from '../client/pixelArtWorld.ts';
 import {
   drawClericPulseWavePixel,
+  drawCrimsonFrenzyAuraPixel,
   drawDisintegrationBeamPixel,
   drawTacticalSkillZonePixel,
   TACTICAL_PIXEL_ZONE_KINDS,
@@ -5255,99 +5256,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             ctx.restore();
           }
           if ((p.crimsonFrenzyMs || 0) > 0) {
-            // Volumetric, atmospheric Crimson Frenzy blood-fire aura with depth, radial bloom, and swirling plasma wisps
-            ctx.save();
-            const time = now * 0.018;
-            const pulse = 0.85 + 0.15 * Math.sin(now * 0.03);
-
-            // 1. Deep atmospheric ground glow (volumetric pool)
-            const groundGrad = ctx.createRadialGradient(hx, hy + 6, 4, hx, hy + 6, 34 * pulse);
-            groundGrad.addColorStop(0, 'rgba(239, 68, 68, 0.4)');
-            groundGrad.addColorStop(0.4, 'rgba(185, 28, 28, 0.25)');
-            groundGrad.addColorStop(0.8, 'rgba(127, 29, 29, 0.1)');
-            groundGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = groundGrad;
-            ctx.beginPath();
-            ctx.arc(hx, hy + 6, 34 * pulse, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 2. Volumetric core aura haze
-            const coreGrad = ctx.createRadialGradient(hx, hy - 4, 2, hx, hy - 4, 24 * pulse);
-            coreGrad.addColorStop(0, 'rgba(254, 202, 202, 0.35)');
-            coreGrad.addColorStop(0.5, 'rgba(239, 68, 68, 0.25)');
-            coreGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
-            ctx.fillStyle = coreGrad;
-            ctx.beginPath();
-            ctx.arc(hx, hy - 4, 24 * pulse, 0, Math.PI * 2);
-            ctx.fill();
-
-            // 3. Swirling atmospheric energy wisps (wrapping around with depth)
-            for (let w = 0; w < 4; w++) {
-              const wAngle = time * (w % 2 === 0 ? 1.2 : -1.5) + (w * Math.PI / 2);
-              const wx = hx + Math.cos(wAngle) * 18;
-              const wy = (hy - 6) + Math.sin(wAngle) * 10;
-              const wRadius = 12 + Math.sin(time * 2 + w) * 3;
-
-              const wGrad = ctx.createRadialGradient(wx, wy, 1, wx, wy, wRadius);
-              wGrad.addColorStop(0, 'rgba(254, 240, 138, 0.6)');
-              wGrad.addColorStop(0.4, 'rgba(239, 68, 68, 0.45)');
-              wGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
-
-              ctx.fillStyle = wGrad;
-              ctx.beginPath();
-              ctx.arc(wx, wy, wRadius, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            // 4. Upward swirling fire tongues with soft bezier curves and depth
-            const numFlames = 12;
-            for (let i = 0; i < numFlames; i++) {
-              const angle = (i / numFlames) * Math.PI * 2 + Math.sin(time * 1.5 + i) * 0.2;
-              const radius = 15 + Math.sin(time + i * 1.5) * 4;
-              const fx = hx + Math.cos(angle) * radius;
-              const fy = (hy + 4) + Math.sin(angle) * radius * 0.65;
-
-              const flameH = 22 + 14 * Math.sin(time * 2.5 + i * 1.8) * pulse;
-              const flameW = 6 + 3 * Math.cos(time * 2 + i);
-
-              ctx.beginPath();
-              ctx.moveTo(fx - flameW, fy);
-              ctx.bezierCurveTo(
-                fx - flameW * 1.5, fy - flameH * 0.4,
-                fx + Math.sin(time + i) * 6, fy - flameH * 0.8,
-                fx + Math.sin(time * 2 + i) * 3, fy - flameH
-              );
-              ctx.bezierCurveTo(
-                fx + flameW * 0.8, fy - flameH * 0.5,
-                fx + flameW * 1.5, fy - flameH * 0.2,
-                fx + flameW, fy
-              );
-              ctx.closePath();
-
-              const flameGrad = ctx.createLinearGradient(fx, fy, fx, fy - flameH);
-              flameGrad.addColorStop(0, 'rgba(185, 28, 28, 0.6)');
-              flameGrad.addColorStop(0.4, 'rgba(239, 68, 68, 0.75)');
-              flameGrad.addColorStop(0.8, 'rgba(254, 202, 202, 0.85)');
-              flameGrad.addColorStop(1, 'rgba(254, 240, 138, 0.2)');
-              ctx.fillStyle = flameGrad;
-              ctx.fill();
-            }
-
-            // 5. Dense cascading glowing embers
-            for (let e = 0; e < 10; e++) {
-              const et = (now * 0.0025 + e * 0.3) % 1.0;
-              const ex = hx + Math.sin(e * 13 + now * 0.015) * 22;
-              const ey = (hy + 14) - et * 44;
-              const eAlpha = Math.max(0, 1 - et) * 0.95;
-              const eSize = 2 + (e % 3);
-
-              ctx.fillStyle = e % 3 === 0 ? `rgba(254, 240, 138, ${eAlpha})` : `rgba(239, 68, 68, ${eAlpha})`;
-              ctx.beginPath();
-              ctx.arc(ex, ey, eSize, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            ctx.restore();
+            drawCrimsonFrenzyAuraPixel(ctx, hx, hy, now);
             particleManager.spawnCrimsonFrenzyMote(hx, hy, now);
             particleManager.spawnCrimsonFrenzyMote(hx, hy, now + 12);
           }

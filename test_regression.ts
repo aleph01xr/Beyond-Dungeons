@@ -16473,6 +16473,82 @@ async function runRegressionTests() {
     }
   });
 
+  // --- Test 170: Pixel-Art Crimson Frenzy Aura ---
+  await test('170. Pixelated Crimson Frenzy Aura: Renders stepped 2px pixel flames, rings, wisps & embers without gradients, bezier curves, arcs, or rotation', async () => {
+    const { drawCrimsonFrenzyAuraPixel } = await import('./src/client/pixelSkillVfx.ts');
+
+    const counts = { rect: 0, arc: 0, ellipse: 0, bezier: 0, quad: 0, grad: 0, rotate: 0 };
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const noop = () => {};
+    const ctx = {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      save: noop,
+      restore: noop,
+      translate: noop,
+      rotate: () => { counts.rotate++; },
+      scale: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: () => { counts.quad++; },
+      bezierCurveTo: () => { counts.bezier++; },
+      arc: () => { counts.arc++; },
+      ellipse: () => { counts.ellipse++; },
+      fillRect: (x: number, y: number, w: number, h: number) => {
+        counts.rect++;
+        rects.push({ x, y, w, h });
+      },
+      strokeRect: noop,
+      fill: noop,
+      stroke: noop,
+      createRadialGradient: () => { counts.grad++; return { addColorStop: noop }; },
+      createLinearGradient: () => { counts.grad++; return { addColorStop: noop }; },
+    } as unknown as CanvasRenderingContext2D;
+
+    drawCrimsonFrenzyAuraPixel(ctx, 200, 180, 4200);
+    assert.strictEqual(counts.arc, 0, 'Crimson Frenzy aura must not use smooth ctx.arc');
+    assert.strictEqual(counts.ellipse, 0, 'Crimson Frenzy aura must not use smooth ctx.ellipse');
+    assert.strictEqual(counts.bezier, 0, 'Crimson Frenzy aura must not use smooth ctx.bezierCurveTo');
+    assert.strictEqual(counts.quad, 0, 'Crimson Frenzy aura must not use smooth ctx.quadraticCurveTo');
+    assert.strictEqual(counts.grad, 0, 'Crimson Frenzy aura must not use smooth radial/linear gradients');
+    assert.strictEqual(counts.rotate, 0, 'Crimson Frenzy aura must not rotate the canvas');
+    assert.ok(counts.rect >= 80, `Expected dense stepped pixel blocks for Crimson Frenzy aura (got ${counts.rect})`);
+    assert.ok(
+      rects.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Every Crimson Frenzy aura pixel block must align cleanly to the 2px pixel grid'
+    );
+
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    assert.ok(
+      canvasSrc.includes('drawCrimsonFrenzyAuraPixel(ctx, hx, hy, now)'),
+      'GameCanvas.tsx must render Crimson Frenzy aura via drawCrimsonFrenzyAuraPixel'
+    );
+
+    // Frenzy motes must also render as crisp pixel blocks without smooth curved flame/arc shapes
+    const prevRandom = Math.random;
+    try {
+      Math.random = () => 0.1;
+      const pm = new ParticleManager({ maxParticles: 100, reserveForCritical: 20, reserveForHigh: 20 });
+      pm.spawnCrimsonFrenzyMote(200, 180, 4200);
+      pm.spawnCrimsonFrenzyMote(200, 180, 4212);
+      assert.strictEqual(pm.count, 2, 'Expected Crimson Frenzy motes to spawn');
+      const beforeArcs = counts.arc;
+      const beforeQuads = counts.quad;
+      const beforeRects = counts.rect;
+      pm.updateAndDraw(ctx, 4240, 0.03);
+      assert.strictEqual(counts.arc - beforeArcs, 0, 'Crimson Frenzy motes must not use smooth ctx.arc');
+      assert.strictEqual(counts.quad - beforeQuads, 0, 'Crimson Frenzy motes must not use smooth quadraticCurveTo');
+      assert.ok(counts.rect - beforeRects >= 2, 'Crimson Frenzy motes must render as crisp pixel fillRect shapes');
+    } finally {
+      Math.random = prevRandom;
+    }
+  });
+
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);
   if (passed !== total) {
     throw new Error(`Some regression tests failed: ${passed}/${total}`);

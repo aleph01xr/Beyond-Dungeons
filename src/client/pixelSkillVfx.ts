@@ -78,7 +78,7 @@ export function drawPixelEllipseRing(
   const approxCirc = Math.PI * (radX + radY);
   const numSamples = Math.max(12, Math.ceil(approxCirc / (s * 0.72)));
   const blockSize = Math.max(s, Math.round(thickness / s) * s);
-  const halfBlock = Math.floor(blockSize / 2);
+  const halfBlock = blockSize <= s ? 0 : Math.floor(blockSize / (2 * s)) * s;
   const cosR = Math.cos(rotAngle);
   const sinR = Math.sin(rotAngle);
 
@@ -1761,3 +1761,101 @@ export function drawClericPulseWavePixel(
   ctx.fillStyle = `rgba(34, 197, 94, ${(alpha * 0.78).toFixed(3)})`;
   drawPixelRing(ctx, zx, zy, radius, alpha > 0.45 ? 4 : 2, 2);
 }
+
+/**
+ * Renders the Vanguard Crimson Frenzy blood-fire aura in pure 2px stepped pixel art
+ * without radial gradients, bezier curves, arcs, or canvas rotation.
+ */
+export function drawCrimsonFrenzyAuraPixel(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  now: number
+): void {
+  const s = 2;
+  const zx = snap2(hx, s);
+  const zy = snap2(hy, s);
+  // Quantized ~16fps pixel animation frame for authentic retro flame flicker
+  const frameTick = Math.floor(now / 62);
+  const qTime = frameTick * 0.62;
+  const pulse = 0.92 + 0.1 * Math.sin(frameTick * 0.85);
+
+  ctx.save();
+
+  // 1. Stepped pixel ground blood-pool & outer crimson aura ring
+  ctx.fillStyle = 'rgba(127, 29, 29, 0.36)';
+  drawPixelEllipse(ctx, zx, zy + 8, 32 * pulse, 18 * pulse, 4);
+  ctx.fillStyle = 'rgba(220, 38, 38, 0.34)';
+  drawPixelEllipse(ctx, zx, zy + 8, 22 * pulse, 12 * pulse, 2);
+
+  // Inner body crimson energy silhouette haze
+  ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+  drawPixelEllipse(ctx, zx, zy - 4, 20 * pulse, 22 * pulse, 4);
+  ctx.fillStyle = 'rgba(254, 202, 202, 0.16)';
+  drawPixelEllipse(ctx, zx, zy - 4, 12 * pulse, 14 * pulse, 4);
+
+  // Crisp stepped pixel ground ring + 4 cardinal blood-flame pips
+  ctx.fillStyle = 'rgba(248, 113, 113, 0.78)';
+  drawPixelEllipseRing(ctx, zx, zy + 8, 28 * pulse, 15 * pulse, 0, 2, 2);
+
+  // 2. Stepped 16-bit pixel blood-fire tongues rising around the hero
+  const numFlames = 8;
+  for (let i = 0; i < numFlames; i++) {
+    const angle = (i / numFlames) * Math.PI * 2 + Math.sin(qTime * 0.6 + i) * 0.18;
+    const radX = 16 + Math.sin(qTime * 0.7 + i * 1.4) * 3;
+    const fx = zx + snap2(Math.cos(angle) * radX, s);
+    const fy = zy + 6 + snap2(Math.sin(angle) * radX * 0.55, s);
+    const flameH = Math.max(12, snap2(16 + Math.sin(qTime * 1.1 + i * 1.7) * 8 * pulse, s));
+    const baseHalfW = i % 2 === 0 ? 6 : 4;
+
+    for (let row = 0; row < flameH; row += s) {
+      const t = row / flameH;
+      const wHalf = Math.max(2, snap2((1 - t * t * 0.84) * baseHalfW, s));
+      const sway = snap2(Math.sin(qTime * 0.9 + i * 2.1 + t * 2.6) * 3, s);
+      const ry = fy - row - s;
+
+      // Outer crimson / deep scarlet silhouette
+      ctx.globalAlpha = t > 0.78 ? 0.52 : 0.78;
+      ctx.fillStyle = t < 0.35 ? '#B91C1C' : '#EF4444';
+      ctx.fillRect(fx + sway - wHalf, ry, wHalf * 2, s);
+
+      // Inner bright hot core & gold flicker tip
+      if (t < 0.72 && wHalf >= 4) {
+        const coreHalf = Math.max(2, wHalf - 2);
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = t < 0.3 ? '#FCA5A5' : '#FDE047';
+        ctx.fillRect(fx + sway - coreHalf, ry, coreHalf * 2, s);
+      }
+    }
+  }
+
+  // 3. Four orbiting stepped pixel blood-fire wisps
+  for (let w = 0; w < 4; w++) {
+    const wAngle = qTime * (w % 2 === 0 ? 0.45 : -0.58) + (w * Math.PI) / 2;
+    const wx = zx + snap2(Math.cos(wAngle) * 20, s);
+    const wy = zy - 4 + snap2(Math.sin(wAngle) * 10, s);
+    ctx.globalAlpha = 0.52;
+    ctx.fillStyle = '#EF4444';
+    ctx.fillRect(wx - 4, wy - 4, 8, 8);
+    ctx.globalAlpha = 0.88;
+    ctx.fillStyle = '#FCA5A5';
+    ctx.fillRect(wx - 2, wy - 2, 4, 4);
+    ctx.globalAlpha = 0.95;
+    ctx.fillStyle = w % 2 === 0 ? '#FEF08A' : '#FFFFFF';
+    ctx.fillRect(wx - 2, wy - 2, 2, 2);
+  }
+
+  // 4. Stepped cascading pixel embers drifting upward
+  for (let e = 0; e < 8; e++) {
+    const et = ((frameTick * 0.09 + e * 0.31) % 1.0);
+    const ex = zx + snap2(Math.sin(e * 11 + qTime * 0.85) * 22, s);
+    const ey = zy + 12 - snap2(et * 42, s);
+    const sz = e % 3 === 0 ? 4 : 2;
+    ctx.globalAlpha = Math.max(0.12, (1 - et) * 0.95);
+    ctx.fillStyle = e % 3 === 0 ? '#FEF08A' : e % 2 === 0 ? '#EF4444' : '#FCA5A5';
+    ctx.fillRect(ex, ey, sz, sz);
+  }
+
+  ctx.restore();
+}
+

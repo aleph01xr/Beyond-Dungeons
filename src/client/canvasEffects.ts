@@ -4834,19 +4834,19 @@ export class ParticleManager {
       const a = Math.random() * Math.PI * 2;
       const r = 10 + Math.random() * 11;
       this.acquireParticle({
-        x: x + Math.cos(a) * r,
-        y: y + Math.sin(a) * r * 0.65,
+        x: Math.round((x + Math.cos(a) * r) / 2) * 2,
+        y: Math.round((y + Math.sin(a) * r * 0.65) / 2) * 2,
         vx: (Math.random() - 0.5) * 18,
         vy: -28 - Math.random() * 24,
-        color: Math.random() > 0.4 ? '#EF4444' : '#FCA5A5',
+        color: Math.random() > 0.38 ? '#EF4444' : '#FEF08A',
         secondaryColor: '#FFFFFF',
         colorEnd: '#7F1D1D',
-        size: 2.1,
+        size: Math.random() > 0.5 ? 2 : 3,
         bornAt: now,
-        maxAgeMs: 360,
+        maxAgeMs: 340,
         gravity: -16,
-        shape: Math.random() > 0.5 ? 'flame' : 'spark',
-        glow: true,
+        shape: Math.random() > 0.35 ? 'square' : 'cross',
+        glow: false,
         priority: 'low',
       });
     }
