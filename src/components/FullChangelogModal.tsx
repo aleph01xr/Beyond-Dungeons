@@ -7,6 +7,7 @@ import {
   CHANGELOG_DATA,
   type ChangelogCategory,
 } from '../data/changelog.ts';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface FullChangelogModalProps {
   isOpen: boolean;
@@ -86,41 +87,25 @@ export const FullChangelogModal: React.FC<FullChangelogModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="changelog-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 select-none pb-safe pt-safe pl-safe pr-safe"
+      className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 pixel-backdrop select-none pb-safe pt-safe pl-safe pr-safe"
     >
-      <div className="stone-panel w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden text-white rounded-none relative shadow-2xl">
-        {/* Subtle stone corner chisel details */}
-        <span
-          aria-hidden="true"
-          className="absolute top-1.5 left-1.5 w-2.5 h-2.5 border-t-2 border-l-2 border-[#8B8996]/60 pointer-events-none z-10"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute top-1.5 right-1.5 w-2.5 h-2.5 border-t-2 border-r-2 border-[#8B8996]/60 pointer-events-none z-10"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute bottom-1.5 left-1.5 w-2.5 h-2.5 border-b-2 border-l-2 border-[#393844]/80 pointer-events-none z-10"
-        />
-        <span
-          aria-hidden="true"
-          className="absolute bottom-1.5 right-1.5 w-2.5 h-2.5 border-b-2 border-r-2 border-[#393844]/80 pointer-events-none z-10"
-        />
+      <div className="pixel-banner-plaque w-full max-w-3xl max-h-[92dvh] flex flex-col overflow-hidden text-white relative">
+        <PixelCornerRivets size="md" />
 
         {/* Modal Header */}
-        <div className="stone-plaque p-4 flex items-center justify-between shrink-0 border-b border-[#353442]">
+        <div className="pixel-battlement-bar p-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 border-2 border-[#D9AA52] bg-[#252336] flex items-center justify-center font-mono font-bold text-xs text-[#FCD34D] shadow">
-              [LOG]
+            <div className="pixel-plaque w-10 h-10 flex items-center justify-center font-display font-bold text-xs text-[#FCD34D] shrink-0">
+              LOG
             </div>
             <div>
               <h2
                 id="changelog-modal-title"
-                className="font-display text-lg sm:text-xl font-bold text-white tracking-wide"
+                className="font-display text-lg sm:text-xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E] tracking-wide"
               >
                 Beyond — Complete Update Log
               </h2>
-              <p className="text-xs text-[#A19FAF] font-mono mt-0.5">
+              <p className="text-xs text-[#A19FAF] font-mono mt-0.5 tabular-nums">
                 Release Archive &amp; Patch Notes · {CHANGELOG_DATA.length} versions
               </p>
             </div>
@@ -132,7 +117,7 @@ export const FullChangelogModal: React.FC<FullChangelogModalProps> = ({
               sfx.playUiCancel();
               onClose();
             }}
-            className="stone-button stone-button-dark w-9 h-9 p-0 text-white font-mono font-bold text-base flex items-center justify-center cursor-pointer"
+            className="stone-button stone-button-dark w-10 h-10 p-0 text-white font-mono font-bold text-base cursor-pointer"
             title="Close [Esc]"
             aria-label="Close changelog modal"
           >
@@ -141,7 +126,7 @@ export const FullChangelogModal: React.FC<FullChangelogModalProps> = ({
         </div>
 
         {/* Search & Category Filter Controls */}
-        <div className="stone-plaque border-b border-[#353442] p-3 sm:p-3.5 space-y-2.5 shrink-0 bg-[#22202C]/90">
+        <div className="bg-[#181722] border-b-2 border-[#0E0D14] p-3 sm:p-3.5 space-y-2.5 shrink-0">
           {/* Search Bar */}
           <div className="stone-input flex items-center gap-2.5 px-3 h-10">
             <span className="text-[#A19FAF] text-xs font-mono font-bold select-none shrink-0">

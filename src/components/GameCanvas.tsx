@@ -21,7 +21,20 @@ import {
   renderOverworldTileMap,
 } from '../client/pixelArtWorld.ts';
 import {
+  OverworldGrassField,
+  type GrassStepperActor,
+} from '../client/overworldGrass.ts';
+import {
+  drawHd2dDirectionalCastShadow,
+  drawHd2dWorldGlowPool,
+  getHd2dBiomeAtmosphere,
+  getHd2dEnabled,
+  HD2D_CHANGE_EVENT,
+  Hd2dCompositor,
+} from '../client/hd2dRenderer.ts';
+import {
   drawClericPulseWavePixel,
+  drawCrimsonFrenzyAuraForegroundPixel,
   drawCrimsonFrenzyAuraPixel,
   drawDisintegrationBeamPixel,
   drawTacticalSkillZonePixel,
@@ -1314,6 +1327,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     const particleManager = new ParticleManager();
     const dashAfterimageManager = new DashAfterimageManager();
     const localPredictor = new LocalPredictionController();
+    const hd2dCompositor = new Hd2dCompositor();
+    let hd2dEnabled = getHd2dEnabled();
+    let overworldGrassField: OverworldGrassField | null = null;
+    const grassActors: GrassStepperActor[] = [];
     let lastSeenSnapshot: GameSnapshot | null = null;
     let lastSnapshotAt = performance.now();
     let screenShake = 0;
@@ -1476,6 +1493,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
     resizeObserver?.observe(canvas);
     window.addEventListener('scroll', updateCanvasRect, { passive: true });
+    const handleHd2dChange = () => {
+      hd2dEnabled = getHd2dEnabled();
+    };
+    window.addEventListener(HD2D_CHANGE_EVENT, handleHd2dChange);
 
     let rafId = 0;
     const render = (now: number) => {
@@ -2918,6 +2939,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
       // Grand Descent Portal (hidden in Open World) & Live Overworld Water Shimmer
       const isOverworldMap = map.biome === 'overworld' || snap.roomMode === 'open_world';
+      const isTavernMap = map.floor === 0 && !isOverworldMap;
+      const hd2dAtmo = hd2dEnabled ? getHd2dBiomeAtmosphere(map.biome, isTavernMap) : null;
       if (isOverworldMap) {
         const minTx = Math.max(2, Math.floor(worldView.left / TILE_SIZE));
         const maxTx = Math.min(map.width - 3, Math.ceil(worldView.right / TILE_SIZE));
@@ -2938,6 +2961,58 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
         // Overworld Landmark Centerpieces & Drifting Stepped Pixel Cloud Shadows
         drawOverworldPixelLandmarks(ctx, worldView, now);
+
+        // Interactive 16-bit Pixel Meadow Grass (bends away from footsteps & springs back)
+        if (!overworldGrassField || !overworldGrassField.matchesMap(map)) {
+          overworldGrassField = new OverworldGrassField(map);
+        }
+        grassActors.length = 0;
+        for (let i = 0; i < snap.players.length; i++) {
+          const pl = snap.players[i];
+          if (pl.downed) continue;
+          const smoothPos = smoothedPlayers.get(pl.id);
+          const dashSample = dashAfterimageManager.getVisualDashSample(
+            pl.id,
+            smoothPos?.x ?? pl.x,
+            smoothPos?.y ?? pl.y,
+            now
+          );
+          let actorVx = pl.vx || 0;
+          let actorVy = pl.vy || 0;
+          if (
+            pl.id === playerId &&
+            Math.hypot(actorVx, actorVy) < 15 &&
+            hasMovementInput(activeLocalInput)
+          ) {
+            const norm = normalizePlayerInputDirection(
+              activeLocalInput,
+              Boolean(pl.statuses?.some((s) => s.type === 'disoriented')),
+              now
+            );
+            actorVx = norm.mx * 185;
+            actorVy = norm.my * 185;
+          }
+          grassActors.push({
+            x: dashSample ? dashSample.x : (smoothPos?.x ?? pl.x),
+            y: dashSample ? dashSample.y : (smoothPos?.y ?? pl.y),
+            vx: actorVx,
+            vy: actorVy,
+            radius: 14,
+          });
+        }
+        for (let i = 0; i < snap.enemies.length; i++) {
+          const en = snap.enemies[i];
+          if (en.hp <= 0) continue;
+          grassActors.push({
+            x: en.x,
+            y: en.y,
+            vx: en.vx,
+            vy: en.vy,
+            radius: en.radius,
+          });
+        }
+        overworldGrassField.update(grassActors, dtSec, now, worldView);
+        overworldGrassField.drawVisible(ctx, worldView, now);
       } else {
         const portalSealText =
           snap.bossRoomCleared && (snap.guardiansRemaining ?? 0) > 0
@@ -4386,6 +4461,37 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         ) {
           continue;
         }
+        if (hd2dAtmo && prop.kind !== 'coin' && prop.kind !== 'potion') {
+          drawHd2dDirectionalCastShadow(
+            ctx,
+            prop.x,
+            prop.y,
+            prop.kind === 'warden_gate' ? 28 : 13,
+            hd2dAtmo.shadowColor,
+            prop.kind === 'warden_gate' ? 1.5 : 0.95
+          );
+          if (prop.kind === 'shrine' && !prop.opened) {
+            drawHd2dWorldGlowPool(
+              ctx,
+              prop.x,
+              prop.y + 4,
+              46,
+              'rgba(56, 189, 248, 0.72)',
+              'rgba(129, 140, 248, 0.25)',
+              0.24
+            );
+          } else if (prop.kind === 'relic_chest' && !prop.opened) {
+            drawHd2dWorldGlowPool(
+              ctx,
+              prop.x,
+              prop.y + 4,
+              42,
+              'rgba(253, 224, 71, 0.68)',
+              'rgba(245, 158, 11, 0.24)',
+              0.22
+            );
+          }
+        }
         if (prop.kind === 'relic_chest') {
           drawRelicVault(ctx, prop, now);
           particleManager.spawnVaultGleam(prop.x, prop.y, !prop.opened, now);
@@ -4408,6 +4514,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           ) {
             continue;
           }
+          if (hd2dAtmo) {
+            drawHd2dDirectionalCastShadow(ctx, npc.x, npc.y, 13, hd2dAtmo.shadowColor, 1.05);
+          }
           const npcPose = resolveNpcDirection8(npc, snap.players, 140);
           drawNpc(ctx, npc, now, npcPose, me?.npcDialogue?.npcId ?? null);
         }
@@ -4422,6 +4531,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             dummy.y > worldView.bottom + 96
           ) {
             continue;
+          }
+          if (hd2dAtmo) {
+            drawHd2dDirectionalCastShadow(ctx, dummy.x, dummy.y, 13, hd2dAtmo.shadowColor, 1.0);
           }
           const dummyImpact = enemyImpactMap.get(dummy.id);
           const dummyImpactVis = sampleEnemyImpactVisual(dummyImpact, now);
@@ -4490,6 +4602,17 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           prevEnemyFacing?.facingLeft ?? false
         );
         enemyFacingMap.set(en.id, { dir: enemyPose.dir, facingLeft: enemyPose.facingLeft });
+
+        if (hd2dAtmo && en.hp > 0) {
+          drawHd2dDirectionalCastShadow(
+            ctx,
+            ex,
+            ey,
+            en.radius,
+            hd2dAtmo.shadowColor,
+            en.kind === 'boss' ? 1.55 : 1.0
+          );
+        }
 
         if (en.kind !== 'boss') {
           // Subtle gilded ground ring beneath Elite dungeon mobs
@@ -5525,6 +5648,20 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             );
           }
         }
+        if (hd2dAtmo) {
+          drawHd2dDirectionalCastShadow(ctx, hx, hy, 12, hd2dAtmo.shadowColor, 1.05);
+          if (isLocalPlayer) {
+            drawHd2dWorldGlowPool(
+              ctx,
+              hx,
+              hy + 2,
+              40,
+              isOverworldMap ? 'rgba(254, 243, 199, 0.35)' : 'rgba(253, 210, 125, 0.55)',
+              isOverworldMap ? 'rgba(134, 239, 172, 0.12)' : 'rgba(245, 158, 11, 0.16)',
+              isOverworldMap ? 0.14 : 0.22
+            );
+          }
+        }
         drawHeroSprite(ctx, p, hx, hy, {
           aimAngle: ang,
           bob,
@@ -5546,6 +5683,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           dashRimColor: dashVisual?.palette.glow,
           dashFlashAlpha: dashVisual?.rimFlashAlpha,
         });
+        if (p.heroClass === 'vanguard' && (p.crimsonFrenzyMs || 0) > 0) {
+          drawCrimsonFrenzyAuraForegroundPixel(ctx, hx, hy, now);
+        }
 
         // Spawn Protection Golden Aura (Open World respawn grace)
         if ((p.spawnProtectionMs || 0) > 0) {
@@ -5639,6 +5779,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         drawClericPulseWavePixel(ctx, pulse.x, pulse.y, radius, alpha);
       }
 
+      if (isOverworldMap && overworldGrassField) {
+        overworldGrassField.drawForegroundVisible(ctx, worldView, now);
+      }
+
       // Enhanced Projectiles & Combat Trails (smoothly extrapolated & viewport-culled)
       const projLeadSec = Math.min(0.032, Math.max(0, (now - lastSnapshotAt) / 1000));
       activeProjIds.clear();
@@ -5711,6 +5855,28 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         mainCtx.drawImage(worldBuf, 0, 0, bufW, bufH, destX, destY, destW, destH);
       }
       mainCtx.restore();
+
+      if (hd2dEnabled && worldBuf !== canvas) {
+        hd2dCompositor.applyPostProcess({
+          mainCtx,
+          worldBuf,
+          bufW,
+          bufH,
+          destX,
+          destY,
+          destW,
+          destH,
+          cw,
+          ch,
+          camX: snappedCamX,
+          camY: snappedCamY,
+          zoom,
+          now,
+          biome: map.biome,
+          isTavern: isTavernMap,
+          worldView,
+        });
+      }
 
       {
         const ctx = mainCtx;
@@ -6782,6 +6948,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       window.visualViewport?.removeEventListener('resize', resize);
       resizeObserver?.disconnect();
       window.removeEventListener('scroll', updateCanvasRect);
+      window.removeEventListener(HD2D_CHANGE_EVENT, handleHd2dChange);
     };
   }, [latestSnapshotRef, map, playerId]);
 

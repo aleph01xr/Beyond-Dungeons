@@ -16473,9 +16473,9 @@ async function runRegressionTests() {
     }
   });
 
-  // --- Test 170: Pixel-Art Crimson Frenzy Aura ---
-  await test('170. Pixelated Crimson Frenzy Aura: Renders stepped 2px pixel flames, rings, wisps & embers without gradients, bezier curves, arcs, or rotation', async () => {
-    const { drawCrimsonFrenzyAuraPixel } = await import('./src/client/pixelSkillVfx.ts');
+  // --- Test 170: Pixel-Art Dragon Ball Crimson Frenzy Body Aura ---
+  await test('170. Pixelated Crimson Frenzy Aura: Renders full-body Dragon Ball ki mantle and foreground streaks around character without gradients, curves, or floor fire puddles', async () => {
+    const { drawCrimsonFrenzyAuraPixel, drawCrimsonFrenzyAuraForegroundPixel } = await import('./src/client/pixelSkillVfx.ts');
 
     const counts = { rect: 0, arc: 0, ellipse: 0, bezier: 0, quad: 0, grad: 0, rotate: 0 };
     const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
@@ -16510,23 +16510,46 @@ async function runRegressionTests() {
       createLinearGradient: () => { counts.grad++; return { addColorStop: noop }; },
     } as unknown as CanvasRenderingContext2D;
 
-    drawCrimsonFrenzyAuraPixel(ctx, 200, 180, 4200);
+    const hx = 200;
+    const hy = 180;
+    drawCrimsonFrenzyAuraPixel(ctx, hx, hy, 4200);
     assert.strictEqual(counts.arc, 0, 'Crimson Frenzy aura must not use smooth ctx.arc');
     assert.strictEqual(counts.ellipse, 0, 'Crimson Frenzy aura must not use smooth ctx.ellipse');
     assert.strictEqual(counts.bezier, 0, 'Crimson Frenzy aura must not use smooth ctx.bezierCurveTo');
     assert.strictEqual(counts.quad, 0, 'Crimson Frenzy aura must not use smooth ctx.quadraticCurveTo');
     assert.strictEqual(counts.grad, 0, 'Crimson Frenzy aura must not use smooth radial/linear gradients');
     assert.strictEqual(counts.rotate, 0, 'Crimson Frenzy aura must not rotate the canvas');
-    assert.ok(counts.rect >= 80, `Expected dense stepped pixel blocks for Crimson Frenzy aura (got ${counts.rect})`);
+    assert.ok(counts.rect >= 60, `Expected dense stepped pixel blocks for Crimson Frenzy aura (got ${counts.rect})`);
     assert.ok(
       rects.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
       'Every Crimson Frenzy aura pixel block must align cleanly to the 2px pixel grid'
     );
 
+    // Must rise above hero helmet & wrap both sides of the body rather than just burning the floor at hy+8
+    const minY = Math.min(...rects.map((r) => r.y));
+    const maxY = Math.max(...rects.map((r) => r.y + r.h));
+    const minX = Math.min(...rects.map((r) => r.x));
+    const maxX = Math.max(...rects.map((r) => r.x + r.w));
+    assert.ok(minY <= hy - 36, `Aura flame crown must rise well above head (minY=${minY}, hy=${hy})`);
+    assert.ok(maxY >= hy + 8, `Aura must envelop down to stance (maxY=${maxY}, hy=${hy})`);
+    assert.ok(minX <= hx - 16 && maxX >= hx + 16, `Aura must wrap both flanks around torso (span ${minX}..${maxX})`);
+
+    // Foreground wrap-around layer after drawHeroSprite
+    const beforeFg = counts.rect;
+    rects.length = 0;
+    drawCrimsonFrenzyAuraForegroundPixel(ctx, hx, hy, 4200);
+    assert.strictEqual(counts.arc, 0, 'Crimson Frenzy foreground aura must not use ctx.arc');
+    assert.ok(counts.rect - beforeFg >= 15, `Expected foreground body-wrap ki streaks & sparks (got ${counts.rect - beforeFg})`);
+    assert.ok(
+      rects.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Every foreground ki block must align cleanly to the 2px pixel grid'
+    );
+
     const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
     assert.ok(
-      canvasSrc.includes('drawCrimsonFrenzyAuraPixel(ctx, hx, hy, now)'),
-      'GameCanvas.tsx must render Crimson Frenzy aura via drawCrimsonFrenzyAuraPixel'
+      canvasSrc.includes('drawCrimsonFrenzyAuraPixel(ctx, hx, hy, now)') &&
+        canvasSrc.includes('drawCrimsonFrenzyAuraForegroundPixel(ctx, hx, hy, now)'),
+      'GameCanvas.tsx must render both back mantle and foreground body-wrap layers of the Crimson Frenzy aura'
     );
 
     // Frenzy motes must also render as crisp pixel blocks without smooth curved flame/arc shapes
@@ -16534,8 +16557,8 @@ async function runRegressionTests() {
     try {
       Math.random = () => 0.1;
       const pm = new ParticleManager({ maxParticles: 100, reserveForCritical: 20, reserveForHigh: 20 });
-      pm.spawnCrimsonFrenzyMote(200, 180, 4200);
-      pm.spawnCrimsonFrenzyMote(200, 180, 4212);
+      pm.spawnCrimsonFrenzyMote(hx, hy, 4200);
+      pm.spawnCrimsonFrenzyMote(hx, hy, 4212);
       assert.strictEqual(pm.count, 2, 'Expected Crimson Frenzy motes to spawn');
       const beforeArcs = counts.arc;
       const beforeQuads = counts.quad;
@@ -16547,6 +16570,477 @@ async function runRegressionTests() {
     } finally {
       Math.random = prevRandom;
     }
+  });
+
+  await test('Test 171: Unified 16-bit pixel plaque UI system across CSS tokens, PixelUiChrome, lobbies, HUDs, and modals', () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    assert.ok(css.includes('.pixel-banner-plaque'), 'index.css must define .pixel-banner-plaque');
+    assert.ok(css.includes('.pixel-plaque'), 'index.css must define .pixel-plaque');
+    assert.ok(css.includes('.pixel-dither-bg'), 'index.css must define .pixel-dither-bg');
+    assert.ok(css.includes('.pixel-battlement-bar'), 'index.css must define .pixel-battlement-bar');
+    assert.ok(css.includes('.pixel-battlement-footer'), 'index.css must define .pixel-battlement-footer');
+    assert.ok(css.includes('.pixel-meter'), 'index.css must define .pixel-meter');
+    assert.ok(css.includes('.pixel-backdrop'), 'index.css must define .pixel-backdrop');
+    assert.ok(css.includes('#22202d'), 'index.css .stone-panel must be harmonized to dark obsidian slate #22202d');
+
+    const chrome = fs.readFileSync(path.join(process.cwd(), 'src/components/PixelUiChrome.tsx'), 'utf8');
+    assert.ok(chrome.includes('PixelCornerRivets'), 'PixelUiChrome must export PixelCornerRivets');
+    assert.ok(chrome.includes('PixelDivider'), 'PixelUiChrome must export PixelDivider');
+    assert.ok(chrome.includes('PixelDungeonBackdrop'), 'PixelUiChrome must export PixelDungeonBackdrop');
+    assert.ok(chrome.includes('shapeRendering="crispEdges"'), 'PixelUiChrome SVGs must use crispEdges');
+
+    const checkedComponents = [
+      'src/components/LoginScreen.tsx',
+      'src/components/ChangelogPanel.tsx',
+      'src/components/FullChangelogModal.tsx',
+      'src/components/SanctuaryLobby.tsx',
+      'src/components/PartyLobbyView.tsx',
+      'src/components/ArmamentShopPanel.tsx',
+      'src/components/DailyQuestsPanel.tsx',
+      'src/components/GameMenuModal.tsx',
+      'src/components/ExpeditionGateModal.tsx',
+      'src/components/TouchSettingsModal.tsx',
+      'src/components/CharacterInventoryModal.tsx',
+      'src/components/ExpandedMapModal.tsx',
+      'src/components/AdminPanel.tsx',
+      'src/components/DungeonRunView.tsx',
+      'src/components/VoiceHUD.tsx',
+      'src/components/TouchControls.tsx',
+    ];
+    for (const relPath of checkedComponents) {
+      const src = fs.readFileSync(path.join(process.cwd(), relPath), 'utf8');
+      assert.ok(!src.includes('backdrop-blur'), `${relPath} must not use backdrop-blur`);
+      assert.ok(!src.includes('bg-gradient-to-r'), `${relPath} must not use smooth bg-gradient-to-r bars`);
+      assert.ok(!src.includes('animate-pulse'), `${relPath} must not use SaaS animate-pulse`);
+      assert.ok(!src.includes('animate-ping'), `${relPath} must not use SaaS animate-ping`);
+      assert.ok(!src.includes('animate-bounce'), `${relPath} must not use animate-bounce`);
+      assert.ok(
+        src.includes('pixel-banner-plaque') || src.includes('pixel-plaque') || src.includes('pixel-meter'),
+        `${relPath} must adopt the unified pixel-plaque / pixel-meter UI system`
+      );
+    }
+  });
+
+  await test('172. Streamlined 16-Bit RPG Menu Flow: Scroll Banner Title, Filigree Dialogue Frame & Progressive Sanctuary Sub-Views', async () => {
+    const chrome = fs.readFileSync(path.join(process.cwd(), 'src/components/PixelUiChrome.tsx'), 'utf8');
+    const login = fs.readFileSync(path.join(process.cwd(), 'src/components/LoginScreen.tsx'), 'utf8');
+    const lobby = fs.readFileSync(path.join(process.cwd(), 'src/components/SanctuaryLobby.tsx'), 'utf8');
+    const party = fs.readFileSync(path.join(process.cwd(), 'src/components/PartyLobbyView.tsx'), 'utf8');
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+
+    assert.ok(chrome.includes('PixelScrollBanner') && chrome.includes('PixelRpgDialogBox') && chrome.includes('PixelScenicBackdrop'));
+    assert.ok(css.includes('.pixel-scroll-banner') && css.includes('.pixel-rpg-dialog') && css.includes('.pixel-rpg-btn'));
+    assert.ok(login.includes('PixelScrollBanner') && login.includes('PixelRpgDialogBox') && !login.includes('<ChangelogPanel'));
+    assert.ok(lobby.includes("useState<LobbyView>('home')") && lobby.includes('PixelScrollBanner') && lobby.includes('PixelRpgDialogBox'));
+    assert.ok(party.includes('PixelRpgDialogBox'));
+  });
+
+  await test('173. Interactive Overworld Grass: Bends When Stepped On, Springs Back Upright, & Renders on 2px Pixel Grid', async () => {
+    const { generateOpenWorldMap } = await import('./src/server/overworldGenerator.ts');
+    const { OverworldGrassField } = await import('./src/client/overworldGrass.ts');
+    const gen = generateOpenWorldMap(777);
+    const grass = new OverworldGrassField(gen.map);
+
+    // 1. Populates emerald meadow tiles (code 1) and excludes non-grass tiles (0, 2, 3, 4, 5, 6)
+    let sampleMeadowTile: { tx: number; ty: number } | null = null;
+    let checkedNonMeadow = 0;
+    for (let ty = 3; ty < gen.map.height - 3; ty++) {
+      for (let tx = 3; tx < gen.map.width - 3; tx++) {
+        const code = gen.map.tiles[ty * gen.map.width + tx];
+        const count = grass.getTuftCountInTile(tx, ty);
+        if (code === 1) {
+          if (!sampleMeadowTile && count >= 2) {
+            sampleMeadowTile = { tx, ty };
+          }
+        } else {
+          assert.strictEqual(count, 0, `Non-meadow tile code ${code} at (${tx},${ty}) must not contain grass tufts`);
+          checkedNonMeadow++;
+        }
+      }
+    }
+    assert.ok(sampleMeadowTile, 'Expected at least one emerald meadow tile populated with interactive grass tufts');
+    assert.ok(checkedNonMeadow > 50, 'Expected non-meadow tiles to be validated empty');
+
+    const stepX = sampleMeadowTile!.tx * TILE_SIZE + 16;
+    const stepY = sampleMeadowTile!.ty * TILE_SIZE + 8;
+    const view = {
+      left: stepX - 120,
+      right: stepX + 120,
+      top: stepY - 120,
+      bottom: stepY + 120,
+      width: 240,
+      height: 240,
+    };
+
+    const rectsIdle: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const counts = { arc: 0, ellipse: 0, bezier: 0, quad: 0, rotate: 0, grad: 0 };
+    const noop = () => {};
+    let activeRects = rectsIdle;
+    const mockCtx = {
+      save: noop,
+      restore: noop,
+      translate: noop,
+      scale: noop,
+      rotate: () => { counts.rotate++; },
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      bezierCurveTo: () => { counts.bezier++; },
+      quadraticCurveTo: () => { counts.quad++; },
+      arc: () => { counts.arc++; },
+      ellipse: () => { counts.ellipse++; },
+      fillRect: (x: number, y: number, w: number, h: number) => {
+        activeRects.push({ x, y, w, h });
+      },
+      fill: noop,
+      stroke: noop,
+      createRadialGradient: () => { counts.grad++; return { addColorStop: noop }; },
+      createLinearGradient: () => { counts.grad++; return { addColorStop: noop }; },
+      fillStyle: '#fff',
+    } as unknown as CanvasRenderingContext2D;
+
+    grass.drawVisible(mockCtx, view, 5000);
+    assert.ok(rectsIdle.length >= 20, `Expected visible pixel grass rects in meadow view (got ${rectsIdle.length})`);
+    assert.ok(
+      rectsIdle.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Idle grass pixel blocks must align strictly to the 2px pixel grid'
+    );
+
+    // 2. Stepping onto meadow disturbs nearby grass tufts and shifts blade pixel rects
+    for (let f = 0; f < 5; f++) {
+      grass.update([{ x: stepX, y: stepY, vx: 180, vy: 0, radius: 14 }], 0.016, 5050 + f * 16, view);
+    }
+    assert.ok(grass.getActiveDisturbedCount() > 0, 'Stepping onto meadow grass must disturb nearby tufts');
+
+    const rectsStepped: Array<{ x: number; y: number; w: number; h: number }> = [];
+    activeRects = rectsStepped;
+    grass.drawVisible(mockCtx, view, 5130);
+    assert.strictEqual(counts.arc, 0, 'Overworld grass must not use ctx.arc');
+    assert.strictEqual(counts.ellipse, 0, 'Overworld grass must not use ctx.ellipse');
+    assert.strictEqual(counts.bezier, 0, 'Overworld grass must not use ctx.bezierCurveTo');
+    assert.strictEqual(counts.quad, 0, 'Overworld grass must not use ctx.quadraticCurveTo');
+    assert.strictEqual(counts.rotate, 0, 'Overworld grass must not use ctx.rotate');
+    assert.strictEqual(counts.grad, 0, 'Overworld grass must not use gradients');
+    assert.ok(
+      rectsStepped.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Stepped grass and flecks must align strictly to the 2px pixel grid'
+    );
+    const serializedIdle = JSON.stringify(rectsIdle.slice(0, 60));
+    const serializedStepped = JSON.stringify(rectsStepped.slice(0, 60));
+    assert.notStrictEqual(serializedStepped, serializedIdle, 'Stepping onto grass must visibly displace/flatten grass pixels');
+
+    // 3. Moving away allows spring physics to settle all tufts cleanly back upright
+    for (let f = 0; f < 90; f++) {
+      grass.update([], 0.02, 5200 + f * 20, view);
+    }
+    assert.strictEqual(grass.getActiveDisturbedCount(), 0, 'Disturbed grass tufts must spring back upright cleanly after player leaves');
+
+    // 4. Tall grass patches populate outer Overworld meadows and part foreground blades cleanly on the 2px pixel grid
+    const { isOverworldTallGrassTile } = await import('./src/client/overworldGrass.ts');
+    assert.ok(grass.getTallGrassCount() > 150, `Expected abundant Overworld tall grass tufts (got ${grass.getTallGrassCount()})`);
+    assert.strictEqual(isOverworldTallGrassTile(60, 45), false, 'Crossroads Bastion center must remain clear of tall grass');
+
+    let tallTile: { tx: number; ty: number } | null = null;
+    for (let ty = 6; ty < gen.map.height - 6 && !tallTile; ty++) {
+      for (let tx = 6; tx < gen.map.width - 6; tx++) {
+        if (gen.map.tiles[ty * gen.map.width + tx] === 1 && isOverworldTallGrassTile(tx, ty)) {
+          tallTile = { tx, ty };
+          break;
+        }
+      }
+    }
+    assert.ok(tallTile, 'Expected at least one tall grass meadow tile in Overworld');
+
+    const tallX = tallTile!.tx * TILE_SIZE + 16;
+    const tallY = tallTile!.ty * TILE_SIZE + 8;
+    const tallView = { left: tallX - 120, right: tallX + 120, top: tallY - 120, bottom: tallY + 120, width: 240, height: 240 };
+
+    const tallIdleRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    activeRects = tallIdleRects;
+    grass.drawForegroundVisible(mockCtx, tallView, 6000);
+    assert.ok(tallIdleRects.length >= 16, `Expected foreground tall grass pixel blades (got ${tallIdleRects.length})`);
+    assert.ok(
+      tallIdleRects.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Tall grass foreground blades must align strictly to the 2px pixel grid'
+    );
+
+    for (let f = 0; f < 5; f++) {
+      grass.update([{ x: tallX, y: tallY, vx: 195, vy: 0, radius: 14 }], 0.016, 6050 + f * 16, tallView);
+    }
+    const tallSteppedRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    activeRects = tallSteppedRects;
+    grass.drawForegroundVisible(mockCtx, tallView, 6130);
+    assert.ok(
+      tallSteppedRects.every((r) => r.x % 2 === 0 && r.y % 2 === 0 && r.w % 2 === 0 && r.h % 2 === 0),
+      'Stepped tall grass foreground blades must align strictly to the 2px pixel grid'
+    );
+    assert.notStrictEqual(
+      JSON.stringify(tallSteppedRects.slice(0, 60)),
+      JSON.stringify(tallIdleRects.slice(0, 60)),
+      'Stepping into tall grass must visibly part/flatten foreground blades'
+    );
+    for (let f = 0; f < 90; f++) {
+      grass.update([], 0.02, 6200 + f * 20, tallView);
+    }
+    assert.strictEqual(grass.getActiveDisturbedCount(), 0, 'Stepped tall grass must spring back upright cleanly');
+
+    // 5. GameCanvas integration wiring
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    assert.ok(
+      canvasSrc.includes('OverworldGrassField') &&
+        canvasSrc.includes('overworldGrassField.update(') &&
+        canvasSrc.includes('overworldGrassField.drawVisible(') &&
+        canvasSrc.includes('overworldGrassField.drawForegroundVisible('),
+      'GameCanvas.tsx must instantiate, update, and draw both ground and foreground OverworldGrassField passes in Overworld'
+    );
+  });
+
+  await test('174. Relic & Scroll Choice Cards: Wrap Text Inside Cards Without Shifting or Horizontal Overflow', async () => {
+    const css = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    const drv = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+
+    assert.ok(css.includes('.stone-choice-card'), 'index.css must define dedicated .stone-choice-card styles');
+    const choiceRuleMatch = css.match(/\.stone-choice-card\s*\{([\s\S]*?)\}/);
+    assert.ok(choiceRuleMatch, 'Expected .stone-choice-card CSS rule block');
+    assert.ok(choiceRuleMatch![1].includes('white-space: normal'), '.stone-choice-card must allow wrapped lines');
+    assert.ok(choiceRuleMatch![1].includes('min-width: 0'), '.stone-choice-card must enforce min-width: 0 inside CSS Grid');
+    assert.ok(choiceRuleMatch![1].includes('justify-content: space-between'), '.stone-choice-card must align header/body top and CTA bottom');
+
+    const relicSectionStart = drv.indexOf('{/* Relic Draft Modal */}');
+    const relicSectionEnd = drv.indexOf('{/* Ancient Scroll Draft Modal', relicSectionStart);
+    assert.ok(relicSectionStart !== -1 && relicSectionEnd > relicSectionStart, 'Relic Draft Modal section not found');
+    const relicBlock = drv.slice(relicSectionStart, relicSectionEnd);
+
+    assert.ok(relicBlock.includes('stone-choice-card'), 'Relic option cards must use .stone-choice-card');
+    assert.ok(!relicBlock.includes('stone-button stone-button-dark h-auto flex-col'), 'Relic option cards must not use nowrap .stone-button');
+    assert.ok(relicBlock.includes('break-words') && relicBlock.includes('min-w-0'), 'Relic option text containers must wrap cleanly inside grid tracks');
+  });
+
+  await test('175. HD-2D Diorama Lighting & Post-Processing: Tilt-Shift, Bloom, God Rays, Bokeh & Directional Shadows', async () => {
+    const {
+      getHd2dEnabled,
+      getHd2dBiomeAtmosphere,
+      drawHd2dDirectionalCastShadow,
+      drawHd2dWorldGlowPool,
+      Hd2dCompositor,
+    } = await import('./src/client/hd2dRenderer.ts');
+
+    assert.strictEqual(getHd2dEnabled(), true, 'HD-2D rendering must be enabled by default');
+
+    const overworldAtmo = getHd2dBiomeAtmosphere('overworld', false);
+    const tavernAtmo = getHd2dBiomeAtmosphere('catacombs', true);
+    const catacombsAtmo = getHd2dBiomeAtmosphere('catacombs', false);
+    const emberAtmo = getHd2dBiomeAtmosphere('ember', false);
+    assert.ok(overworldAtmo.tiltStrength > 0.5 && overworldAtmo.rayAlpha > 0.1);
+    assert.notStrictEqual(tavernAtmo.rayColor, catacombsAtmo.rayColor, 'Tavern & Catacombs god rays must have distinct biome palettes');
+    assert.notStrictEqual(emberAtmo.vignetteColor, overworldAtmo.vignetteColor, 'Ember & Overworld vignettes must be biome-tuned');
+
+    let shadowDraws = 0;
+    let glowDraws = 0;
+    let screenRaysAndBokeh = 0;
+    const noop = () => {};
+    const mockCtx = {
+      save: noop,
+      restore: noop,
+      translate: noop,
+      transform: noop,
+      beginPath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      closePath: noop,
+      ellipse: noop,
+      arc: noop,
+      fill: () => {
+        shadowDraws++;
+        screenRaysAndBokeh++;
+      },
+      fillRect: () => {
+        glowDraws++;
+        screenRaysAndBokeh++;
+      },
+      drawImage: noop,
+      createLinearGradient: () => ({ addColorStop: noop }),
+      createRadialGradient: () => ({ addColorStop: noop }),
+      fillStyle: '#000',
+      globalCompositeOperation: 'source-over',
+      globalAlpha: 1,
+      imageSmoothingEnabled: false,
+    } as unknown as CanvasRenderingContext2D;
+
+    drawHd2dDirectionalCastShadow(mockCtx, 120, 140, 14, overworldAtmo.shadowColor, 1.1);
+    assert.strictEqual(shadowDraws, 1, 'Directional cast shadow helper must render projected silhouette');
+
+    drawHd2dWorldGlowPool(mockCtx, 120, 140, 42, 'rgba(255,240,170,0.6)', 'rgba(245,158,11,0.2)', 0.22);
+    assert.strictEqual(glowDraws, 1, 'World glow pool helper must draw additive illumination');
+
+    const comp = new Hd2dCompositor();
+    comp.applyPostProcess({
+      mainCtx: mockCtx,
+      worldBuf: {} as HTMLCanvasElement,
+      bufW: 320,
+      bufH: 180,
+      destX: 0,
+      destY: 0,
+      destW: 1280,
+      destH: 720,
+      cw: 1280,
+      ch: 720,
+      camX: 600,
+      camY: 450,
+      zoom: 2,
+      now: 12345,
+      biome: 'overworld',
+      isTavern: false,
+    });
+    assert.ok(screenRaysAndBokeh >= 20, `Expected light shafts, bokeh motes & color grade draws (got ${screenRaysAndBokeh})`);
+
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    const settingsSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/TouchSettingsModal.tsx'), 'utf8');
+    assert.ok(
+      canvasSrc.includes('Hd2dCompositor') &&
+        canvasSrc.includes('hd2dCompositor.applyPostProcess(') &&
+        canvasSrc.includes('drawHd2dDirectionalCastShadow(') &&
+        canvasSrc.includes('HD2D_CHANGE_EVENT'),
+      'GameCanvas must integrate Hd2dCompositor, directional shadows, and live HD-2D toggle listener'
+    );
+    assert.ok(
+      settingsSrc.includes('HD-2D Diorama Lighting') && settingsSrc.includes('setHd2dEnabled'),
+      'TouchSettingsModal Display tab must expose HD-2D toggle control'
+    );
+  });
+
+  await test('176. Auth Login Validation: Allow Legacy & Short Passwords on Login While Enforcing 8+ Chars on Register', async () => {
+    const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+    const loginSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/LoginScreen.tsx'), 'utf8');
+
+    const loginRouteStart = serverSrc.indexOf("app.post('/api/auth/login'");
+    const registerRouteStart = serverSrc.indexOf("app.post('/api/auth/register'");
+    const changePwRouteStart = serverSrc.indexOf("app.post('/api/auth/change-password'");
+    assert.ok(loginRouteStart !== -1 && registerRouteStart > loginRouteStart && changePwRouteStart > registerRouteStart);
+
+    const loginRouteBlock = serverSrc.slice(loginRouteStart, registerRouteStart);
+    const registerRouteBlock = serverSrc.slice(registerRouteStart, changePwRouteStart);
+    const changePwRouteBlock = serverSrc.slice(changePwRouteStart, changePwRouteStart + 900);
+
+    assert.ok(
+      loginRouteBlock.includes('if (!passwordRaw)') &&
+        !loginRouteBlock.includes('passwordRaw.length < 8'),
+      '/api/auth/login must accept non-empty legacy/short passwords and verify via verifyPassword'
+    );
+    assert.ok(
+      loginRouteBlock.includes("acc.usernameLower === 'aleph'") &&
+        loginRouteBlock.includes('verifyPassword(passwordRaw, acc.passwordHash)'),
+      '/api/auth/login must verify stored password hash and preserve Aleph admin status'
+    );
+    assert.ok(
+      registerRouteBlock.includes('passwordRaw.length < 8'),
+      '/api/auth/register must keep enforcing 8+ character passwords'
+    );
+    assert.ok(
+      changePwRouteBlock.includes('newPassword.length < 8'),
+      '/api/auth/change-password must keep enforcing 8+ character passwords'
+    );
+
+    assert.ok(
+      loginSrc.includes("if (view === 'register')") &&
+        loginSrc.includes("else if (!password)") &&
+        loginSrc.includes("placeholder={view === 'register' ? 'Password (8+ chars)' : 'Password'}"),
+      'LoginScreen must allow non-empty passwords in login view while keeping 8+ char rule for registration'
+    );
+  });
+
+  await test('177. Pixel-Art Attribute Icons: STR, VIT, DEX, INT, FTH PNGs & UI Integration', async () => {
+    const {
+      PRIMARY_STAT_ORDER,
+      PRIMARY_STAT_THEME,
+      getPrimaryStatIcon,
+    } = await import('./src/shared/statTheme.ts');
+
+    for (const key of PRIMARY_STAT_ORDER) {
+      const meta = PRIMARY_STAT_THEME[key];
+      assert.ok(meta.iconPath.startsWith('/assets/aistudio/'), `${key} must reference /assets/aistudio/ path`);
+      assert.strictEqual(getPrimaryStatIcon(key), meta.iconPath);
+      const diskPath = path.join(process.cwd(), 'public', meta.iconPath);
+      assert.ok(fs.existsSync(diskPath), `Missing pixel icon asset on disk: ${diskPath}`);
+      const buf = fs.readFileSync(diskPath);
+      assert.strictEqual(buf.slice(0, 8).toString('hex'), '89504e470d0a1a0a', `${key} must be valid PNG`);
+      const w = buf.readUInt32BE(16);
+      const h = buf.readUInt32BE(20);
+      assert.ok(w >= 32 && h >= 32 && w === h, `${key} icon must be crisp square pixel sprite (${w}x${h})`);
+    }
+    assert.strictEqual(getPrimaryStatIcon('str'), PRIMARY_STAT_THEME.strength.iconPath);
+    assert.strictEqual(getPrimaryStatIcon('vit'), PRIMARY_STAT_THEME.vitality.iconPath);
+    assert.strictEqual(getPrimaryStatIcon('dex'), PRIMARY_STAT_THEME.dexterity.iconPath);
+    assert.strictEqual(getPrimaryStatIcon('int'), PRIMARY_STAT_THEME.intelligence.iconPath);
+    assert.strictEqual(getPrimaryStatIcon('fth'), PRIMARY_STAT_THEME.faith.iconPath);
+
+    const statIconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/StatIcon.tsx'), 'utf8');
+    assert.ok(statIconSrc.includes('pixelated') && statIconSrc.includes('onError'), 'StatIcon must render pixelated PNG with error fallback');
+
+    for (const rel of [
+      'src/components/DungeonRunView.tsx',
+      'src/components/PartyLobbyView.tsx',
+      'src/components/CharacterInventoryModal.tsx',
+      'src/components/SanctuaryLobby.tsx',
+    ]) {
+      const src = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+      assert.ok(src.includes('<StatIcon'), `${rel} must render <StatIcon />`);
+    }
+  });
+
+  await test('178. Clean Stats Rows (No Formula Text) & 32x32 Pixel-Art Armaments Redesign', async () => {
+    const { WEAPON_CATALOG, VESTMENT_CATALOG } = await import('./src/shared/armaments.ts');
+
+    const dungeonViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const partyLobbySrc = fs.readFileSync(path.join(process.cwd(), 'src/components/PartyLobbyView.tsx'), 'utf8');
+    assert.ok(
+      !dungeonViewSrc.includes('meta.scalingSummary') && !dungeonViewSrc.includes('meta.conciseDesc'),
+      'DungeonRunView Adventurer Attributes modal must not render attribute scaling descriptions'
+    );
+    assert.ok(
+      !partyLobbySrc.includes('meta.scalingSummary') && !partyLobbySrc.includes('meta.conciseDesc'),
+      'PartyLobbyView Hero Attributes modal must not render attribute scaling descriptions'
+    );
+
+    const iconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ArmamentIcon.tsx'), 'utf8');
+    assert.ok(
+      iconSrc.includes('viewBox="0 0 32 32"') &&
+        iconSrc.includes('outline(') &&
+        iconSrc.includes('drawContouredArmor(') &&
+        iconSrc.includes('export const ArmamentFrame'),
+      'ArmamentIcon must implement 32x32 outlined pixel sprites, contoured armor, and ArmamentFrame'
+    );
+
+    const allCatalog = [...WEAPON_CATALOG, ...VESTMENT_CATALOG];
+    assert.strictEqual(allCatalog.length, 24, 'Expected 12 weapons and 12 vestments in armament catalogs');
+    for (const item of allCatalog) {
+      assert.ok(
+        iconSrc.includes(`case '${item.id}':`),
+        `ArmamentIcon must provide dedicated 32x32 sprite art for armament '${item.id}'`
+      );
+    }
+
+    const shopSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ArmamentShopPanel.tsx'), 'utf8');
+    const invSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CharacterInventoryModal.tsx'), 'utf8');
+    assert.ok(shopSrc.includes('<ArmamentFrame'), 'ArmamentShopPanel must render <ArmamentFrame>');
+    assert.ok(invSrc.includes('<ArmamentFrame'), 'CharacterInventoryModal must render <ArmamentFrame>');
+  });
+
+  await test('179. Admin Bootstrap Override: Syncs Aleph Password From ADMIN_BOOTSTRAP_PASSWORD When Configured', async () => {
+    const serverSrc = fs.readFileSync(path.join(process.cwd(), 'server.ts'), 'utf8');
+    const envExampleSrc = fs.readFileSync(path.join(process.cwd(), '.env.example'), 'utf8');
+
+    assert.ok(
+      envExampleSrc.includes('ADMIN_BOOTSTRAP_PASSWORD='),
+      '.env.example must declare ADMIN_BOOTSTRAP_PASSWORD='
+    );
+    assert.ok(
+      serverSrc.includes('bootstrapPassword.length >= 8') &&
+        serverSrc.includes('!verifyPassword(bootstrapPassword, existing.passwordHash)') &&
+        serverSrc.includes('existing.passwordHash = hashPassword(bootstrapPassword)'),
+      'server.ts must allow configured ADMIN_BOOTSTRAP_PASSWORD (>= 8 chars) to sync existing Aleph account hash'
+    );
   });
 
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);

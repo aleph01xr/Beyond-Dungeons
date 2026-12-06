@@ -12,6 +12,7 @@ import {
 } from '../shared/armaments.ts';
 import { type TouchSettings } from './TouchControls.tsx';
 import { COMBAT_STAT_COLORS } from '../shared/statTheme.ts';
+import { PixelCornerRivets, PixelCrownCrest } from './PixelUiChrome.tsx';
 
 interface GameMenuModalProps {
   player: PlayerState;
@@ -62,17 +63,18 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
     getVestmentDef(getDefaultVestmentIdForClass(player.heroClass));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 select-none pb-safe pt-safe pl-safe pr-safe">
-      <div className="stone-panel w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden text-white rounded-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 pixel-backdrop select-none pb-safe pt-safe pl-safe pr-safe">
+      <div className="pixel-banner-plaque relative w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden text-white">
+        <PixelCornerRivets size="md" />
         
         {/* Header Plaque */}
-        <div className="stone-plaque p-2.5 sm:p-4 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 border-2 border-[#D9AA52] bg-[#252336] flex items-center justify-center font-mono font-bold text-[10px] sm:text-xs text-[#FCD34D] shadow shrink-0">
-              [MENU]
+        <div className="pixel-battlement-bar p-3 sm:p-4 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="pixel-plaque w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center shrink-0">
+              <PixelCrownCrest size={20} />
             </div>
             <div>
-              <h2 className="font-mono text-sm sm:text-lg font-bold text-white tracking-wide">
+              <h2 className="font-display text-base sm:text-xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E] tracking-wide">
                 Sanctuary Master Menu
               </h2>
               <p className="text-[10px] sm:text-xs text-[#A19FAF] font-mono mt-0.5 truncate">
@@ -87,7 +89,7 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="stone-button stone-button-dark w-8 h-8 sm:w-9 sm:h-9 p-0 text-white font-mono font-bold text-sm sm:text-base flex items-center justify-center"
+            className="stone-button stone-button-dark w-10 h-10 p-0 text-white font-mono font-bold text-sm sm:text-base"
             title="Close Menu [Esc]"
           >
             ✕
@@ -95,12 +97,12 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="stone-plaque border-t border-b border-[#353442] px-2 sm:px-4 flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto custom-scrollbar">
+        <div className="bg-[#14131C] border-b-2 border-[#0E0D14] px-2 sm:px-4 py-2 flex items-center gap-2 shrink-0 overflow-x-auto custom-scrollbar">
           <button
             type="button"
             onClick={() => { sfx.playUiClick(); setActiveTab('settings'); }}
-            className={`px-4 py-3 text-xs font-mono font-bold transition-all stone-button whitespace-nowrap ${
-              activeTab === 'settings' ? 'stone-button-gold text-black' : 'stone-button-dark text-[#A19FAF]'
+            className={`px-4 py-2 text-xs font-bold stone-button ${
+              activeTab === 'settings' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             System
@@ -108,8 +110,8 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
           <button
             type="button"
             onClick={() => { sfx.playUiClick(); setActiveTab('navigation'); }}
-            className={`px-4 py-3 text-xs font-mono font-bold transition-all stone-button whitespace-nowrap ${
-              activeTab === 'navigation' ? 'stone-button-gold text-black' : 'stone-button-dark text-[#A19FAF]'
+            className={`px-4 py-2 text-xs font-bold stone-button ${
+              activeTab === 'navigation' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             Menus
@@ -117,8 +119,8 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
           <button
             type="button"
             onClick={() => { sfx.playUiClick(); setActiveTab('character'); }}
-            className={`px-4 py-3 text-xs font-mono font-bold transition-all stone-button whitespace-nowrap ${
-              activeTab === 'character' ? 'stone-button-gold text-black' : 'stone-button-dark text-[#A19FAF]'
+            className={`px-4 py-2 text-xs font-bold stone-button ${
+              activeTab === 'character' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             Hero &amp; Stats
@@ -409,9 +411,9 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
         </div>
 
         {/* Footer Plaque */}
-        <div className="stone-plaque p-3 px-6 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
+        <div className="bg-[#14131C] border-t-2 border-[#0E0D14] p-3 px-6 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
           <div>
-            Press <kbd className="px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-white">Esc</kbd> to resume game.
+            Press <kbd className="px-1.5 py-0.5 bg-[#242230] border border-[#0B0A10] text-[#FCD34D]">Esc</kbd> to resume game.
           </div>
           <button
             type="button"
@@ -419,7 +421,7 @@ export const GameMenuModal: React.FC<GameMenuModalProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="stone-button stone-button-gold py-1.5 px-6 text-xs font-bold text-black"
+            className="stone-button stone-button-gold py-1.5 px-6 text-xs font-bold"
           >
             Resume Expedition
           </button>

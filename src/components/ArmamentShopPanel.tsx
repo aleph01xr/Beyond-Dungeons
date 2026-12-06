@@ -7,9 +7,10 @@ import {
   type ArmamentShopItem,
 } from '../shared/armamentShop.ts';
 import { HERO_CLASSES, type HeroClassId, type UserProfile } from '../shared/types.ts';
-import { ArmamentIcon } from './ArmamentIcon.tsx';
+import { ArmamentFrame } from './ArmamentIcon.tsx';
 import { PixelHeroPreview } from './PixelHeroPreview.tsx';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
+import { PixelCornerRivets, PixelDivider, PixelSwordCrest } from './PixelUiChrome.tsx';
 
 interface ArmamentShopPanelProps {
   user: UserProfile;
@@ -231,26 +232,30 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
       aria-labelledby="armory-shop-heading"
       className="space-y-6"
     >
-      {/* Header Strip */}
-      <div className="p-5 sm:p-6 bg-[#20202B] border border-[#2F2E3E] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      {/* Header Plaque */}
+      <div className="pixel-banner-plaque relative p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <PixelCornerRivets size="md" />
         <div className="space-y-1.5">
-          <h2 id="armory-shop-heading" className="font-display text-2xl sm:text-3xl text-white">
-            Sanctuary Armory Merchant
-          </h2>
-          <p className="text-xs sm:text-sm text-[#A2A0B4] max-w-2xl leading-relaxed">
+          <div className="flex items-center gap-2.5">
+            <PixelSwordCrest size={22} accent="#FCD34D" />
+            <h2 id="armory-shop-heading" className="font-display text-2xl sm:text-3xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E]">
+              Sanctuary Armory Merchant
+            </h2>
+          </div>
+          <p className="text-xs sm:text-sm text-[#B8B5C8] max-w-2xl leading-relaxed">
             Buy permanent Weapons &amp; Vestments with Gold from Bounties, Floors (+{SANCTUARY_GOLD_REWARDS.floorClearedGold}g), and Bosses (+{SANCTUARY_GOLD_REWARDS.bossKillGold}g).
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 shrink-0 font-mono tabular-nums">
+        <div className="flex flex-wrap items-center gap-6 shrink-0 font-mono tabular-nums bg-[#14131C] border-2 border-[#0B0A10] px-4 py-3">
           <div className="space-y-0.5">
             <div className="text-[11px] text-[#9492A8]">Treasury Balance</div>
-            <div className="text-2xl font-bold text-[#FBBF24]">{playerGold} Gold</div>
+            <div className="text-2xl font-bold text-[#FCD34D] [text-shadow:1px_1px_0_#09080E]">{playerGold} Gold</div>
           </div>
-          <div className="h-9 w-px bg-[#2F2E3E] hidden sm:block" aria-hidden="true" />
+          <div className="h-9 w-0.5 bg-[#2F2E3E] hidden sm:block" aria-hidden="true" />
           <div className="space-y-0.5">
             <div className="text-[11px] text-[#9492A8]">{swornClassDef.name} Collection</div>
-            <div className="text-lg font-semibold text-white">
+            <div className="text-lg font-bold text-white">
               {ownedClassCount}/{totalClassCount} Owned
             </div>
           </div>
@@ -258,10 +263,10 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
       </div>
 
       {/* Interactive Filter & Options Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b border-[#2A2937]">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-2 border-b-2 border-[#14131C]">
         <div className="flex flex-wrap items-center gap-3">
           {/* Slot Segmented Control */}
-          <div className="flex items-center gap-1 p-1 bg-[#171622] border border-[#2F2E3E]">
+          <div className="flex items-center gap-1.5 p-1 bg-[#14131C] border-2 border-[#0B0A10]">
             {([
               ['all', 'All Armaments'],
               ['weapon', 'Weapons'],
@@ -274,10 +279,10 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
                   sfx.playUiClick();
                   setSlotFilter(key);
                 }}
-                className={`px-3.5 py-2 min-h-[40px] text-xs font-mono font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`stone-button px-3.5 py-2 min-h-[40px] text-xs ${
                   slotFilter === key
-                    ? 'bg-[#D9AA52] text-[#14131B]'
-                    : 'text-[#A9A7B8] hover:text-white'
+                    ? 'stone-button-gold'
+                    : 'stone-button-dark'
                 }`}
               >
                 {label}
@@ -286,7 +291,7 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
           </div>
 
           {/* Class Scope Toggle */}
-          <div className="flex items-center gap-1 p-1 bg-[#171622] border border-[#2F2E3E]">
+          <div className="flex items-center gap-1.5 p-1 bg-[#14131C] border-2 border-[#0B0A10]">
             {([
               ['mine', `My Class (${swornClassDef.name})`],
               ['all', 'All Classes'],
@@ -298,10 +303,10 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
                   sfx.playUiClick();
                   setClassScope(scope);
                 }}
-                className={`px-3.5 py-2 min-h-[40px] text-xs font-mono font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`stone-button px-3.5 py-2 min-h-[40px] text-xs ${
                   classScope === scope
-                    ? 'bg-[#343346] text-white'
-                    : 'text-[#A9A7B8] hover:text-white'
+                    ? 'stone-button-blue'
+                    : 'stone-button-dark'
                 }`}
               >
                 {label}
@@ -366,23 +371,31 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
                     setSelectedKey(key);
                   }
                 }}
-                className={`p-4 bg-[#20202B] border transition-colors flex flex-col justify-between gap-4 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AA52] ${
+                className={`pixel-plaque relative p-4 flex flex-col justify-between gap-4 cursor-pointer text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AA52] ${
                   isSelected
-                    ? 'border-[#D9AA52] bg-[#252433]'
+                    ? 'bg-[#221F30]'
                     : item.equipped
-                      ? 'border-[#34D399]/60 hover:border-[#34D399]'
-                      : 'border-[#2F2E3E] hover:border-[#4A4860]'
+                      ? 'bg-[#1A2422]'
+                      : 'opacity-95 hover:opacity-100 hover:bg-[#1E1C2A]'
                 }`}
+                style={{
+                  borderColor: isSelected ? '#D9AA52' : item.equipped ? '#22C55E' : item.rarity === 'Ascendant' ? 'rgba(250,204,21,0.38)' : undefined,
+                }}
               >
+                {(isSelected || item.rarity === 'Ascendant') && (
+                  <PixelCornerRivets size="sm" color={isSelected ? '#FCD34D' : '#CA8A04'} />
+                )}
                 <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <div
-                      className="w-12 h-12 bg-[#161520] border flex items-center justify-center shrink-0"
-                      style={{ borderColor: item.accent }}
-                    >
-                      <ArmamentIcon itemId={item.itemId} slot={item.slot} size={34} />
-                    </div>
-                    <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-start gap-3.5">
+                    <ArmamentFrame
+                      itemId={item.itemId}
+                      slot={item.slot}
+                      accent={item.accent}
+                      rarity={item.rarity}
+                      size={40}
+                      boxSize={54}
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5 pt-0.5">
                       <div className="text-[11px] font-mono text-[#9E9CAE] flex flex-wrap items-center gap-1.5">
                         <span style={{ color: rarityTextColor(item.rarity) }} className="font-semibold">
                           {item.rarity}
@@ -392,9 +405,10 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
                         <span aria-hidden="true">·</span>
                         <span>{HERO_CLASSES[item.heroClass].name}</span>
                       </div>
-                      <h3 className="font-display text-base text-white font-semibold leading-snug">
+                      <h3 className="font-display text-base font-semibold leading-snug" style={{ color: item.accent }}>
                         {item.name}
                       </h3>
+                      <div className="text-[10px] font-mono text-[#8E8C9E]">{item.archetype}</div>
                     </div>
                   </div>
 
@@ -485,34 +499,53 @@ export const ArmamentShopPanel: React.FC<ArmamentShopPanelProps> = ({
 
         {/* Selected Armament Inspector & Live Sprite Preview */}
         {selectedItem && (
-          <aside className="lg:col-span-5 p-5 sm:p-6 bg-[#20202B] border border-[#3A384D] space-y-5 lg:sticky lg:top-20">
-            <div className="flex items-start gap-4 pb-4 border-b border-[#2D2C3C]">
-              <div className="p-2.5 bg-[#15141E] border border-[#353346] shrink-0">
-                <PixelHeroPreview
-                  heroClass={previewClass}
-                  equippedWeapon={previewWeapon}
-                  equippedVestment={previewVestment}
-                  size={74}
-                />
+          <aside className="lg:col-span-5 pixel-banner-plaque p-5 sm:p-6 space-y-5 lg:sticky lg:top-20 relative">
+            <PixelCornerRivets size="md" color="#FCD34D" />
+            <div className="flex items-start gap-4 pb-4 border-b-2 border-[#14131C]">
+              <div className="flex flex-col items-center gap-2 shrink-0">
+                <div className="p-2.5 bg-[#14131C] border-2 border-[#0B0A10] shadow-[inset_0_2px_0_#2F2D3F]">
+                  <PixelHeroPreview
+                    heroClass={previewClass}
+                    equippedWeapon={previewWeapon}
+                    equippedVestment={previewVestment}
+                    size={72}
+                  />
+                </div>
               </div>
 
-              <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-xs font-mono text-[#9E9CAE] flex flex-wrap items-center gap-1.5">
-                  <span style={{ color: rarityTextColor(selectedItem.rarity) }} className="font-semibold">
-                    {selectedItem.rarity}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{selectedItem.slot === 'weapon' ? 'Weapon' : 'Vestment'}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{HERO_CLASSES[selectedItem.heroClass].name}</span>
-                </div>
-                <h3 className="font-display text-xl text-white font-semibold">
-                  {selectedItem.name}
-                </h3>
-                <div className="text-xs font-mono text-[#A6A4B8]">
-                  {selectedItem.archetype}
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-start gap-3">
+                  <ArmamentFrame
+                    itemId={selectedItem.itemId}
+                    slot={selectedItem.slot}
+                    accent={selectedItem.accent}
+                    rarity={selectedItem.rarity}
+                    size={42}
+                    boxSize={54}
+                  />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-xs font-mono text-[#9E9CAE] flex flex-wrap items-center gap-1.5">
+                      <span style={{ color: rarityTextColor(selectedItem.rarity) }} className="font-semibold">
+                        {selectedItem.rarity}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{selectedItem.slot === 'weapon' ? 'Weapon' : 'Vestment'}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{HERO_CLASSES[selectedItem.heroClass].name}</span>
+                    </div>
+                    <h3 className="font-display text-xl font-bold [text-shadow:1px_1px_0_#09080E]" style={{ color: selectedItem.accent }}>
+                      {selectedItem.name}
+                    </h3>
+                    <div className="text-xs font-mono text-[#A6A4B8]">
+                      {selectedItem.archetype}
+                    </div>
+                  </div>
                 </div>
               </div>
+            </div>
+
+            <div className="flex justify-center">
+              <PixelDivider width={140} />
             </div>
 
             <p className="text-xs sm:text-sm text-[#D6D4E4] leading-relaxed">

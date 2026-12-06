@@ -19,9 +19,11 @@ import {
 import { isShieldGainLocked } from '../shared/combatMechanics.ts';
 import { sfx } from '../client/sound.ts';
 import { PixelHeroPreview } from './PixelHeroPreview.tsx';
-import { ArmamentIcon } from './ArmamentIcon.tsx';
+import { ArmamentFrame } from './ArmamentIcon.tsx';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
-import { COMBAT_STAT_COLORS, PRIMARY_STAT_THEME, getPrimaryStatColor } from '../shared/statTheme.ts';
+import { StatIcon } from './StatIcon.tsx';
+import { COMBAT_STAT_COLORS, PRIMARY_STAT_ORDER, PRIMARY_STAT_THEME, getPrimaryStatColor } from '../shared/statTheme.ts';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface CharacterInventoryModalProps {
   player: PlayerState;
@@ -153,14 +155,15 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 select-none pb-safe pt-safe pl-safe pr-safe">
-      {/* Stone Panel Container */}
-      <div className="stone-panel w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden text-white rounded-none relative">
-        
-        {/* Stone Plaque Header */}
-        <div className="stone-plaque p-2.5 sm:p-4 flex items-center justify-between shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 pixel-backdrop select-none pb-safe pt-safe pl-safe pr-safe">
+      {/* Pixel Banner Plaque Container */}
+      <div className="pixel-banner-plaque w-full max-w-4xl max-h-[92dvh] flex flex-col overflow-hidden text-white relative">
+        <PixelCornerRivets size="md" />
+
+        {/* Battlement Header */}
+        <div className="pixel-battlement-bar px-3 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-10 h-10 sm:w-12 sm:h-12 border-2 border-[#D9AA52] bg-[#181722] flex items-center justify-center shadow shrink-0">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 border-2 border-[#D9AA52] bg-[#14131C] flex items-center justify-center shadow-[3px_3px_0_#050508] shrink-0">
               <PixelHeroPreview
                 heroClass={heroClass}
                 equippedWeapon={player.equippedWeapon}
@@ -170,10 +173,10 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                <h2 className="font-mono text-sm sm:text-lg font-bold text-white tracking-wide truncate">
+                <h2 className="pixel-heading text-sm sm:text-lg font-bold text-white tracking-wide truncate">
                   {player.username}
                 </h2>
-                <span className="text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 bg-[#252336] border border-[#353442] text-[#FCD34D]">
+                <span className="text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 bg-[#1B1926] border border-[#D9AA52]/55 text-[#FCD34D]">
                   Lv.{player.level} {heroDef.name}
                 </span>
               </div>
@@ -185,7 +188,7 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
 
           <div className="flex items-center gap-2 sm:gap-3">
             {/* Quick Stats Summary */}
-            <div className="hidden sm:flex items-center gap-4 font-mono text-xs border-r border-[#353442] pr-4">
+            <div className="hidden sm:flex items-center gap-4 font-mono text-xs border-r border-[#353442] pr-4 tabular-nums">
               <div>
                 <span className="text-[#A19FAF] text-[10px] uppercase block">Gold</span>
                 <span className="text-[#FCD34D] font-bold">GOLD: {player.gold || 0}g</span>
@@ -210,12 +213,12 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
           </div>
         </div>
 
-        {/* Stone Navigation Tabs */}
-        <div className="stone-plaque border-t border-b border-[#353442] px-2 sm:px-4 flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto custom-scrollbar">
+        {/* Navigation Tabs */}
+        <div className="bg-[#100F17] border-b-2 border-[#2E2B3E] px-2 sm:px-4 py-1.5 flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto custom-scrollbar">
           <button
             type="button"
             onClick={() => { sfx.playUiClick(); setActiveTab('equipment'); }}
-            className={`px-3 sm:px-4 py-2.5 min-h-[42px] text-xs font-mono font-bold transition-all flex items-center gap-2 whitespace-nowrap shrink-0 stone-button ${
+            className={`px-3 sm:px-4 py-2 min-h-[42px] text-xs font-mono font-bold flex items-center gap-2 whitespace-nowrap shrink-0 stone-button ${
               activeTab === 'equipment'
                 ? 'stone-button-gold text-black'
                 : 'stone-button-dark text-[#A19FAF]'
@@ -306,15 +309,14 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                   {/* Permanent Weapon Slot */}
                   <div className="stone-input p-3 space-y-2.5">
                     <div className="flex items-start gap-3">
-                      <div
-                        className="w-11 h-11 bg-[#181722] border-2 flex items-center justify-center shrink-0"
-                        style={{
-                          borderColor: equippedWeaponDef ? equippedWeaponDef.accent : '#475569',
-                        }}
-                        title={equippedWeaponDef ? equippedWeaponDef.name : 'Unarmed'}
-                      >
-                        <ArmamentIcon itemId={equippedWeaponDef?.id ?? null} slot="weapon" size={34} />
-                      </div>
+                      <ArmamentFrame
+                        itemId={equippedWeaponDef?.id ?? null}
+                        slot="weapon"
+                        accent={equippedWeaponDef?.accent}
+                        rarity={equippedWeaponDef?.rarity}
+                        size={38}
+                        boxSize={50}
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-mono text-[#A19FAF] uppercase">
@@ -367,15 +369,14 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                   {/* Permanent Vestment Slot */}
                   <div className="stone-input p-3 space-y-2.5">
                     <div className="flex items-start gap-3">
-                      <div
-                        className="w-11 h-11 bg-[#181722] border-2 flex items-center justify-center shrink-0"
-                        style={{
-                          borderColor: equippedVestmentDef ? equippedVestmentDef.accent : '#475569',
-                        }}
-                        title={equippedVestmentDef ? equippedVestmentDef.name : 'No Vestment'}
-                      >
-                        <ArmamentIcon itemId={equippedVestmentDef?.id ?? null} slot="vestment" size={34} />
-                      </div>
+                      <ArmamentFrame
+                        itemId={equippedVestmentDef?.id ?? null}
+                        slot="vestment"
+                        accent={equippedVestmentDef?.accent}
+                        rarity={equippedVestmentDef?.rarity}
+                        size={38}
+                        boxSize={50}
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-mono text-[#A19FAF] uppercase">
@@ -647,7 +648,7 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
 
                 {/* Selected Relic Inspector Tooltip Box */}
                 {selectedRelic && (
-                  <div className="stone-panel p-4 space-y-2 border-2 border-[#FCD34D] animate-in fade-in duration-150">
+                  <div className="pixel-plaque p-4 space-y-2 border-2 border-[#FCD34D]">
                     <div className="flex items-center justify-between border-b border-[#353442] pb-2">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-mono font-bold text-[#FCD34D] bg-[#252336] px-1.5 py-0.5 border border-[#353442]">[RELIC]</span>
@@ -723,13 +724,15 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                 {/* Currently Equipped Summary Strip */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#353442]">
                   <div className="stone-input p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className="w-10 h-10 bg-[#181722] border flex items-center justify-center shrink-0"
-                        style={{ borderColor: equippedWeaponDef ? equippedWeaponDef.accent : '#475569' }}
-                      >
-                        <ArmamentIcon itemId={equippedWeaponDef?.id ?? null} slot="weapon" size={30} />
-                      </div>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ArmamentFrame
+                        itemId={equippedWeaponDef?.id ?? null}
+                        slot="weapon"
+                        accent={equippedWeaponDef?.accent}
+                        rarity={equippedWeaponDef?.rarity}
+                        size={36}
+                        boxSize={46}
+                      />
                       <div className="min-w-0">
                         <div className="text-[10px] font-mono uppercase text-[#A19FAF]">Equipped Weapon</div>
                         <div
@@ -752,13 +755,15 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                   </div>
 
                   <div className="stone-input p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div
-                        className="w-10 h-10 bg-[#181722] border flex items-center justify-center shrink-0"
-                        style={{ borderColor: equippedVestmentDef ? equippedVestmentDef.accent : '#475569' }}
-                      >
-                        <ArmamentIcon itemId={equippedVestmentDef?.id ?? null} slot="vestment" size={30} />
-                      </div>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <ArmamentFrame
+                        itemId={equippedVestmentDef?.id ?? null}
+                        slot="vestment"
+                        accent={equippedVestmentDef?.accent}
+                        rarity={equippedVestmentDef?.rarity}
+                        size={36}
+                        boxSize={46}
+                      />
                       <div className="min-w-0">
                         <div className="text-[10px] font-mono uppercase text-[#A19FAF]">Equipped Vestment</div>
                         <div
@@ -784,15 +789,17 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
 
               {/* Selected Armament Inspector Box */}
               {selectedArmament && (
-                <div className="stone-panel p-4 space-y-2.5 border-2 border-[#FCD34D]">
+                <div className="pixel-plaque p-4 space-y-2.5 border-2 border-[#FCD34D]">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#353442] pb-2">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className="w-11 h-11 bg-[#181722] border-2 flex items-center justify-center shrink-0"
-                        style={{ borderColor: selectedArmament.accent }}
-                      >
-                        <ArmamentIcon itemId={selectedArmament.id} slot={selectedArmament.slot} size={34} />
-                      </div>
+                      <ArmamentFrame
+                        itemId={selectedArmament.id}
+                        slot={selectedArmament.slot}
+                        accent={selectedArmament.accent}
+                        rarity={selectedArmament.rarity}
+                        size={40}
+                        boxSize={52}
+                      />
                       <div className="min-w-0">
                         <div className="text-[10px] font-mono text-[#A19FAF]">
                           {HERO_CLASSES[selectedArmament.heroClass].name} · {selectedArmament.slot.toUpperCase()} · {selectedArmament.rarity} · {selectedArmament.archetype}
@@ -867,19 +874,30 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                       return (
                         <div
                           key={item.id}
-                          className={`stone-plaque p-3.5 flex flex-col justify-between gap-3 border transition-all ${
-                            isEquipped ? 'border-[#FACC15]' : 'border-[#353442] hover:border-[#525068]'
+                          className={`pixel-plaque relative p-4 flex flex-col justify-between gap-3 border transition-colors ${
+                            isEquipped ? 'bg-[#1A2422] border-[#FACC15]' : 'hover:bg-[#1E1C2A]'
                           }`}
+                          style={{
+                            borderColor: isEquipped
+                              ? '#FACC15'
+                              : item.rarity === 'Ascendant'
+                                ? 'rgba(250,204,21,0.38)'
+                                : item.rarity === 'Forged'
+                                  ? 'rgba(56,189,248,0.34)'
+                                  : undefined,
+                          }}
                         >
-                          <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-start gap-2.5 min-w-0">
-                                <div
-                                  className="w-10 h-10 bg-[#181722] border flex items-center justify-center shrink-0 mt-0.5"
-                                  style={{ borderColor: item.accent }}
-                                >
-                                  <ArmamentIcon itemId={item.id} slot={item.slot} size={30} />
-                                </div>
+                          <div className="space-y-2.5">
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-start gap-3 min-w-0">
+                                <ArmamentFrame
+                                  itemId={item.id}
+                                  slot={item.slot}
+                                  accent={item.accent}
+                                  rarity={item.rarity}
+                                  size={38}
+                                  boxSize={50}
+                                />
                                 <div className="min-w-0">
                                   <div className="text-[10px] font-mono text-[#A19FAF]">
                                     {item.slot === 'weapon' ? 'Weapon' : 'Vestment'} · {itemClassName} · {item.archetype}
@@ -967,10 +985,15 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                         >
                           <div className="space-y-1.5">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-start gap-2.5 min-w-0">
-                                <div className="w-10 h-10 bg-[#181722] border border-[#353442] flex items-center justify-center shrink-0 mt-0.5">
-                                  <ArmamentIcon itemId={item.id} slot={item.slot} size={30} />
-                                </div>
+                              <div className="flex items-start gap-3 min-w-0">
+                                <ArmamentFrame
+                                  itemId={item.id}
+                                  slot={item.slot}
+                                  accent={item.accent}
+                                  rarity={item.rarity}
+                                  size={36}
+                                  boxSize={46}
+                                />
                                 <div className="min-w-0">
                                   <div className="text-[10px] font-mono text-[#8E8C9F]">
                                     {item.slot === 'weapon' ? 'Weapon' : 'Vestment'} · {item.rarity} · Locked
@@ -1125,6 +1148,31 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
           {/* TAB 3: DETAILED STAT PROJECTIONS */}
           {activeTab === 'projections' && (
             <div className="space-y-6">
+              {/* Primary Attributes Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {PRIMARY_STAT_ORDER.map((attrKey) => {
+                  const meta = PRIMARY_STAT_THEME[attrKey];
+                  const val = player[attrKey] || 0;
+                  return (
+                    <div
+                      key={attrKey}
+                      className="stone-input px-3 py-2 flex items-center gap-2.5 font-mono tabular-nums"
+                      style={{ borderColor: meta.borderTint }}
+                    >
+                      <StatIcon attr={attrKey} size={26} />
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-bold leading-none" style={{ color: meta.color }}>
+                          {meta.short}
+                        </div>
+                        <div className="text-sm font-bold text-white leading-tight mt-0.5">
+                          {val}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               {/* Grid of Stat Categories */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -1146,7 +1194,10 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                     </div>
 
                     <div className="flex items-center justify-between p-2 stone-input">
-                      <span className="text-[#A19FAF]">Primary ({stats.primaryStatName})</span>
+                      <span className="text-[#A19FAF] inline-flex items-center gap-1.5">
+                        <StatIcon attr={stats.scalingAttribute} size={16} />
+                        <span>Primary ({stats.primaryStatName})</span>
+                      </span>
                       <span className="font-bold" style={{ color: getPrimaryStatColor(stats.scalingAttribute) }}>
                         {stats.primaryStatValue} Pts (+{stats.primaryStatDamageBonusPct}% Dmg
                         {stats.dexScalingMult !== 1 ? ` · ${Math.round(stats.dexScalingMult * 100)}% Scale` : ''})
@@ -1354,9 +1405,9 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
         </div>
 
         {/* Modal Footer */}
-        <div className="stone-plaque p-3 px-6 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
+        <div className="pixel-battlement-footer px-4 sm:px-6 py-2.5 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
           <div>
-            Press <kbd className="px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-white font-mono">I</kbd> or <kbd className="px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-white font-mono">Tab</kbd> to toggle inventory.
+            Press <kbd className="px-1.5 py-0.5 bg-[#1B1926] border border-[#3E3A50] text-white font-mono">I</kbd> or <kbd className="px-1.5 py-0.5 bg-[#1B1926] border border-[#3E3A50] text-white font-mono">Tab</kbd> to toggle inventory.
           </div>
           <button
             type="button"
@@ -1372,13 +1423,14 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
 
         {/* CONFIRMATION OVERLAY MODAL: DISMANTLE RELIC */}
         {confirmDelete && (
-          <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="stone-panel max-w-md w-full p-5 space-y-4 border-2 border-[#EF4444] animate-in zoom-in-95 duration-150">
+          <div className="absolute inset-0 z-50 pixel-backdrop flex items-center justify-center p-4">
+            <div className="pixel-banner-plaque max-w-md w-full p-5 space-y-4 border-2 border-[#EF4444] relative">
+              <PixelCornerRivets color="#EF4444" />
               <div className="flex items-center justify-between border-b border-[#353442] pb-2">
                 <span className="font-mono text-sm font-bold text-[#EF4444] flex items-center gap-2">
                   [DISMANTLE ARTIFACT]
                 </span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-[#FCD34D]">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#1B1926] border border-[#D9AA52]/55 text-[#FCD34D]">
                   +{DISMANTLE_GOLD_REWARD} Gold
                 </span>
               </div>
@@ -1420,8 +1472,9 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
 
         {/* CONFIRMATION OVERLAY MODAL: DISCARD POTION */}
         {confirmDiscardPotion && (
-          <div className="absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="stone-panel max-w-sm w-full p-5 space-y-4 border-2 border-[#EF4444] animate-in zoom-in-95 duration-150">
+          <div className="absolute inset-0 z-50 pixel-backdrop flex items-center justify-center p-4">
+            <div className="pixel-banner-plaque max-w-sm w-full p-5 space-y-4 border-2 border-[#EF4444] relative">
+              <PixelCornerRivets color="#EF4444" />
               <div className="flex items-center justify-between border-b border-[#353442] pb-2">
                 <span className="font-mono text-sm font-bold text-[#EF4444]">
                   [DISCARD POTION]

@@ -19,6 +19,7 @@ export interface StatColorMeta {
   key: PrimaryAttributeKey;
   short: 'STR' | 'VIT' | 'DEX' | 'INT' | 'FTH';
   name: string;
+  iconPath: string;
   color: string;
   textColor: string;
   borderColor: string;
@@ -29,7 +30,7 @@ export interface StatColorMeta {
 }
 
 /**
- * Canonical highlight color palette for primary & combat stats across all Beyond UI views.
+ * Canonical highlight color palette & pixel-art attribute icons across all Beyond UI views.
  * - STR: Orange-Red (#F97316)
  * - VIT: Vital Green (#22C55E)
  * - DEX: Swift Cyan (#38BDF8)
@@ -41,6 +42,7 @@ export const PRIMARY_STAT_THEME: Record<PrimaryAttributeKey, StatColorMeta> = {
     key: 'strength',
     short: 'STR',
     name: 'Strength',
+    iconPath: '/assets/aistudio/Strength_icon_82664dad.png',
     color: '#F97316',
     textColor: '#FB923C',
     borderColor: 'rgba(249, 115, 22, 0.5)',
@@ -53,6 +55,7 @@ export const PRIMARY_STAT_THEME: Record<PrimaryAttributeKey, StatColorMeta> = {
     key: 'vitality',
     short: 'VIT',
     name: 'Vitality',
+    iconPath: '/assets/aistudio/vitality_icon.png',
     color: '#22C55E',
     textColor: '#4ADE80',
     borderColor: 'rgba(34, 197, 94, 0.5)',
@@ -65,6 +68,7 @@ export const PRIMARY_STAT_THEME: Record<PrimaryAttributeKey, StatColorMeta> = {
     key: 'dexterity',
     short: 'DEX',
     name: 'Dexterity',
+    iconPath: '/assets/aistudio/dexterity_icon.png',
     color: '#38BDF8',
     textColor: '#7DD3FC',
     borderColor: 'rgba(56, 189, 248, 0.5)',
@@ -77,6 +81,7 @@ export const PRIMARY_STAT_THEME: Record<PrimaryAttributeKey, StatColorMeta> = {
     key: 'intelligence',
     short: 'INT',
     name: 'Intelligence',
+    iconPath: '/assets/aistudio/INTELLIGENCE_e9675f19.png',
     color: '#C084FC',
     textColor: '#D8B4FE',
     borderColor: 'rgba(192, 132, 252, 0.5)',
@@ -89,6 +94,7 @@ export const PRIMARY_STAT_THEME: Record<PrimaryAttributeKey, StatColorMeta> = {
     key: 'faith',
     short: 'FTH',
     name: 'Faith',
+    iconPath: '/assets/aistudio/faith_icon.png',
     color: '#FDE047',
     textColor: '#FEF08A',
     borderColor: 'rgba(253, 224, 71, 0.5)',
@@ -116,6 +122,15 @@ export const COMBAT_STAT_COLORS = {
   gold: '#FACC15',
 } as const;
 
+export function getPrimaryStatKey(attr: PrimaryAttributeKey | ScalingAttribute | string): PrimaryAttributeKey {
+  const norm = attr.toLowerCase();
+  if (norm === 'vitality' || norm === 'vit') return 'vitality';
+  if (norm === 'dexterity' || norm === 'dex') return 'dexterity';
+  if (norm === 'intelligence' || norm === 'int') return 'intelligence';
+  if (norm === 'faith' || norm === 'fth') return 'faith';
+  return 'strength';
+}
+
 export function getPrimaryStatColor(attr: PrimaryAttributeKey | ScalingAttribute | string): string {
   const norm = attr.toLowerCase();
   if (norm === 'strength' || norm === 'str') return PRIMARY_STAT_THEME.strength.color;
@@ -124,6 +139,10 @@ export function getPrimaryStatColor(attr: PrimaryAttributeKey | ScalingAttribute
   if (norm === 'intelligence' || norm === 'int') return PRIMARY_STAT_THEME.intelligence.color;
   if (norm === 'faith' || norm === 'fth') return PRIMARY_STAT_THEME.faith.color;
   return '#E2E8F0';
+}
+
+export function getPrimaryStatIcon(attr: PrimaryAttributeKey | ScalingAttribute | string): string {
+  return PRIMARY_STAT_THEME[getPrimaryStatKey(attr)].iconPath;
 }
 
 export function getPrimaryStatMeta(attr: PrimaryAttributeKey | ScalingAttribute): StatColorMeta {

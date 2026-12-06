@@ -91,12 +91,29 @@ const DATA_DIR = path.resolve(__dirname, 'data');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const MIGRATIONS_FILE = path.join(DATA_DIR, 'migrations.json');
 
+function normalizeDatabaseUrl(raw: string | undefined): string {
+  if (!raw) return '';
+  let trimmed = raw.trim();
+  if (
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'))
+  ) {
+    trimmed = trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 const { Pool } = pg;
 let dbPool: pg.Pool | null = null;
-if (process.env.DATABASE_URL) {
+const normalizedDatabaseUrl = normalizeDatabaseUrl(process.env.DATABASE_URL);
+if (normalizedDatabaseUrl) {
   dbPool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: normalizedDatabaseUrl,
+    connectionTimeoutMillis: 3000,
     ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+  });
+  dbPool.on('error', (err) => {
+    console.error('PostgreSQL pool idle client error:', err);
   });
 }
 
@@ -479,6 +496,11 @@ async function initStorage(): Promise<void> {
       console.log(`Loaded ${res.rows.length} accounts from PostgreSQL.`);
     } catch (err) {
       console.error('PostgreSQL init error, falling back to local storage:', err);
+      const failedPool = dbPool;
+      dbPool = null;
+      if (failedPool) {
+        void failedPool.end().catch(() => {});
+      }
     }
   }
 
@@ -563,29 +585,51 @@ async function initStorage(): Promise<void> {
   // Seed default wanderer account locked as vanguard if no accounts exist (STRICT DEV ONLY)
   const isProduction = process.env.NODE_ENV === 'production';
   if (!isProduction && !accountsByLower.has('wanderer')) {
-    createAccount('wanderer', 'beyond', 'vanguard');
+    await createAccount('wanderer', 'beyond', 'vanguard').catch((err) => {
+      console.error('Failed to seed default wanderer account:', err);
+    });
   }
 
   // Seed / guarantee exclusive admin account (Aleph)
-  const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD;
+  const rawBootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD;
+  const bootstrapPassword = rawBootstrapPassword ? rawBootstrapPassword.trim() : '';
   const adminUsername = 'Aleph';
   const adminLower = adminUsername.toLowerCase();
-  
+
   if (!accountsByLower.has(adminLower)) {
     if (bootstrapPassword) {
-      if (bootstrapPassword.length >= 16) {
+      if (bootstrapPassword.length >= 8) {
         console.log(`Bootstrapping fresh admin account "${adminUsername}"...`);
-        createAccount(adminUsername, bootstrapPassword, 'vanguard', true);
+        await createAccount(adminUsername, bootstrapPassword, 'vanguard', true).catch((err) => {
+          console.error('Failed to seed admin account:', err);
+        });
       } else {
-        console.warn(`[Admin Bootstrap] ADMIN_BOOTSTRAP_PASSWORD provided but does not meet minimum length requirement of 16 characters (length: ${bootstrapPassword.length}).`);
+        console.warn(`[Admin Bootstrap] ADMIN_BOOTSTRAP_PASSWORD provided but does not meet minimum length requirement of 8 characters (length: ${bootstrapPassword.length}).`);
       }
     }
   } else {
     const existing = accountsByLower.get(adminLower)!;
+    let adminUpdated = false;
     if (!existing.isAdmin) {
       console.log(`Granting administrator privileges to account "${adminUsername}"...`);
       existing.isAdmin = true;
-      persistAccount(existing);
+      adminUpdated = true;
+    }
+    if (bootstrapPassword) {
+      if (bootstrapPassword.length >= 8) {
+        if (!verifyPassword(bootstrapPassword, existing.passwordHash)) {
+          console.log(`Syncing "${adminUsername}" password from ADMIN_BOOTSTRAP_PASSWORD...`);
+          existing.passwordHash = hashPassword(bootstrapPassword);
+          adminUpdated = true;
+        }
+      } else {
+        console.warn(`[Admin Bootstrap] ADMIN_BOOTSTRAP_PASSWORD provided but does not meet minimum length requirement of 8 characters (length: ${bootstrapPassword.length}).`);
+      }
+    }
+    if (adminUpdated) {
+      await persistAccount(existing).catch((err) => {
+        console.error('Failed to persist admin account sync:', err);
+      });
     }
   }
 }
@@ -629,14 +673,14 @@ function buildAccountRecord(
   };
 }
 
-function createAccount(
+async function createAccount(
   username: string,
   password: string,
   chosenClass: HeroClassId = 'vanguard',
   isAdmin = false
-): AccountRecord {
+): Promise<AccountRecord> {
   const rec = buildAccountRecord(username, password, chosenClass, isAdmin);
-  persistAccount(rec);
+  await persistAccount(rec);
   return rec;
 }
 
@@ -849,9 +893,20 @@ const partyCoordinator = new PartyCoordinator<ConnectedClient>({
 });
 
 async function startServer() {
-  await initStorage();
-
-  partyCoordinator.ensureTavernRoom();
+  let storageReady = false;
+  const storageReadyPromise = (async () => {
+    await initStorage();
+    partyCoordinator.ensureTavernRoom();
+    storageReady = true;
+  })().catch((err) => {
+    console.error('Storage initialization error, continuing with local fallback:', err);
+    try {
+      partyCoordinator.ensureTavernRoom();
+    } catch {
+      // ignore
+    }
+    storageReady = true;
+  });
 
   const app = express();
   app.use(express.json());
@@ -946,6 +1001,18 @@ async function startServer() {
     next();
   });
 
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.use('/api', (_req, _res, next) => {
+    if (storageReady) {
+      next();
+      return;
+    }
+    storageReadyPromise.then(() => next()).catch(next);
+  });
+
   const isMaintenance = process.env.MAINTENANCE_MODE === 'true';
   const redirectTarget = process.env.REDIRECT_URL || 'https://beyond-game-sg.onrender.com';
 
@@ -957,8 +1024,8 @@ async function startServer() {
       res.status(400).json({ error: 'Username must be 2 to 20 characters.' });
       return;
     }
-    if (passwordRaw.length < 8) {
-      res.status(400).json({ error: 'Password must be at least 8 characters.' });
+    if (!passwordRaw) {
+      res.status(400).json({ error: 'Password is required.' });
       return;
     }
 
@@ -982,13 +1049,17 @@ async function startServer() {
     // Automatic rehash if using legacy SHA-256
     if (!acc.passwordHash.startsWith('scrypt:')) {
       acc.passwordHash = hashPassword(passwordRaw);
-      persistAccount(acc);
+      persistAccount(acc).catch((err) => {
+        console.error('Failed to persist password rehash:', err);
+      });
     }
 
     // Ensure Aleph always has administrator privileges
     if (acc.usernameLower === 'aleph' && !acc.isAdmin) {
       acc.isAdmin = true;
-      persistAccount(acc);
+      persistAccount(acc).catch((err) => {
+        console.error('Failed to persist admin privilege update:', err);
+      });
     }
 
     const token = crypto.randomBytes(24).toString('hex');
@@ -999,7 +1070,7 @@ async function startServer() {
     res.json({ token, user: toPublicProfile(acc) });
   });
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', async (req, res) => {
     if (isMaintenance) {
       res.status(503).json({
         error: `Server is migrating to Singapore for lower latency. Please register at: ${redirectTarget}`,
@@ -1029,13 +1100,18 @@ async function startServer() {
 
     // Auto-grant admin if registering Aleph
     const isAdmin = usernameRaw.toLowerCase() === 'aleph';
-    const acc = createAccount(usernameRaw, passwordRaw, preferredClass, isAdmin);
-    const token = crypto.randomBytes(24).toString('hex');
-    sessionsByToken.set(token, {
-      userId: acc.id,
-      expiresAt: Date.now() + 1000 * 60 * 60 * 24, // 24 hours
-    });
-    res.status(201).json({ token, user: toPublicProfile(acc) });
+    try {
+      const acc = await createAccount(usernameRaw, passwordRaw, preferredClass, isAdmin);
+      const token = crypto.randomBytes(24).toString('hex');
+      sessionsByToken.set(token, {
+        userId: acc.id,
+        expiresAt: Date.now() + 1000 * 60 * 60 * 24, // 24 hours
+      });
+      res.status(201).json({ token, user: toPublicProfile(acc) });
+    } catch (err) {
+      console.error('Failed to register account:', err);
+      res.status(500).json({ error: 'Failed to create adventurer account. Please retry.' });
+    }
   });
 
   app.post('/api/auth/change-password', async (req, res) => {
@@ -1837,9 +1913,28 @@ async function startServer() {
     perMessageDeflate: false,
   });
 
-  wss.on('connection', (ws, req) => {
+  wss.on('connection', async (ws, req) => {
     // Disable Nagle's algorithm so small input/pong frames flush immediately
     req.socket?.setNoDelay?.(true);
+
+    const pendingRawMessages: string[] = [];
+    let closedEarly = false;
+    const bufferMessage = (raw: unknown) => {
+      pendingRawMessages.push(String(raw));
+    };
+    const markClosedEarly = () => {
+      closedEarly = true;
+    };
+    if (!storageReady) {
+      ws.on('message', bufferMessage);
+      ws.once('close', markClosedEarly);
+      await storageReadyPromise;
+      ws.off('message', bufferMessage);
+      ws.off('close', markClosedEarly);
+      if (closedEarly || ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+    }
 
     // --- WebSocket Handshake Origin Validation ---
     const origin = req.headers.origin;
@@ -1851,39 +1946,42 @@ async function startServer() {
       return;
     }
 
-    // Strictly use Sec-WebSocket-Protocol for tokens (safer than URL parameters)
-    const token = String(req.headers['sec-websocket-protocol'] || '').split(',')[0].trim();
-    const session = sessionsByToken.get(token);
-    const userId = session && session.expiresAt > Date.now() ? session.userId : null;
-    const acc = userId ? accountsById.get(userId) : undefined;
+    // Primary: Sec-WebSocket-Protocol token; Fallback: first JSON frame { type: 'auth', token }
+    const subprotocolToken = String(req.headers['sec-websocket-protocol'] || '').split(',')[0].trim();
 
-    if (!acc) {
-      sendJson(ws, { type: 'error', message: 'Authentication required.' });
-      ws.close(4001, 'Unauthorized');
-      return;
-    }
-
-    const client: ConnectedClient = {
-      ws,
-      userId: acc.id,
-      username: acc.username,
-      roomId: null,
-      droppedTicks: 0,
-      totalDroppedTicks: 0,
-      needsKeyframe: false,
+    const resolveAuthenticatedAccount = (candidateToken: string): AccountRecord | null => {
+      if (!candidateToken) return null;
+      const sess = sessionsByToken.get(candidateToken);
+      const uid = sess && sess.expiresAt > Date.now() ? sess.userId : null;
+      return (uid ? accountsById.get(uid) : undefined) ?? null;
     };
-    clients.add(client);
-    broadcastRoomList();
 
-    ws.on('message', (raw) => {
-      let msg: ClientMessage;
-      try {
-        msg = JSON.parse(String(raw)) as ClientMessage;
-      } catch {
-        return;
-      }
+    const startAuthenticatedSession = (acc: AccountRecord, initialMessages: string[]) => {
+      const client: ConnectedClient = {
+        ws,
+        userId: acc.id,
+        username: acc.username,
+        roomId: null,
+        droppedTicks: 0,
+        totalDroppedTicks: 0,
+        needsKeyframe: false,
+      };
+      clients.add(client);
+      broadcastRoomList();
 
-      if (msg.type === 'ping') {
+      const handleWsMessage = (raw: unknown) => {
+        let msg: ClientMessage;
+        try {
+          msg = JSON.parse(String(raw)) as ClientMessage;
+        } catch {
+          return;
+        }
+
+        if (msg.type === 'auth') {
+          return;
+        }
+
+        if (msg.type === 'ping') {
         sendJson(ws, { type: 'pong', t: msg.t, tickMs: lastTickDurationMs });
         return;
       }
@@ -2360,19 +2458,103 @@ async function startServer() {
         room.handleDialoguePick(acc.id, msg.optionId);
         syncClientNpcDialogue(client, room);
       }
-    });
+      };
 
-    ws.on('close', () => {
-      client.clientDelta = undefined;
-      clients.delete(client);
-      partyCoordinator.handleSocketDisconnect(client);
-    });
+      let cleanedUp = false;
+      const handleDisconnect = () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+        client.clientDelta = undefined;
+        clients.delete(client);
+        partyCoordinator.handleSocketDisconnect(client);
+      };
 
-    ws.on('error', () => {
-      client.clientDelta = undefined;
-      clients.delete(client);
-      partyCoordinator.handleSocketDisconnect(client);
-    });
+      ws.on('close', handleDisconnect);
+      ws.on('error', handleDisconnect);
+      ws.on('message', handleWsMessage);
+
+      for (const buffered of initialMessages) {
+        handleWsMessage(buffered);
+      }
+    };
+
+    if (subprotocolToken) {
+      const acc = resolveAuthenticatedAccount(subprotocolToken);
+      if (!acc) {
+        sendJson(ws, { type: 'error', message: 'Authentication required.' });
+        ws.close(4001, 'Unauthorized');
+        return;
+      }
+      startAuthenticatedSession(acc, pendingRawMessages);
+      return;
+    }
+
+    // Fallback auth flow when proxy/browser drops Sec-WebSocket-Protocol:
+    // require first frame to be { type: 'auth', token: '...' } within 5 seconds.
+    const tryAuthenticateRawFrame = (raw: unknown, remainingMessages: string[]): boolean => {
+      let msg: ClientMessage;
+      try {
+        msg = JSON.parse(String(raw)) as ClientMessage;
+      } catch {
+        sendJson(ws, { type: 'error', message: 'Authentication required.' });
+        ws.close(4001, 'Unauthorized');
+        return false;
+      }
+      const candidateToken =
+        msg && msg.type === 'auth' && typeof msg.token === 'string'
+          ? msg.token.trim()
+          : '';
+      const acc = resolveAuthenticatedAccount(candidateToken);
+      if (!acc) {
+        sendJson(ws, { type: 'error', message: 'Authentication required.' });
+        ws.close(4001, 'Unauthorized');
+        return false;
+      }
+      startAuthenticatedSession(acc, remainingMessages);
+      return true;
+    };
+
+    if (pendingRawMessages.length > 0) {
+      const [firstRaw, ...restRaw] = pendingRawMessages;
+      tryAuthenticateRawFrame(firstRaw, restRaw);
+      return;
+    }
+
+    let authResolved = false;
+    const authTimer = setTimeout(() => {
+      if (authResolved) return;
+      authResolved = true;
+      ws.off('message', onPreAuthMessage);
+      ws.off('close', onPreAuthClose);
+      ws.off('error', onPreAuthClose);
+      if (ws.readyState === WebSocket.OPEN) {
+        sendJson(ws, { type: 'error', message: 'Authentication required.' });
+        ws.close(4001, 'Unauthorized');
+      }
+    }, 5000);
+
+    const onPreAuthClose = () => {
+      if (authResolved) return;
+      authResolved = true;
+      clearTimeout(authTimer);
+      ws.off('message', onPreAuthMessage);
+      ws.off('close', onPreAuthClose);
+      ws.off('error', onPreAuthClose);
+    };
+
+    const onPreAuthMessage = (raw: unknown) => {
+      if (authResolved) return;
+      authResolved = true;
+      clearTimeout(authTimer);
+      ws.off('message', onPreAuthMessage);
+      ws.off('close', onPreAuthClose);
+      ws.off('error', onPreAuthClose);
+      tryAuthenticateRawFrame(raw, []);
+    };
+
+    ws.on('message', onPreAuthMessage);
+    ws.once('close', onPreAuthClose);
+    ws.once('error', onPreAuthClose);
   });
 
   const TICK_MS = SERVER_TICK_MS; // 40 Hz (25ms) drift-free authoritative simulation loop
@@ -2581,13 +2763,44 @@ async function startServer() {
   const isProd =
     process.env.NODE_ENV === 'production' && fs.existsSync(path.join(distPath, 'index.html'));
 
+  let viteServer: { close: () => Promise<void> } | null = null;
+  let viteMiddleware: express.RequestHandler | null = null;
+  let viteReadyPromise: Promise<void> | null = null;
+
   if (!isProd) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    viteReadyPromise = (async () => {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: {
+          middlewareMode: true,
+          ws: hmrDisabled ? false : { server },
+          hmr: !hmrDisabled,
+        },
+        appType: 'spa',
+      });
+      viteServer = vite;
+      viteMiddleware = vite.middlewares;
+    })().catch((err) => {
+      console.error('Failed to initialize Vite dev middleware:', err);
+      throw err;
     });
-    app.use(vite.middlewares);
+
+    app.use((req, res, next) => {
+      if (viteMiddleware) {
+        viteMiddleware(req, res, next);
+        return;
+      }
+      viteReadyPromise!
+        .then(() => {
+          if (viteMiddleware) {
+            viteMiddleware(req, res, next);
+          } else {
+            next();
+          }
+        })
+        .catch(next);
+    });
   } else {
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
@@ -2595,10 +2808,64 @@ async function startServer() {
     });
   }
 
-  const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  // Resolve listen port: respect --port CLI arg, avoid colliding with NGINX_PORT (e.g. 8080) in dev
+  const portArgIdx = process.argv.indexOf('--port');
+  const cliPort =
+    portArgIdx !== -1 && process.argv[portArgIdx + 1]
+      ? parseInt(process.argv[portArgIdx + 1], 10)
+      : NaN;
+  const envPort = process.env.PORT ? parseInt(process.env.PORT, 10) : NaN;
+  const nginxPort = process.env.NGINX_PORT ? parseInt(process.env.NGINX_PORT, 10) : NaN;
+  const defaultAppPort = process.env.DEFAULT_APP_PORT
+    ? parseInt(process.env.DEFAULT_APP_PORT, 10)
+    : 3000;
+
+  let PORT = 3000;
+  if (Number.isFinite(cliPort) && cliPort > 0) {
+    PORT = cliPort;
+  } else if (Number.isFinite(envPort) && envPort > 0 && (isProd || envPort !== nginxPort)) {
+    PORT = envPort;
+  } else if (Number.isFinite(defaultAppPort) && defaultAppPort > 0) {
+    PORT = defaultAppPort;
+  }
+
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Beyond Co-op Server listening on http://0.0.0.0:${PORT}`);
   });
+
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    try {
+      wss.close();
+    } catch {
+      // ignore
+    }
+    try {
+      if (viteServer) await viteServer.close();
+    } catch {
+      // ignore
+    }
+    try {
+      server.close();
+    } catch {
+      // ignore
+    }
+    try {
+      if (dbPool) await dbPool.end();
+    } catch {
+      // ignore
+    }
+    process.exit(0);
+  };
+
+  process.once('SIGTERM', () => void shutdown());
+  process.once('SIGINT', () => void shutdown());
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('Fatal server startup error:', err);
+  process.exit(1);
+});
+

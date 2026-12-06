@@ -14,6 +14,7 @@ import {
 import { ARCANIST_SPELL_ORDER, ARCANIST_SPELLS } from '../shared/arcanist.ts';
 import { VESTMENT_CATALOG, WEAPON_CATALOG, type ArmamentDef } from '../shared/armaments.ts';
 import { ArmamentIcon } from './ArmamentIcon.tsx';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface AdminPanelProps {
   me: PlayerState;
@@ -55,27 +56,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="admin-title"
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 animate-in fade-in duration-200 pb-safe pt-safe pl-safe pr-safe"
+      className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-2 sm:p-5 pb-safe pt-safe pl-safe pr-safe"
     >
-      <div className="stone-panel max-w-2xl w-full p-3.5 sm:p-6 space-y-3 sm:space-y-5 relative border-2 border-[#D9AA52] shadow-[0_0_60px_rgba(217,170,82,0.3)] text-[#E6E4EE] flex flex-col max-h-[90dvh] overflow-hidden">
+      <div className="pixel-banner-plaque max-w-2xl w-full relative border-2 border-[#D9AA52] text-[#E6E4EE] flex flex-col max-h-[90dvh] overflow-hidden">
+        <PixelCornerRivets size="md" />
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#383548]">
+        <div className="pixel-battlement-bar flex items-center justify-between gap-3 px-4 sm:px-6 py-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded bg-[#2D2A3A] border border-[#D9AA52] flex items-center justify-center font-mono font-bold text-[#FCD34D] text-xs shadow-md shrink-0">
+            <div className="w-10 h-10 bg-[#1B1926] border-2 border-[#D9AA52] flex items-center justify-center font-mono font-bold text-[#FCD34D] text-xs shadow-[3px_3px_0_#050508] shrink-0">
               ADM
             </div>
             <div>
               <h2
                 id="admin-title"
-                className="font-display text-lg sm:text-xl font-bold text-[#FCD34D] tracking-wide flex items-center gap-2"
+                className="pixel-heading text-lg sm:text-xl font-bold text-[#FCD34D] tracking-wide flex items-center gap-2 flex-wrap"
               >
                 <span>Admin Master Console</span>
-                <span className="text-xs font-mono font-bold bg-[#D9AA52]/20 border border-[#D9AA52] text-[#FDE047] px-2 py-0.5 rounded">
+                <span className="text-[10px] font-mono font-bold bg-[#2D2212] border border-[#D9AA52] text-[#FDE047] px-2 py-0.5">
                   DEVELOPER MODE
                 </span>
               </h2>
               <p className="text-xs font-mono text-[#A19FAF] mt-0.5">
-                Exclusive Privileges • Authenticated Adventurer:{' '}
+                Exclusive Privileges · Authenticated Adventurer:{' '}
                 <span className="text-white font-bold">{me.username}</span>
               </p>
             </div>
@@ -87,7 +89,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="stone-button w-8 h-8 flex items-center justify-center text-xs font-mono font-bold text-white shrink-0 cursor-pointer"
+            className="stone-button stone-button-dark w-8 h-8 flex items-center justify-center text-xs font-mono font-bold text-white shrink-0 cursor-pointer"
             title="Close Admin Console"
           >
             ✕
@@ -95,7 +97,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-1 border-b border-[#383548] overflow-x-auto custom-scrollbar pb-1">
+        <div className="flex items-center gap-1.5 bg-[#100F17] border-b-2 border-[#2E2B3E] overflow-x-auto custom-scrollbar px-3 sm:px-5 py-2 shrink-0">
           {[
             ['cheats', 'Cheats & Stats'],
             ['classes', 'Hero Classes'],
@@ -130,7 +132,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 overflow-y-auto pr-1 space-y-5 custom-scrollbar text-xs">
+        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-5 custom-scrollbar text-xs">
           {/* TAB 1: CHEATS & STATS */}
           {activeTab === 'cheats' && (
             <div className="space-y-4">
@@ -321,7 +323,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           className="stone-plaque p-2.5 flex items-center justify-between gap-3 border border-[#383548]"
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" />
+                            <span className="w-2.5 h-2.5 bg-emerald-400 shrink-0" />
                             <div className="truncate font-mono">
                               <span className="font-bold text-white text-xs">{p.username}</span>
                               <span className="text-[10px] text-[#A19FAF] ml-2 uppercase">
@@ -414,10 +416,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           heroClass: clsKey,
                         })
                       }
-                      className={`stone-plaque p-3.5 text-left border transition-all cursor-pointer relative flex flex-col justify-between ${
+                      className={`stone-plaque p-3.5 text-left border cursor-pointer relative flex flex-col justify-between ${
                         isCurrent
-                          ? 'border-[#FACC15] bg-[#332E1F] shadow-[0_0_15px_rgba(250,204,21,0.15)]'
-                          : 'border-[#383548] hover:border-[#D9AA52]/60 bg-[#252332]'
+                          ? 'border-[#FACC15] bg-[#2D2818]'
+                          : 'border-[#383548] hover:border-[#D9AA52]/60 bg-[#1B1926]'
                       }`}
                     >
                       <div>
@@ -426,7 +428,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             {cls.name}
                           </span>
                           <span
-                            className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded uppercase"
+                            className="text-[9px] font-mono font-bold px-1.5 py-0.5 uppercase"
                             style={{
                               backgroundColor: `${cls.primaryColor}40`,
                               color: cls.accentColor,
@@ -462,7 +464,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {cls.maxHp} HP • {cls.damage} Base Dmg
                         </span>
                         {isCurrent ? (
-                          <span className="text-[10px] font-mono font-bold bg-[#FACC15] text-[#111219] px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-mono font-bold bg-[#FACC15] text-[#111219] px-2 py-0.5">
                             ACTIVE HERO
                           </span>
                         ) : (
@@ -639,7 +641,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }`}
                     >
                       <div
-                        className="w-3.5 h-3.5 rounded-full mt-0.5 shrink-0 border border-white/40 shadow-sm"
+                        className="w-3.5 h-3.5 mt-0.5 shrink-0 border border-white/40"
                         style={{ backgroundColor: relic.accent }}
                       />
                       <div className="flex-1 min-w-0">
@@ -655,7 +657,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           {relic.summary}
                         </p>
                         {hasRelic && (
-                          <span className="mt-1.5 inline-block text-[9px] font-mono font-bold text-[#FDE047] bg-[#FACC15]/20 border border-[#FACC15]/60 px-1.5 py-0.2 rounded">
+                          <span className="mt-1.5 inline-block text-[9px] font-mono font-bold text-[#FDE047] bg-[#FACC15]/20 border border-[#FACC15]/60 px-1.5 py-0.2">
                             EQUIPPED IN INVENTORY
                           </span>
                         )}
@@ -701,7 +703,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       }`}
                     >
                       <div
-                        className="w-3.5 h-3.5 rounded mt-0.5 shrink-0 border border-white/40 shadow-sm"
+                        className="w-3.5 h-3.5 mt-0.5 shrink-0 border border-white/40"
                         style={{ backgroundColor: scroll.accentColor }}
                       />
                       <div className="flex-1 min-w-0">
@@ -721,7 +723,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                             Base Dmg: {scroll.baseDamage} • CD: {(scroll.cooldownMs / 1000).toFixed(1)}s
                           </span>
                           {isEquipped ? (
-                            <span className="text-[9px] font-mono font-bold text-[#38BDF8] bg-[#38BDF8]/20 border border-[#38BDF8]/60 px-1.5 py-0.2 rounded">
+                            <span className="text-[9px] font-mono font-bold text-[#38BDF8] bg-[#38BDF8]/20 border border-[#38BDF8]/60 px-1.5 py-0.2">
                               EQUIPPED TACTICAL
                             </span>
                           ) : (
@@ -822,25 +824,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   const m = soundManager.getMetrics();
                   return (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                      <div className="p-2.5 bg-[#252332] border border-[#383548] rounded">
+                      <div className="pixel-plaque p-2.5">
                         <span className="text-[#8E8C9F] block text-[10px] uppercase font-mono">Active Voices</span>
                         <span className="font-mono text-sm font-bold text-white">
                           {m.activeVoices} <span className="text-xs text-[#8E8C9F]">/ {m.maxVoices}</span>
                         </span>
                       </div>
-                      <div className="p-2.5 bg-[#252332] border border-[#383548] rounded">
+                      <div className="pixel-plaque p-2.5">
                         <span className="text-[#8E8C9F] block text-[10px] uppercase font-mono">Pooled Nodes</span>
                         <span className="font-mono text-sm font-bold text-[#60A5FA]">
                           {m.pooledNodes}
                         </span>
                       </div>
-                      <div className="p-2.5 bg-[#252332] border border-[#383548] rounded">
+                      <div className="pixel-plaque p-2.5">
                         <span className="text-[#8E8C9F] block text-[10px] uppercase font-mono">Cached Buffers</span>
                         <span className="font-mono text-sm font-bold text-[#A78BFA]">
                           {m.cachedBuffers}
                         </span>
                       </div>
-                      <div className="p-2.5 bg-[#252332] border border-[#383548] rounded">
+                      <div className="pixel-plaque p-2.5">
                         <span className="text-[#8E8C9F] block text-[10px] uppercase font-mono">Channels (M / S / M)</span>
                         <span className="font-mono text-xs font-bold text-[#FCD34D]">
                           {Math.round(m.masterVolume * 100)}% / {Math.round(m.sfxVolume * 100)}% / {Math.round(m.musicVolume * 100)}%
@@ -853,11 +855,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
               {/* Diagnostic Test Results */}
               {diagnosticReport && (
-                <div className="p-3 bg-[#1C1B24] border border-[#454256] rounded space-y-2">
+                <div className="pixel-plaque p-3 space-y-2">
                   <div className="flex items-center justify-between border-b border-[#363546] pb-2">
                     <span className="font-display font-bold text-xs text-white flex items-center gap-2">
                       <span>Test Results:</span>
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                      <span className={`px-2 py-0.5 text-[10px] font-mono font-bold ${
                         diagnosticReport.allPassed
                           ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
                           : 'bg-red-500/20 text-red-300 border border-red-500/40'
@@ -874,7 +876,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                     {diagnosticReport.results.map((res) => (
                       <div
                         key={res.id}
-                        className={`p-2 rounded border flex flex-col gap-0.5 ${
+                        className={`p-2 border flex flex-col gap-0.5 ${
                           res.passed
                             ? 'bg-[#18231E]/60 border-[#1B4D3E] text-[#D1FAE5]'
                             : 'bg-[#291818]/60 border-[#7F1D1D] text-[#FEE2E2]'
@@ -898,9 +900,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               )}
 
               {/* 2D Spatial Audio Calculator & Simulator */}
-              <div className="p-3 bg-[#242330] border border-[#3E3C4E] rounded space-y-2">
+              <div className="pixel-plaque p-3 space-y-2">
                 <h4 className="font-display text-xs font-bold text-white flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#38BDF8]" />
+                  <span className="w-2 h-2 bg-[#38BDF8]" />
                   2D Spatial Audio Coordinate Simulator
                 </h4>
                 <p className="text-[11px] font-mono text-[#9CA3AF]">
@@ -922,7 +924,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) =>
                         setSpatialTest({ ...spatialTest, soundX: parseInt(e.target.value) })
                       }
-                      className="w-full accent-[#38BDF8] cursor-pointer h-1.5 bg-[#171620] rounded"
+                      className="w-full accent-[#38BDF8] cursor-pointer h-1.5 bg-[#171620]"
                     />
                   </div>
 
@@ -940,7 +942,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                       onChange={(e) =>
                         setSpatialTest({ ...spatialTest, soundY: parseInt(e.target.value) })
                       }
-                      className="w-full accent-[#38BDF8] cursor-pointer h-1.5 bg-[#171620] rounded"
+                      className="w-full accent-[#38BDF8] cursor-pointer h-1.5 bg-[#171620]"
                     />
                   </div>
                 </div>
@@ -956,7 +958,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   );
                   const dist = Math.round(Math.hypot(spatialTest.soundX, spatialTest.soundY));
                   return (
-                    <div className="mt-2 p-2 bg-[#1A1924] border border-[#343242] rounded grid grid-cols-3 text-center text-xs font-mono">
+                    <div className="mt-2 p-2 bg-[#1A1924] border border-[#343242] grid grid-cols-3 text-center text-xs font-mono">
                       <div>
                         <span className="text-[#8E8C9F] text-[10px] block uppercase">Distance</span>
                         <span className="font-bold text-white">{dist} px</span>
@@ -986,9 +988,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="pt-3 border-t border-[#383548] flex items-center justify-between text-xs font-mono text-[#A19FAF]">
+        <div className="pixel-battlement-footer px-4 sm:px-6 py-2.5 flex items-center justify-between text-xs font-mono text-[#A19FAF] shrink-0">
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="w-2 h-2 bg-emerald-400" />
             <span>SESSION: ADMIN_VERIFIED</span>
           </span>
           <button

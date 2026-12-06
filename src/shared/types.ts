@@ -1085,6 +1085,7 @@ export interface UserProfile {
 }
 
 export type ClientMessage =
+  | { type: 'auth'; token: string }
   | { type: 'lobby:subscribe' }
   | {
       type: 'room:create';

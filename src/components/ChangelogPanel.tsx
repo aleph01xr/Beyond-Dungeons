@@ -7,6 +7,7 @@ import {
   CHANGELOG_DATA,
   type ChangelogEntry,
 } from '../data/changelog.ts';
+import { PixelCornerRivets, PixelDivider } from './PixelUiChrome.tsx';
 
 interface ChangelogPanelProps {
   onOpenFullChangelog: () => void;
@@ -30,46 +31,36 @@ export const ChangelogPanel: React.FC<ChangelogPanelProps> = ({
   return (
     <aside
       aria-label="Latest Updates Panel"
-      className={`stone-panel relative z-10 w-full max-w-[460px] p-5 sm:p-6 pt-9 pb-5 flex flex-col justify-between ${className}`}
+      className={`pixel-banner-plaque relative z-10 w-full max-w-[460px] p-5 sm:p-6 pt-9 pb-5 flex flex-col justify-between ${className}`}
     >
-      {/* Stone corner chisel details matching LoginScreen */}
-      <span
-        aria-hidden="true"
-        className="absolute top-1.5 left-1.5 w-2 h-2 border-t-2 border-l-2 border-[#8B8996]/60 pointer-events-none"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute top-1.5 right-1.5 w-2 h-2 border-t-2 border-r-2 border-[#8B8996]/60 pointer-events-none"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute bottom-1.5 left-1.5 w-2 h-2 border-b-2 border-l-2 border-[#393844]/80 pointer-events-none"
-      />
-      <span
-        aria-hidden="true"
-        className="absolute bottom-1.5 right-1.5 w-2 h-2 border-b-2 border-r-2 border-[#393844]/80 pointer-events-none"
-      />
+      <PixelCornerRivets size="md" />
 
       {/* Raised Top Stone Plaque Header */}
-      <div className="stone-plaque absolute -top-5 left-1/2 -translate-x-1/2 px-5 py-1.5 flex items-center justify-center gap-2 min-w-[200px] sm:min-w-[240px]">
-        <span className="w-2 h-2 rounded-full bg-[#F59E0B] shadow-[0_0_8px_#F59E0B] animate-pulse" />
-        <h2 className="font-display text-lg sm:text-xl font-semibold tracking-wide text-[#F5F5F7] drop-shadow-[0_2px_0_#2F2E3A] whitespace-nowrap">
+      <div className="pixel-plaque absolute -top-5 left-1/2 -translate-x-1/2 px-5 py-1.5 flex items-center justify-center gap-2.5 min-w-[210px] sm:min-w-[240px]">
+        <PixelCornerRivets size="sm" />
+        <span className="w-2 h-2 bg-[#FCD34D] shrink-0" aria-hidden="true" />
+        <h2 className="font-display text-lg sm:text-xl font-bold tracking-[0.1em] text-[#FCD34D] [text-shadow:2px_2px_0_#09080E] whitespace-nowrap">
           LATEST UPDATES
         </h2>
+        <span className="w-2 h-2 bg-[#FCD34D] shrink-0" aria-hidden="true" />
       </div>
 
       <div className="space-y-4 pt-1">
+        <div className="flex justify-center">
+          <PixelDivider width={132} />
+        </div>
+
         {/* Release Version Banner */}
-        <div className="stone-plaque p-3 flex items-center justify-between gap-2 border border-[#353442]">
+        <div className="pixel-plaque p-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="px-2 py-0.5 text-xs font-mono font-bold bg-[#D9AA52] text-black shadow-sm shrink-0">
+            <span className="px-2 py-0.5 text-xs font-mono font-bold bg-[#D9AA52] text-[#141008] border border-[#1A1206] shrink-0">
               {latest.version}
             </span>
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#F3F2F7] truncate">
+            <h3 className="font-display text-sm sm:text-base font-bold text-[#F3F2F7] [text-shadow:1px_1px_0_#09080E] truncate">
               {latest.title}
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-[#A19FAF] whitespace-nowrap shrink-0">
+          <span className="text-[11px] font-mono text-[#A19FAF] whitespace-nowrap shrink-0 tabular-nums">
             {latest.releaseDate}
           </span>
         </div>
@@ -87,17 +78,17 @@ export const ChangelogPanel: React.FC<ChangelogPanelProps> = ({
             return (
               <div
                 key={catKey}
-                className="stone-plaque p-3 space-y-2 border border-[#353442] bg-[#22202C]/80"
+                className="bg-[#14131C] border-2 border-[#0B0A10] shadow-[inset_0_2px_0_#242230] p-3 space-y-2"
               >
-                {/* Category Header Badge */}
-                <div className="flex items-center justify-between">
+                {/* Category Header */}
+                <div className="flex items-center justify-between border-b border-[#2A2838] pb-1.5">
                   <span
-                    className={`px-2 py-0.5 text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider border ${style.bg} ${style.border} ${style.text} ${style.glow}`}
+                    className={`font-display text-xs font-bold uppercase tracking-[0.1em] ${style.text}`}
                   >
-                    {catKey}
+                    [{catKey}]
                   </span>
-                  <span className="text-[10px] font-mono text-[#8B8996]">
-                    {items.length} {items.length === 1 ? 'change' : 'changes'}
+                  <span className="text-[10px] font-mono text-[#8B8996] tabular-nums">
+                    {items.length} {items.length === 1 ? 'entry' : 'entries'}
                   </span>
                 </div>
 
@@ -124,8 +115,8 @@ export const ChangelogPanel: React.FC<ChangelogPanelProps> = ({
       </div>
 
       {/* Action Footer */}
-      <div className="pt-4 mt-2 border-t border-[#3B3944] flex flex-col sm:flex-row items-center justify-between gap-3">
-        <span className="text-[11px] font-mono text-[#A19FAF] text-center sm:text-left">
+      <div className="pt-4 mt-3 border-t-2 border-[#14131C] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <span className="text-[11px] font-mono text-[#A19FAF] text-center sm:text-left tabular-nums">
           {CHANGELOG_DATA.length} releases documented
         </span>
 

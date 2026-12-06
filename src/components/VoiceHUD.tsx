@@ -3,6 +3,7 @@ import { voiceManager } from '../client/voice/voiceClient.ts';
 import { sfx } from '../client/sound.ts';
 import { getApiEndpoint } from '../client/apiConfig.ts';
 import type { GameSnapshot } from '../shared/types.ts';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 const VOICE_ICON_SRC = `${import.meta.env?.BASE_URL ?? './'}assets/aistudio/4603091-200_1d82cf7b.png`;
 
@@ -259,57 +260,46 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
               }}
               aria-label={statusLabel}
               title={statusLabel}
-              className={`group relative w-9 h-9 sm:w-10 sm:h-10 p-0 flex items-center justify-center border-2 shadow-lg transition-all duration-200 cursor-pointer active:scale-95 ${
+              className={`group relative w-9 h-9 sm:w-10 sm:h-10 p-0 flex items-center justify-center border-2 shadow-[3px_3px_0_#050508] transition-colors cursor-pointer ${
                 isLive
-                  ? 'bg-[#14532D]/80 border-[#22C55E] shadow-[0_0_12px_rgba(34,197,94,0.4)]'
+                  ? 'bg-[#143D23] border-[#22C55E]'
                   : isConnected
-                    ? 'bg-[#1F1E2E]/75 border-[#5B5775] hover:border-[#D9AA52]'
+                    ? 'bg-[#1B1926] border-[#4A4660] hover:border-[#D9AA52]'
                     : isConnecting
-                      ? 'bg-[#2E250E]/80 border-[#FACC15] shadow-[0_0_12px_rgba(250,204,21,0.35)]'
+                      ? 'bg-[#2E250E] border-[#FACC15]'
                       : isError
-                        ? 'bg-[#450A0A]/80 border-[#EF4444] shadow-[0_0_10px_rgba(239,68,68,0.35)]'
-                        : 'bg-[#191824]/70 border-[#38354A] hover:border-[#6B668A] opacity-80'
+                        ? 'bg-[#3F1218] border-[#EF4444]'
+                        : 'bg-[#14131C] border-[#353245] hover:border-[#6B668A] opacity-85'
               }`}
             >
-              {/* Animated connecting / live outer ping ring */}
-              {(isConnecting || isLive) && (
-                <span
-                  className={`absolute -inset-1 border-2 animate-ping pointer-events-none ${
-                    isConnecting
-                      ? 'border-[#FACC15]/70'
-                      : 'border-[#4ADE80]/70'
-                  }`}
-                />
-              )}
-
-              {/* Pixel-art microphone image with state animations */}
+              {/* Crisp Pixel Microphone Icon */}
               <img
                 src={VOICE_ICON_SRC}
                 alt="Proximity Voice"
-                className={`w-6 h-6 sm:w-7 sm:h-7 object-contain pixelated invert transition-transform duration-200 group-hover:scale-110 ${
+                className={`w-6 h-6 sm:w-7 sm:h-7 object-contain pixelated invert ${
                   isConnecting
-                    ? 'animate-pulse scale-110 drop-shadow-[0_0_6px_rgba(250,204,21,0.95)]'
+                    ? 'opacity-100'
                     : isLive
-                      ? 'animate-bounce drop-shadow-[0_0_6px_rgba(74,222,128,0.95)]'
+                      ? 'opacity-100'
                       : isError
-                        ? 'opacity-90 drop-shadow-[0_0_5px_rgba(248,113,113,0.9)]'
+                        ? 'opacity-90'
                         : isConnected
                           ? 'opacity-90'
-                          : 'opacity-50'
+                          : 'opacity-55'
                 }`}
               />
 
-              {/* Compact state corner pip */}
+              {/* Compact Square Pixel Status Pip */}
               <span
-                className={`absolute -top-1 -right-1 w-2.5 h-2.5 border border-[#111018] ${
+                className={`absolute -top-1 -right-1 w-2.5 h-2.5 border border-[#08070D] ${
                   isLive
-                    ? 'bg-[#22C55E] animate-pulse'
+                    ? 'bg-[#22C55E]'
                     : isConnected
                       ? 'bg-[#34D399]'
                       : isConnecting
-                        ? 'bg-[#FACC15] animate-pulse'
+                        ? 'bg-[#FACC15]'
                         : isError
-                          ? 'bg-[#EF4444] animate-ping'
+                          ? 'bg-[#EF4444]'
                           : 'bg-[#64748B]'
                 }`}
               />
@@ -359,14 +349,16 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
         <div
           onTouchStart={stopGameLeak}
           onMouseDown={stopGameLeak}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs pointer-events-auto animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 pixel-backdrop pointer-events-auto"
         >
-          <div className="w-full max-w-md bg-[#191824] border-2 border-[#524E6B] shadow-2xl p-4 sm:p-6 space-y-4 font-mono text-[#E6E4EE]">
-            <div className="flex items-center justify-between border-b border-[#353347] pb-3">
+          <div className="pixel-banner-plaque relative w-full max-w-md overflow-hidden font-mono text-[#E6E4EE]">
+            <PixelCornerRivets size="md" />
+
+            <div className="pixel-battlement-bar px-4 sm:px-5 py-3 flex items-center justify-between">
               <div>
-                <h3 className="font-display text-base sm:text-lg text-white font-bold flex items-center gap-2">
+                <h3 className="pixel-heading text-base sm:text-lg text-white font-bold flex items-center gap-2">
                   <span>Proximity Voice Chat</span>
-                  <span className="text-[11px] px-1.5 py-0.5 bg-[#262438] text-amber-400 border border-[#484560]">
+                  <span className="text-[11px] px-1.5 py-0.5 bg-[#1B1926] text-amber-400 border border-[#D9AA52]/55">
                     Room {roomId}
                   </span>
                 </h3>
@@ -380,31 +372,27 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
                   sfx.playUiClick();
                   setVoiceOpen(false);
                 }}
-                className="stone-button text-xs py-1 px-2.5 bg-[#2B293D] text-white border-[#524E6B]"
+                className="stone-button stone-button-dark text-xs py-1 px-2.5 text-white"
               >
                 ✕
               </button>
             </div>
 
-            {/* Connection Status & Error / Retry Banner */}
-            <div className="bg-[#12111A] p-2.5 border border-[#353347] flex items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="relative flex items-center justify-center shrink-0">
-                  <img
-                    src={VOICE_ICON_SRC}
-                    alt="Microphone"
-                    className={`w-5 h-5 object-contain invert transition-all duration-300 ${
-                      status.connectionState === 'connecting' || status.isReconnecting
-                        ? 'animate-pulse scale-110 filter drop-shadow-[0_0_8px_rgba(250,204,21,0.9)]'
-                        : status.connectionState === 'connected'
-                          ? 'animate-bounce filter drop-shadow-[0_0_8px_rgba(34,197,94,0.9)]'
-                          : 'opacity-70'
-                    }`}
-                  />
-                  {status.connectionState === 'connecting' && (
-                    <span className="absolute -inset-1 rounded-full border border-amber-400 animate-ping opacity-75 pointer-events-none" />
-                  )}
-                </div>
+            <div className="p-4 sm:p-5 space-y-4">
+              {/* Connection Status & Error / Retry Banner */}
+              <div className="pixel-plaque p-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="relative flex items-center justify-center shrink-0">
+                    <img
+                      src={VOICE_ICON_SRC}
+                      alt="Microphone"
+                      className={`w-5 h-5 object-contain pixelated invert ${
+                        status.connectionState === 'connected'
+                          ? 'opacity-100'
+                          : 'opacity-75'
+                      }`}
+                    />
+                  </div>
                 <div className="min-w-0">
                   <div className="font-bold text-white uppercase">
                     Status:{' '}
@@ -565,7 +553,7 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
                 <div className="bg-[#1D1B2B] border border-[#3D3A54] px-3 py-2 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
+                      className={`w-2 h-2 shrink-0 ${
                         status.isMicEnabled ? 'bg-emerald-400' : 'bg-[#6B6882]'
                       }`}
                     />
@@ -592,9 +580,9 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <span
-                          className={`w-2 h-2 rounded-full shrink-0 ${
+                          className={`w-2 h-2 shrink-0 ${
                             p.isSpeaking
-                              ? 'bg-amber-400 animate-ping'
+                              ? 'bg-amber-400'
                               : outOfRange
                                 ? 'bg-[#3F3D52]'
                                 : 'bg-[#6B6882]'
@@ -672,10 +660,11 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
                   sfx.playUiClick();
                   setVoiceOpen(false);
                 }}
-                className="stone-button text-xs py-1.5 px-4 bg-[#262438] text-white border-[#524E6B]"
+                className="stone-button stone-button-dark text-xs py-1.5 px-4 text-white"
               >
                 Close
               </button>
+            </div>
             </div>
           </div>
         </div>
@@ -686,10 +675,11 @@ export const VoiceHUD: React.FC<VoiceHUDProps> = React.memo(({
         <div
           onTouchStart={stopGameLeak}
           onMouseDown={stopGameLeak}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs pointer-events-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 pixel-backdrop pointer-events-auto"
         >
-          <div className="w-full max-w-sm bg-[#191824] border-2 border-rose-800 shadow-2xl p-4 sm:p-5 space-y-4 font-mono text-[#E6E4EE]">
-            <h3 className="font-display text-base text-rose-300 font-bold">
+          <div className="pixel-banner-plaque relative w-full max-w-sm border-2 border-rose-800 p-4 sm:p-5 space-y-4 font-mono text-[#E6E4EE]">
+            <PixelCornerRivets color="#EF4444" />
+            <h3 className="pixel-heading text-base text-rose-300 font-bold">
               Report Adventurer: {reportModalUser.name}
             </h3>
 

@@ -35,6 +35,12 @@ import { GameMenuModal } from './GameMenuModal.tsx';
 import { VoiceHUD } from './VoiceHUD.tsx';
 import { calculatePlayerStatProjections } from '../shared/statUtils.ts';
 import {
+  PixelCornerRivets,
+  PixelCrownCrest,
+  PixelDivider,
+  PixelSkullCrest,
+} from './PixelUiChrome.tsx';
+import {
   HERO_CLASSES,
   MAX_ATTRIBUTE,
   MAX_LEVEL,
@@ -66,6 +72,7 @@ import {
 } from '../shared/armaments.ts';
 import { isShieldGainLocked } from '../shared/combatMechanics.ts';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
+import { StatIcon } from './StatIcon.tsx';
 import {
   applyKeyboardToUnifiedInput,
   applyTouchStickToUnifiedInput,
@@ -883,8 +890,6 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               <span className="text-[#FCD34D] text-[11px] sm:text-xs font-bold whitespace-nowrap [text-shadow:1px_1px_0_#09080E]">
                 {me?.level >= MAX_LEVEL ? 'MAX' : `LV.${me?.level || 1}`}
               </span>
-              <span aria-hidden="true" className="hidden sm:inline text-[#78768A]">·</span>
-              <span className="hidden sm:inline text-xs text-[#C9C7D8] uppercase">{snapshot.difficulty}</span>
               <span aria-hidden="true" className="text-[#78768A]">·</span>
               <span className="tabular-nums text-[11px] sm:text-xs text-[#E4E2F0]">{formatTime(snapshot.elapsedSec)}</span>
               {(snapshot.combatRoomsTotal ?? 0) > 0 && (
@@ -898,14 +903,6 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     }`}
                   >
                     Rooms {snapshot.combatRoomsCleared ?? 0}/{snapshot.combatRoomsTotal ?? 0}
-                  </span>
-                </>
-              )}
-              {(snapshot.guardiansRemaining ?? 0) > 0 && (
-                <>
-                  <span aria-hidden="true" className="hidden md:inline text-[#78768A]">·</span>
-                  <span className="hidden md:inline tabular-nums text-xs text-amber-400 font-bold">
-                    Guardians {snapshot.guardiansRemaining}
                   </span>
                 </>
               )}
@@ -931,32 +928,12 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   </span>
                 </>
               ) : null}
-              {(me?.floorBlessings?.length ?? 0) > 0 && (() => {
-                const counts: Record<string, number> = {};
-                for (const b of me.floorBlessings!) {
-                  counts[b] = (counts[b] || 0) + 1;
-                }
-                const parts: string[] = [];
-                if (counts.fury) parts.push(`Fury${counts.fury > 1 ? ` x${counts.fury}` : ''}`);
-                if (counts.swiftness) parts.push(`Swift${counts.swiftness > 1 ? ` x${counts.swiftness}` : ''}`);
-                if (counts.bastion) parts.push(`Bastion${counts.bastion > 1 ? ` x${counts.bastion}` : ''}`);
-                return (
-                  <>
-                    <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                    <span className="hidden lg:inline text-xs text-[#93C5FD]">
-                      {parts.join(' / ')}
-                    </span>
-                  </>
-                );
-              })()}
             </>
           )}
         </div>
 
-        {/* Right: Organized HUD Action Bar & Utilities */}
-        <div className="pointer-events-auto flex items-center gap-2 sm:gap-2 overflow-x-auto custom-scrollbar max-w-[82vw] sm:max-w-none shrink-0 py-0.5 font-mono">
-          
-          {/* Quick Expedition Gate Access inside Tavern */}
+        {/* Right: Clean HUD Action Strip */}
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 overflow-x-auto custom-scrollbar max-w-[82vw] sm:max-w-none shrink-0 py-0.5 font-mono">
           {isTavern && (
             <button
               type="button"
@@ -964,7 +941,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 sfx.playUiClick();
                 setExpeditionGateOpen(true);
               }}
-              className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] py-1 px-2.5 whitespace-nowrap shrink-0"
+              className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] py-1 px-2.5 whitespace-nowrap shrink-0"
               title="Open Expedition Gate"
             >
               <span className="hidden sm:inline">Expedition Gate</span>
@@ -972,172 +949,130 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
             </button>
           )}
 
-          {/* Group 1: Primary Gameplay Quick Shortcuts ([M] Map, [I] Inventory, [P] Attributes, Chat) */}
-          <div className="flex items-center gap-1.5 sm:gap-1.5 sm:bg-[#171622]/90 sm:p-1 sm:border sm:border-[#353442]">
-            <button
-              type="button"
-              onClick={() => {
-                sfx.playUiClick();
-                setExpandedMapOpen(true);
-              }}
-              className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] py-1 px-2.5 sm:px-2.5 shrink-0"
-              title="Map [M]"
-            >
-              <span className="hidden sm:inline">[M] Map</span>
-              <span className="sm:hidden">Map</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playUiClick();
+              setExpandedMapOpen(true);
+            }}
+            className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] py-1 px-2.5 shrink-0"
+            title="Map [M]"
+          >
+            <span className="hidden sm:inline">[M] Map</span>
+            <span className="sm:hidden">Map</span>
+          </button>
 
-            {me && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.playUiClick();
-                    setInventoryModalOpen(true);
-                  }}
-                  className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] relative flex items-center gap-1 py-1 px-2.5 sm:px-2.5 shrink-0"
-                  title="Inventory & Loadout [I]"
-                >
-                  <span className="hidden sm:inline">[I] Inventory</span>
-                  <span className="sm:hidden">Inv</span>
-                  {me.relics && me.relics.length > 0 && (
-                    <span className="bg-[#252336] px-1 py-0.2 border border-[#353442] text-[#FCD34D] text-[9px] font-mono font-bold">
-                      {me.relics.length}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    sfx.playUiClick();
-                    setAttributesModalOpen(true);
-                  }}
-                  className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] relative py-1 px-2.5 sm:px-2.5 shrink-0"
-                  title="Attributes [P]"
-                >
-                  <span className="hidden sm:inline">[P] Attributes</span>
-                  <span className="sm:hidden">Stats</span>
-                  {me.attributePoints > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 px-1 py-0.2 bg-[#FACC15] text-black font-mono tabular-nums text-[9px] font-bold rounded-full border border-[#854D0E] shadow">
-                      {me.attributePoints}
-                    </span>
-                  )}
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                sfx.playUiClick();
-                setChatOpen((v) => !v);
-              }}
-              className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] relative py-1 px-2.5 sm:px-2.5 whitespace-nowrap shrink-0"
-            >
-              <span className="hidden sm:inline">Chat ({chatMessages.length})</span>
-              <span className="sm:hidden">Chat</span>
-              {chatMessages.length > 0 && (
-                <span className="sm:hidden ml-1 text-[#FCD34D] text-[9px]">
-                  {chatMessages.length}
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Group 2: System Utilities & Session Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-1.5 sm:bg-[#171622]/90 sm:p-1 sm:border sm:border-[#353442]">
-            {/* Latency / Ping Monitor */}
-            <div
-              className="hidden sm:flex items-center gap-1 px-2 py-1 bg-[#1E1E2A] border border-[#353442] text-[10px] text-[#E6E4EE]"
-              title={
-                pingDiagnostics && pingDiagnostics.samples > 0
-                  ? `RTT: ${pingMs}ms · Avg: ${pingDiagnostics.avgRttMs}ms · Jitter: ${pingDiagnostics.jitterMs}ms (${pingDiagnostics.minRttMs}-${pingDiagnostics.maxRttMs}ms)${pingDiagnostics.serverTickMs !== undefined ? ` · Tick: ${pingDiagnostics.serverTickMs}ms` : ''} · ${pingDiagnostics.quality.toUpperCase()}`
-                  : 'Connection Latency (Ping)'
-              }
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  pingMs < 80
-                    ? 'bg-emerald-400'
-                    : pingMs < 180
-                      ? 'bg-amber-400'
-                      : 'bg-rose-500 animate-pulse'
-                }`}
-              />
-              <span className="tabular-nums">
-                {pingMs}ms
-                {pingDiagnostics && pingDiagnostics.jitterMs >= 15
-                  ? ` ±${pingDiagnostics.jitterMs}`
-                  : ''}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleCopyCode}
-              title={
-                isTavern
-                  ? 'Copy Tavern Room Code'
-                  : isOpenWorld
-                    ? 'Verdant Borderlands Open World PvP'
-                    : 'Copy Party Code'
-              }
-              className="hidden sm:inline-flex stone-button stone-button-dark text-[10px] py-1 px-2"
-            >
-              {copiedCode ? 'Copied!' : isTavern ? 'TAVERN' : isOpenWorld ? 'WORLD' : snapshot.roomId}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                const nextMuted = sfx.toggleMute();
-                setIsMuted(nextMuted);
-                if (!nextMuted) sfx.playUiClick('confirm');
-              }}
-              title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-              className="hidden sm:inline-flex stone-button stone-button-dark text-[10px] py-1 px-2"
-            >
-              {isMuted ? 'Muted' : 'SFX'}
-            </button>
-
-            {/* Exclusive Developer Admin Menu Button */}
-            {me && Boolean(me.isAdmin) && (
+          {me && (
+            <>
               <button
                 type="button"
                 onClick={() => {
                   sfx.playUiClick();
-                  setAdminPanelOpen(true);
+                  setInventoryModalOpen(true);
                 }}
-                className="stone-button stone-button-gold text-[10px] sm:text-[10px] min-h-[36px] sm:min-h-[32px] py-1 px-2 border-amber-400 text-amber-950 font-bold whitespace-nowrap shrink-0"
-                title="Open Exclusive Admin Control Console"
+                className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] relative flex items-center gap-1 py-1 px-2.5 shrink-0"
+                title="Inventory & Loadout [I]"
               >
-                ADMIN
+                <span className="hidden sm:inline">[I] Inv</span>
+                <span className="sm:hidden">Inv</span>
+                {me.relics && me.relics.length > 0 && (
+                  <span className="bg-[#252336] px-1 py-0.2 border border-[#353442] text-[#FCD34D] text-[9px] font-mono font-bold">
+                    {me.relics.length}
+                  </span>
+                )}
               </button>
-            )}
 
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playUiClick();
+                  setAttributesModalOpen(true);
+                }}
+                className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] relative py-1 px-2.5 shrink-0"
+                title="Attributes [P]"
+              >
+                <span className="hidden sm:inline">[P] Stats</span>
+                <span className="sm:hidden">Stats</span>
+                {me.attributePoints > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 px-1 py-0.2 bg-[#FACC15] text-black font-mono tabular-nums text-[9px] font-bold border border-[#854D0E] shadow-[2px_2px_0_#050508]">
+                    {me.attributePoints}
+                  </span>
+                )}
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playUiClick();
+              setChatOpen((v) => !v);
+            }}
+            className="stone-button stone-button-dark text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] relative py-1 px-2.5 whitespace-nowrap shrink-0"
+          >
+            <span>Chat</span>
+            {chatMessages.length > 0 && (
+              <span className="ml-1 text-[#FCD34D] text-[9px]">
+                {chatMessages.length}
+              </span>
+            )}
+          </button>
+
+          {me && Boolean(me.isAdmin) && (
             <button
               type="button"
               onClick={() => {
                 sfx.playUiClick();
-                setPauseOpen((v) => !v);
+                setAdminPanelOpen(true);
               }}
-              className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[32px] py-1 px-2.5 sm:px-3 text-black font-bold"
-              title="Open Master Sanctuary Menu [Esc]"
+              className="stone-button stone-button-gold text-[10px] min-h-[36px] sm:min-h-[34px] py-1 px-2 text-amber-950 font-bold whitespace-nowrap shrink-0"
+              title="Open Exclusive Admin Control Console"
             >
-              Menu
+              ADMIN
             </button>
+          )}
+
+          <div
+            className="hidden md:flex items-center gap-1.5 px-2 py-1.5 bg-[#14131C]/90 border border-[#353442] text-[10px] text-[#BDBACF] tabular-nums"
+            title={
+              pingDiagnostics && pingDiagnostics.samples > 0
+                ? `RTT: ${pingMs}ms · Avg: ${pingDiagnostics.avgRttMs}ms`
+                : 'Connection Latency'
+            }
+          >
+            <span
+              className={`w-1.5 h-1.5 ${
+                pingMs < 80
+                  ? 'bg-emerald-400'
+                  : pingMs < 180
+                    ? 'bg-amber-400'
+                    : 'bg-rose-500'
+              }`}
+            />
+            <span>{pingMs}ms</span>
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playUiClick();
+              setPauseOpen((v) => !v);
+            }}
+            className="stone-button stone-button-gold text-[11px] sm:text-xs min-h-[36px] sm:min-h-[34px] py-1 px-2.5 sm:px-3 text-black font-bold shrink-0"
+            title="Open Sanctuary Menu [Esc]"
+          >
+            Menu
+          </button>
         </div>
       </header>
 
       {/* Non-blocking Overworld Region Arrival Banner */}
       {isOpenWorld && regionArrival && (
         <div className="pointer-events-none fixed top-14 sm:top-16 inset-x-0 z-10 flex justify-center px-4">
-          <div className="stone-panel px-5 py-1.5 text-center shadow-[4px_4px_0_#0B0A10]">
+          <div className="pixel-banner-plaque relative px-6 py-2 text-center">
+            <PixelCornerRivets color={regionArrival.color} />
             <div
-              className="font-display text-sm sm:text-base font-bold tracking-wide drop-shadow-[0_1px_0_#0B0A10]"
+              className="pixel-heading text-sm sm:text-base font-bold tracking-wide"
               style={{ color: regionArrival.color }}
             >
               {regionArrival.name}
@@ -1165,9 +1100,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
         const theme = isCatacombs
           ? {
               border: 'border-[#7C3AED]',
-              bg: 'bg-[#221338]/95',
+              bg: 'bg-[#1D1130]',
               barTrack: 'bg-[#281742]',
-              barFill: 'bg-gradient-to-r from-[#7C3AED] via-[#A855F7] to-[#22D3EE]',
+              barFill: 'bg-[#A855F7]',
+              rivet: '#A855F7',
               titleColor: 'text-[#DDD6FE]',
               badge: 'ANCIENT ARCHLICH',
               badgeColor: 'text-[#67E8F9] border-[#0891B2]',
@@ -1175,9 +1111,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           : isEmber
             ? {
                 border: 'border-[#EA580C]',
-                bg: 'bg-[#2B1410]/95',
+                bg: 'bg-[#26120E]',
                 barTrack: 'bg-[#3A1810]',
-                barFill: 'bg-gradient-to-r from-[#DC2626] via-[#EA580C] to-[#FACC15]',
+                barFill: 'bg-[#EA580C]',
+                rivet: '#F59E0B',
                 titleColor: 'text-[#FED7AA]',
                 badge: 'CINDER SOVEREIGN',
                 badgeColor: 'text-[#FEF08A] border-[#D97706]',
@@ -1185,9 +1122,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
             : isVoid
               ? {
                   border: 'border-[#9333EA]',
-                  bg: 'bg-[#180B28]/95',
+                  bg: 'bg-[#160B24]',
                   barTrack: 'bg-[#2B1242]',
-                  barFill: 'bg-gradient-to-r from-[#581C87] via-[#9333EA] to-[#F43F5E]',
+                  barFill: 'bg-[#C026D3]',
+                  rivet: '#C084FC',
                   titleColor: 'text-[#F0ABFC]',
                   badge: 'ABYSSAL VOID LORD',
                   badgeColor: 'text-[#FDA4AF] border-[#E11D48]',
@@ -1195,9 +1133,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               : isAstral
                 ? {
                     border: 'border-[#0EA5E9]',
-                    bg: 'bg-[#0B1A30]/95',
+                    bg: 'bg-[#0B172B]',
                     barTrack: 'bg-[#142A4A]',
-                    barFill: 'bg-gradient-to-r from-[#0284C7] via-[#38BDF8] to-[#FDE047]',
+                    barFill: 'bg-[#38BDF8]',
+                    rivet: '#38BDF8',
                     titleColor: 'text-[#BAE6FD]',
                     badge: 'CELESTIAL TITAN',
                     badgeColor: 'text-[#FEF08A] border-[#EAB308]',
@@ -1205,9 +1144,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 : isHymns
                   ? {
                       border: 'border-[#F59E0B]',
-                      bg: 'bg-[#241D12]/95',
+                      bg: 'bg-[#211A10]',
                       barTrack: 'bg-[#382C18]',
-                      barFill: 'bg-gradient-to-r from-[#D97706] via-[#FBBF24] to-[#FFFBEB]',
+                      barFill: 'bg-[#FBBF24]',
+                      rivet: '#FCD34D',
                       titleColor: 'text-[#FEF08A]',
                       badge: 'SACRED CHOIR KEEPER',
                       badgeColor: 'text-[#FEF08A] border-[#D97706]',
@@ -1215,9 +1155,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   : isReliquary
                     ? {
                         border: 'border-[#D9AA52]',
-                        bg: 'bg-[#211E16]/95',
+                        bg: 'bg-[#1E1B14]',
                         barTrack: 'bg-[#332D1F]',
-                        barFill: 'bg-gradient-to-r from-[#B45309] via-[#D9AA52] to-[#FEF08A]',
+                        barFill: 'bg-[#D9AA52]',
+                        rivet: '#FDE68A',
                         titleColor: 'text-[#FDE68A]',
                         badge: 'RELIQUARY WARDEN',
                         badgeColor: 'text-[#FDE68A] border-[#D9AA52]',
@@ -1225,9 +1166,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     : isScripture
                       ? {
                           border: 'border-[#E11D48]',
-                          bg: 'bg-[#241018]/95',
+                          bg: 'bg-[#220F17]',
                           barTrack: 'bg-[#381622]',
-                          barFill: 'bg-gradient-to-r from-[#BE123C] via-[#FB7185] to-[#C084FC]',
+                          barFill: 'bg-[#FB7185]',
+                          rivet: '#FB7185',
                           titleColor: 'text-[#FECDD3]',
                           badge: 'SCRIPTURE WARDEN',
                           badgeColor: 'text-[#FECDD3] border-[#E11D48]',
@@ -1235,9 +1177,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       : isNave
                         ? {
                             border: 'border-[#EAB308]',
-                            bg: 'bg-[#24231A]/95',
+                            bg: 'bg-[#211F16]',
                             barTrack: 'bg-[#363422]',
-                            barFill: 'bg-gradient-to-r from-[#CA8A04] via-[#FACC15] to-[#FFFFFF]',
+                            barFill: 'bg-[#FACC15]',
+                            rivet: '#FACC15',
                             titleColor: 'text-[#FEF08A]',
                             badge: 'FINAL SEAL SENTINEL',
                             badgeColor: 'text-[#FEF08A] border-[#EAB308]',
@@ -1245,18 +1188,20 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                         : isWardenGate
                           ? {
                               border: 'border-[#F59E0B]',
-                              bg: 'bg-[#261E14]/95',
+                              bg: 'bg-[#231B12]',
                               barTrack: 'bg-[#3A2D1B]',
-                              barFill: 'bg-gradient-to-r from-[#D97706] via-[#FBBF24] to-[#FFFBEB]',
+                              barFill: 'bg-[#FBBF24]',
+                              rivet: '#FCD34D',
                               titleColor: 'text-[#FEF08A]',
                               badge: 'THE LAST WARDEN',
                               badgeColor: 'text-[#FEF08A] border-[#F59E0B]',
                             }
                           : {
-                              border: 'border-[#6E2932]',
-                              bg: 'bg-[#191822]/95',
+                              border: 'border-[#991B1B]',
+                              bg: 'bg-[#17121A]',
                               barTrack: 'bg-[#2A171B]',
                               barFill: 'bg-[#DC2626]',
+                              rivet: '#EF4444',
                               titleColor: 'text-[#FCA5A5]',
                               badge: 'HIGHKEEP WARDEN',
                               badgeColor: 'text-[#FDE68A] border-[#B45309]',
@@ -1264,20 +1209,21 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
         return (
           <div
-            className={`pointer-events-none fixed top-[52px] left-[92px] right-[112px] sm:top-14 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-10 sm:w-[min(460px,92vw)] ${theme.bg} border ${theme.border} px-2 py-1 sm:px-4 sm:py-2 shadow-2xl`}
+            className={`pointer-events-none fixed top-[52px] left-[92px] right-[112px] sm:top-14 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-10 sm:w-[min(460px,92vw)] ${theme.bg} border-2 ${theme.border} px-2.5 py-1.5 sm:px-4 sm:py-2 shadow-[4px_4px_0_#050508]`}
           >
+            <PixelCornerRivets color={theme.rivet} />
             <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums mb-1">
               <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                <span className={`font-display text-xs sm:text-sm font-semibold truncate ${theme.titleColor}`}>
+                <span className={`pixel-heading text-xs sm:text-sm font-semibold truncate ${theme.titleColor}`}>
                   {boss.name}
                 </span>
                 {boss.enraged ? (
-                  <span className="text-[9px] px-1.5 py-0.2 bg-[#7F1D1D] text-[#FECACA] border border-[#DC2626] font-mono tracking-wider animate-pulse">
-                     ENRAGED
+                  <span className="text-[9px] px-1.5 py-0.2 bg-[#7F1D1D] text-[#FECACA] border border-[#DC2626] font-mono tracking-wider font-bold">
+                    ENRAGED
                   </span>
                 ) : (
                   <span
-                    className={`text-[9px] px-1 py-0.2 border font-mono tracking-wider shrink-0 hidden sm:inline ${theme.badgeColor}`}
+                    className={`text-[9px] px-1 py-0.2 border font-mono tracking-wider shrink-0 hidden sm:inline bg-[#0D0C14] ${theme.badgeColor}`}
                   >
                     {theme.badge}
                   </span>
@@ -1287,14 +1233,14 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 HP {boss.hp}/{boss.maxHp}
               </span>
             </div>
-            <div className={`w-full h-1.5 sm:h-2.5 ${theme.barTrack} overflow-hidden`}>
+            <div className={`pixel-meter w-full h-2 sm:h-2.5 ${theme.barTrack}`}>
               <div
                 style={{ width: `${hpPct}%` }}
-                className={`h-full ${theme.barFill} transition-all duration-150`}
+                className={`pixel-meter-fill ${theme.barFill}`}
               />
             </div>
             {/* Boss Resistances, Tenacity & Sanctum Wards */}
-            <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-mono text-[#D4D2E0] mt-0.5 sm:mt-1 pt-0.5 border-t border-white/10 tabular-nums">
+            <div className="flex items-center justify-between text-[8px] sm:text-[9px] font-mono text-[#D4D2E0] mt-1 pt-0.5 border-t border-white/10 tabular-nums">
               <span className="text-[#C084FC]">Tenacity {Math.round((boss.resistances?.tenacity ?? 0.55) * 100)}%</span>
               <span className="text-[#CBD5E1]">Armor {Math.round((boss.resistances?.physical ?? 0.25) * 100)}%</span>
               {(snapshot.bossWards ?? 0) > 0 ? (
@@ -1313,7 +1259,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       {errorBanner && (
         <div
           role="alert"
-          className="pointer-events-auto fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92vw] px-3.5 py-2.5 bg-[#341F24]/95 border border-[#8E3B46] text-xs sm:text-sm text-[#FECACA] shadow-2xl flex items-center justify-between gap-3"
+          className="pointer-events-auto fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92vw] px-4 py-2.5 bg-[#2A1419] border-2 border-[#EF4444] text-xs sm:text-sm text-[#FECACA] shadow-[4px_4px_0_#050508] flex items-center justify-between gap-3"
         >
           <span>{errorBanner}</span>
           {onDismissError && (
@@ -1329,7 +1275,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       )}
 
       {!errorBanner && partyNotice && (
-        <div className="pointer-events-auto fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92vw] px-3.5 py-2 bg-[#1D1C2B]/95 border border-[#D9AA52]/70 text-xs font-mono text-[#FDE68A] shadow-xl flex items-center justify-between gap-3">
+        <div className="pointer-events-auto fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92vw] pixel-banner-plaque px-4 py-2 text-xs font-mono text-[#FDE68A] flex items-center justify-between gap-3">
           <span>{partyNotice}</span>
           <button
             type="button"
@@ -1349,7 +1295,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
             sfx.playUiClick();
             setPartyOpen((v) => !v);
           }}
-          className="px-2.5 py-1.5 bg-[#1A1A24]/95 border border-[#38364C] hover:border-[#D9AA52] font-mono text-[11px] sm:text-xs text-[#E6E4EE] transition-colors whitespace-nowrap shadow-md flex items-center gap-1 cursor-pointer min-h-[36px]"
+          className="pixel-plaque px-2.5 py-1.5 hover:border-[#D9AA52] font-mono text-[11px] sm:text-xs text-[#E6E4EE] transition-colors whitespace-nowrap flex items-center gap-1.5 cursor-pointer min-h-[36px]"
           title={isOpenWorld ? 'Toggle Online Players List' : 'Toggle Party Members List'}
         >
           <span>{isOpenWorld ? `World (${snapshot.players.length})` : `Party (${snapshot.players.length})`}</span>
@@ -1357,7 +1303,8 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
         </button>
 
         {partyOpen && (
-          <aside className="mt-1 space-y-1 w-48 sm:w-60 max-h-[45dvh] overflow-y-auto custom-scrollbar bg-[#1A1A24]/95 border border-[#323044] p-1.5 sm:p-2 shadow-2xl animate-in fade-in duration-150">
+          <aside className="pixel-banner-plaque relative mt-1 space-y-1.5 w-48 sm:w-60 max-h-[45dvh] overflow-y-auto custom-scrollbar p-2">
+            <PixelCornerRivets />
             {snapshot.players.map((p) => {
               const cDef = HERO_CLASSES[p.heroClass];
               const isMe = p.id === playerId;
@@ -1437,9 +1384,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* Dedicated Fixed Player HP & Status Effects HUD */}
       {me && (
-        <div className="pointer-events-auto fixed top-24 sm:top-24 left-2 sm:left-5 z-20 w-44 sm:w-64 bg-[#191824]/95 border border-[#3A384C] p-1.5 sm:p-2.5 shadow-2xl space-y-1.5 font-mono">
+        <div className="pointer-events-auto fixed top-24 sm:top-24 left-2 sm:left-5 z-20 w-44 sm:w-64 pixel-banner-plaque p-2 sm:p-2.5 space-y-1.5 font-mono">
+          <PixelCornerRivets />
           <div className="flex items-center justify-between gap-1 text-xs">
-            <span className="font-display text-xs sm:text-sm text-white font-bold truncate">
+            <span className="pixel-heading text-xs sm:text-sm text-white font-bold truncate">
               {me.username}
             </span>
             <span className="text-[10px] text-[#FCD34D] font-bold uppercase tracking-wider">
@@ -1449,15 +1397,15 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
           {/* HP Bar */}
           <div className="space-y-0.5">
-            <div className="w-full h-2.5 sm:h-3 bg-[#111018] border border-[#2E2B3D] overflow-hidden relative">
+            <div className="pixel-meter w-full h-2.5 sm:h-3">
               <div
                 style={{ width: `${Math.max(0, Math.min(100, (me.hp / Math.max(1, me.maxHp)) * 100))}%` }}
-                className="h-full bg-gradient-to-r from-[#166534] via-[#22C55E] to-[#4ADE80] transition-all duration-150"
+                className="pixel-meter-fill bg-[#22C55E]"
               />
               {me.shield > 0 && (
                 <div
                   style={{ width: `${Math.min(100, (me.shield / 60) * 100)}%` }}
-                  className="absolute inset-0 h-full bg-[#38BDF8]/60 border-t border-[#93C5FD]"
+                  className="absolute inset-0 h-full bg-[#38BDF8]/55 border-t border-[#93C5FD]"
                 />
               )}
             </div>
@@ -1484,7 +1432,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   <div
                     key={s.id}
                     title={`${meta.name} (${remainSec}s): ${meta.summary}`}
-                    className="px-1.5 py-0.5 rounded-sm border shadow-xs flex items-center gap-1 text-[9px]"
+                    className="px-1.5 py-0.5 border flex items-center gap-1 text-[9px]"
                     style={{
                       borderColor: `${meta.color}88`,
                       backgroundColor: `${meta.color}22`,
@@ -1499,9 +1447,9 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     <span className="font-mono text-white/90 leading-none">
                       {remainSec}s
                     </span>
-                    <div className="w-4 h-1 bg-black/50 rounded-full overflow-hidden">
+                    <div className="w-4 h-1 bg-[#08070D] overflow-hidden">
                       <div
-                        className="h-full transition-all duration-100"
+                        className="h-full"
                         style={{
                           width: `${pct}%`,
                           backgroundColor: meta.color,
@@ -1524,32 +1472,32 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
             <div className="pt-1 border-t border-[#2E2B3D] space-y-1">
               <div className="flex flex-wrap gap-1">
                 {(me.spawnProtectionMs ?? 0) > 0 && (
-                  <div className="px-1.5 py-0.5 rounded-sm border border-[#FACC15]/80 bg-[#422006]/75 text-[#FEF08A] text-[9px] font-mono font-bold tracking-wide">
+                  <div className="px-1.5 py-0.5 border border-[#FACC15]/80 bg-[#422006]/75 text-[#FEF08A] text-[9px] font-mono font-bold tracking-wide">
                     PROTECTED {((me.spawnProtectionMs || 0) / 1000).toFixed(1)}s
                   </div>
                 )}
                 {myShieldLocked && (
                   <div
                     title="Shield gain blocked while Crimson War Axe is equipped."
-                    className="px-1.5 py-0.5 rounded-sm border border-[#EF4444]/75 bg-[#450A0A]/75 text-[#FCA5A5] text-[9px] font-mono font-bold tracking-wide"
+                    className="px-1.5 py-0.5 border border-[#EF4444]/75 bg-[#450A0A]/75 text-[#FCA5A5] text-[9px] font-mono font-bold tracking-wide"
                   >
                     SHIELD LOCKED
                   </div>
                 )}
                 {isChronoSuspended && (
-                  <div className="px-1.5 py-0.5 rounded-sm border border-[#38BDF8]/80 bg-[#0C4A6E]/60 text-[#BAE6FD] text-[9px] font-bold tracking-wider uppercase">
+                  <div className="px-1.5 py-0.5 border border-[#38BDF8]/80 bg-[#0C4A6E]/60 text-[#BAE6FD] text-[9px] font-bold tracking-wider uppercase">
                     TIME SUSPENDED {((me.chronoSuspendedMs || 0) / 1000).toFixed(1)}s
                   </div>
                 )}
                 {isChannelingDisintegration && (
-                  <div className="px-1.5 py-0.5 rounded-sm border border-[#A855F7]/80 bg-[#4C1D95]/60 text-[#E9D5FF] text-[9px] font-bold tracking-wider uppercase">
+                  <div className="px-1.5 py-0.5 border border-[#A855F7]/80 bg-[#4C1D95]/60 text-[#E9D5FF] text-[9px] font-bold tracking-wider uppercase">
                     CHANNELING DISINTEGRATION
                   </div>
                 )}
                 {equippedScroll && (
                   <div
                     title={`${equippedScroll.name}: ${equippedScroll.summary}`}
-                    className="px-1.5 py-0.5 rounded-sm border text-[9px] font-bold tracking-wide"
+                    className="px-1.5 py-0.5 border text-[9px] font-bold tracking-wide"
                     style={{
                       borderColor: `${equippedScroll.accentColor}88`,
                       backgroundColor: `${equippedScroll.accentColor}22`,
@@ -1567,7 +1515,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     <span>BASTION BRACE (-{Math.round(ARMAMENT_TUNING.weapons.sunforged.bastionDamageReduction * 100)}% DMG)</span>
                     <span>{((me.bastionCounterMs || 0) / 1000).toFixed(1)}s</span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#F59E0B]/50 overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5 border-[#F59E0B]/50">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1575,7 +1523,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.bastionCounterMs ?? 0) / Math.max(1, me.bastionCounterMaxMs || ARMAMENT_TUNING.weapons.sunforged.bastionBraceMs)) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#D97706] to-[#FEF08A]"
+                      className="pixel-meter-fill bg-[#F59E0B]"
                     />
                   </div>
                 </div>
@@ -1592,7 +1540,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     </span>
                     <span>{((me.crimsonFrenzyMs || 0) / 1000).toFixed(1)}s</span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#EF4444]/60 overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5 border-[#EF4444]/60">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1600,7 +1548,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.crimsonFrenzyMs ?? 0) / Math.max(1, me.crimsonFrenzyMaxMs || ARMAMENT_TUNING.weapons.crimson.frenzyDurationMs)) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#991B1B] to-[#F87171]"
+                      className="pixel-meter-fill bg-[#EF4444]"
                     />
                   </div>
                 </div>
@@ -1632,7 +1580,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       % DMG)
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1640,7 +1588,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.vanguardHeat ?? 0) / ARMAMENT_TUNING.passives.heat.cap) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#EA580C] to-[#FACC15]"
+                      className="pixel-meter-fill bg-[#EA580C]"
                     />
                   </div>
                 </div>
@@ -1661,7 +1609,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       % SPD)
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1669,7 +1617,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.rangerMomentum ?? 0) / ARMAMENT_TUNING.passives.momentum.cap) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#0284C7] to-[#34D399]"
+                      className="pixel-meter-fill bg-[#0EA5E9]"
                     />
                   </div>
                 </div>
@@ -1697,7 +1645,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                         : `${Math.round(me.voidEnergy ?? 0)}/${ARMAMENT_TUNING.passives.voidConsumption.cap}`}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1705,7 +1653,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.voidEnergy ?? 0) / ARMAMENT_TUNING.passives.voidConsumption.cap) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#7E22CE] to-[#E879F9]"
+                      className="pixel-meter-fill bg-[#A855F7]"
                     />
                   </div>
                 </div>
@@ -1719,7 +1667,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       {Math.round(me.storedGrace ?? 0)}/{ARMAMENT_TUNING.passives.sharedGrace.maxCap}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1727,7 +1675,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.storedGrace ?? 0) / ARMAMENT_TUNING.passives.sharedGrace.maxCap) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#16A34A] to-[#4ADE80]"
+                      className="pixel-meter-fill bg-[#22C55E]"
                     />
                   </div>
                 </div>
@@ -1743,7 +1691,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                         : `${Math.round(me.clericSanctity ?? 0)}/${ARMAMENT_TUNING.passives.sacredRetribution.cap}`}
                     </span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{
                         width: `${Math.min(
@@ -1751,7 +1699,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           ((me.clericSanctity ?? 0) / ARMAMENT_TUNING.passives.sacredRetribution.cap) * 100
                         )}%`,
                       }}
-                      className="h-full bg-gradient-to-r from-[#CA8A04] to-[#FEF08A]"
+                      className="pixel-meter-fill bg-[#EAB308]"
                     />
                   </div>
                 </div>
@@ -1763,10 +1711,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     <span>ECLIPSE DRAW</span>
                     <span>{Math.round((me.eclipseChargeRatio ?? 0) * 100)}%</span>
                   </div>
-                  <div className="w-full h-1.5 bg-[#111018] border border-[#2E2B3D] overflow-hidden">
+                  <div className="pixel-meter w-full h-1.5">
                     <div
                       style={{ width: `${Math.min(100, (me.eclipseChargeRatio ?? 0) * 100)}%` }}
-                      className="h-full bg-gradient-to-r from-[#6366F1] to-[#FDE047]"
+                      className="pixel-meter-fill bg-[#818CF8]"
                     />
                   </div>
                 </div>
@@ -1817,8 +1765,9 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* DESKTOP KEYBOARD / MOUSE ACTION BAR (Visible when touch gamepad is not active or on wide screens) */}
       {me && !(isTouchDevice || forceTouchGamepad) && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center justify-center gap-2 px-4 py-2 bg-[#1B1B26]/95 border border-[#38364C]">
-          <div className="px-3 py-1.5 bg-[#252433] border border-[#3C3A52] text-left min-w-[100px]">
+        <div className="pixel-banner-plaque fixed bottom-4 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center justify-center gap-2 px-4 py-2">
+          <PixelCornerRivets />
+          <div className="pixel-plaque px-3 py-1.5 text-left min-w-[100px]">
             <div className="text-[10px] font-mono text-[#9E9CAE]">[LMB / Space]</div>
             <div className="font-display text-sm text-white whitespace-nowrap">
               Attack
@@ -1937,7 +1886,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 ? 'stone-button-dark border-[#C084FC] opacity-60 bg-[#241a33]'
                 : ultSec > 0
                 ? 'stone-button-dark opacity-50 grayscale'
-                : 'stone-button-gold shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                : 'stone-button-gold'
             }`}
           >
             <div className="flex justify-between w-full text-[10px] font-mono tabular-nums opacity-80">
@@ -1981,7 +1930,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   <div
                     key={s.id}
                     title={`${meta.name} (${remainSec}s): ${meta.summary}`}
-                    className={`px-1.5 py-0.5 rounded-sm border shadow-sm flex items-center gap-1.5 ${meta.iconSlotId}`}
+                    className={`px-1.5 py-0.5 border flex items-center gap-1.5 ${meta.iconSlotId}`}
                     style={{
                       borderColor: `${meta.color}88`,
                       backgroundColor: `${meta.color}22`,
@@ -1996,9 +1945,9 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     <span className="text-[9px] font-mono text-white/90 leading-none">
                       {remainSec}s
                     </span>
-                    <div className="w-5 h-1 bg-black/50 rounded-full overflow-hidden">
+                    <div className="w-5 h-1 bg-[#08070D] overflow-hidden">
                       <div
-                        className="h-full transition-all duration-100"
+                        className="h-full"
                         style={{
                           width: `${pct}%`,
                           backgroundColor: meta.color,
@@ -2046,7 +1995,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               handleTriggerActionWithPortal('interact', unifiedInputRef.current.aimAngle);
             }}
             className={`stone-button flex-col h-auto py-2 ${
-              isTavern && nearPortal ? 'stone-button-gold animate-pulse' : 'stone-button-dark'
+              isTavern && nearPortal ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             <div className="text-[10px] font-mono opacity-80">
@@ -2060,15 +2009,15 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           <div className="px-3 py-1 font-mono text-xs tabular-nums text-[#E5E3F0] space-y-1">
             <div className="text-[#F4D378]">{me.gold} Gold</div>
             <div className="text-[#A5A3B8]">{me.relics.length} Relics</div>
-            <div className="w-24 h-2 bg-[#12111A] border border-[#3C3A52] relative overflow-hidden">
+            <div className="pixel-meter w-24 h-2 relative">
               {me.level >= MAX_LEVEL ? (
-                <div className="absolute inset-0 bg-[#FCD34D] text-[#181820] text-[7px] font-bold flex items-center justify-center">
+                <div className="pixel-meter-fill bg-[#FCD34D] text-[#181820] text-[7px] font-bold flex items-center justify-center w-full">
                   MAX LEVEL
                 </div>
               ) : (
-                <div 
-                  className="h-full bg-gradient-to-r from-[#D9AA52] to-[#FDE68A]" 
-                  style={{ width: `${Math.min(100, (me.xp / Math.max(1, me.nextXp)) * 100)}%` }} 
+                <div
+                  className="pixel-meter-fill bg-[#D9AA52]"
+                  style={{ width: `${Math.min(100, (me.xp / Math.max(1, me.nextXp)) * 100)}%` }}
                 />
               )}
             </div>
@@ -2078,9 +2027,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* Party Chat Drawer */}
       {chatOpen && (
-        <section className="fixed bottom-24 right-4 sm:right-6 z-30 w-88 sm:w-[420px] bg-[#1B1B26]/98 border-2 border-[#38364C] flex flex-col shadow-2xl">
-          <div className="px-4 py-3 border-b-2 border-[#2D2C3D] flex items-center justify-between bg-[#14141E]">
-            <span className="font-display text-base text-white font-bold tracking-wide">Party Chat</span>
+        <section className="pixel-banner-plaque fixed bottom-24 right-4 sm:right-6 z-30 w-88 sm:w-[420px] flex flex-col overflow-hidden">
+          <PixelCornerRivets />
+          <div className="pixel-battlement-bar px-4 py-2.5 flex items-center justify-between">
+            <span className="pixel-heading text-base text-white font-bold tracking-wide">Party Chat</span>
             <button
               type="button"
               onClick={() => setChatOpen(false)}
@@ -2105,7 +2055,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           </div>
           <form
             onSubmit={handleChatSubmit}
-            className="p-3 border-t-2 border-[#2D2C3D] flex gap-2 bg-[#14141E]"
+            className="pixel-battlement-footer p-3 flex gap-2"
           >
             <input
               type="text"
@@ -2115,7 +2065,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               onChange={(e) => setChatDraft(e.target.value)}
               placeholder="Send a message to party..."
               maxLength={160}
-              className="flex-1 px-3 py-2 bg-[#121219] border border-[#3A384C] text-xs sm:text-sm text-white focus:outline-none focus:border-[#FCD34D]"
+              className="stone-input flex-1 px-3 py-2 text-xs sm:text-sm text-white"
             />
             <button
               type="submit"
@@ -2129,10 +2079,11 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* Relic Draft Modal */}
       {me && me.pendingRelicChoices.length > 0 && snapshot.status === 'playing' && (
-        <div className="fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="stone-panel max-w-xl w-full p-5 sm:p-7 space-y-5 my-auto relative">
+        <div className="fixed inset-0 z-40 pixel-backdrop flex items-center justify-center p-4 overflow-y-auto">
+          <div className="pixel-banner-plaque max-w-2xl w-full p-5 sm:p-7 space-y-5 my-auto relative">
+            <PixelCornerRivets size="md" />
             <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1 flex-1 text-center sm:text-left">
+              <div className="space-y-1 flex-1 min-w-0 text-left">
                 <h2 className="font-display text-xl sm:text-2xl text-white">
                   Choose Relic
                 </h2>
@@ -2148,11 +2099,11 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 className="stone-button stone-button-dark px-3 py-1.5 text-xs font-mono text-[#E5E3F0] hover:text-white border border-[#4A4766] shrink-0"
                 title="Close [Esc]"
               >
-                {me.activeChestPropId ? 'Close [Esc]' : 'Close [Esc]'}
+                Close [Esc]
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-stretch">
               {me.pendingRelicChoices.map((rid) => {
                 const relic = RELIC_CATALOG.find((r) => r.id === rid);
                 if (!relic) return null;
@@ -2164,23 +2115,23 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       sfx.playRelicChime();
                       onSelectRelic(rid);
                     }}
-                    className="stone-button stone-button-dark h-auto flex-col items-start p-4 text-left gap-3 border-2 border-transparent hover:border-[#F4D378] ring-1 ring-[#38364C]"
+                    className="stone-choice-card h-full p-4 gap-3 hover:border-[#F4D378]"
                   >
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-mono text-[#BDBBC9]">
+                    <div className="space-y-1.5 w-full min-w-0">
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#BDBBC9]">
                         {relic.category}
                       </div>
                       <div
                         style={{ color: relic.accent }}
-                        className="font-display text-base font-semibold"
+                        className="font-display text-base font-semibold leading-snug break-words"
                       >
                         {relic.name}
                       </div>
-                      <p className="text-xs text-[#E8E6F2] leading-relaxed">
+                      <p className="text-xs font-sans normal-case tracking-normal font-normal text-[#E8E6F2] leading-relaxed break-words">
                         {relic.summary}
                       </p>
                     </div>
-                    <span className="font-display text-xs text-white underline mt-auto">
+                    <span className="font-display text-xs font-bold uppercase tracking-wide text-[#FDE68A] underline mt-auto pt-1">
                       Claim Relic
                     </span>
                   </button>
@@ -2202,10 +2153,11 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
         me.pendingRelicChoices.length === 0 &&
         (me.pendingScrollChoices?.length ?? 0) > 0 &&
         snapshot.status === 'playing' && (
-          <div className="fixed inset-0 z-40 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
-            <div className="stone-panel max-w-2xl w-full p-5 sm:p-7 space-y-5 my-auto border-[#6366F1]/70">
+          <div className="fixed inset-0 z-40 pixel-backdrop flex items-center justify-center p-4 overflow-y-auto">
+            <div className="pixel-banner-plaque relative max-w-2xl w-full p-5 sm:p-7 space-y-5 my-auto border-[#6366F1]/70">
+              <PixelCornerRivets color="#818CF8" size="md" />
               <div className="flex items-start justify-between gap-3">
-                <div className="space-y-1 flex-1 text-center sm:text-left">
+                <div className="space-y-1 flex-1 min-w-0 text-left">
                   <div className="text-[11px] font-mono uppercase tracking-widest text-[#A5B4FC]">
                     Arcanist Scroll · Skill [1] Override
                   </div>
@@ -2228,7 +2180,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                 {me.pendingScrollChoices!.map((sid) => {
                   const scroll = getArcanistScrollDef(sid);
                   if (!scroll) return null;
@@ -2254,33 +2206,33 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           scrollId: scroll.id,
                         });
                       }}
-                      className="stone-button stone-button-dark h-auto flex-col items-start p-4 text-left gap-2.5 border-2 border-transparent hover:border-[#818CF8] ring-1 ring-[#38364C]"
+                      className="stone-choice-card h-full p-4 gap-2.5 hover:border-[#818CF8]"
                     >
-                      <div className="space-y-1 w-full">
-                        <div className="flex items-center justify-between text-[10px] font-mono text-[#BDBBC9]">
+                      <div className="space-y-1.5 w-full min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-wider text-[#BDBBC9]">
                           <span>Replaces Astral Nova [1]</span>
-                          <span>CD {(scroll.cooldownMs / 1000).toFixed(1)}s</span>
+                          <span className="shrink-0">CD {(scroll.cooldownMs / 1000).toFixed(1)}s</span>
                         </div>
                         <div
                           style={{ color: scroll.accentColor }}
-                          className="font-display text-base font-semibold"
+                          className="font-display text-base font-semibold leading-snug break-words"
                         >
                           {scroll.scrollName}
                         </div>
-                        <div className="flex items-center justify-between text-xs font-mono text-[#E2E8F0]">
+                        <div className="flex items-center justify-between gap-2 text-xs font-mono text-[#E2E8F0]">
                           <span>{scroll.role}</span>
-                          <span className="text-emerald-300">
+                          <span className="text-emerald-300 shrink-0">
                             Est. {estDmg}{scroll.isChannel ? '/tick' : ''} (+{(scroll.intCoeff * 100).toFixed(2).replace(/\.?0+$/, '')}%/INT)
                           </span>
                         </div>
-                        <p className="text-xs text-[#E8E6F2] leading-relaxed">
+                        <p className="text-xs font-sans normal-case tracking-normal font-normal text-[#E8E6F2] leading-relaxed break-words">
                           {scroll.summary}
                         </p>
-                        <p className="text-[11px] text-[#93C5FD] leading-snug pt-1">
+                        <p className="text-[11px] font-sans normal-case tracking-normal font-normal text-[#93C5FD] leading-snug pt-1 break-words">
                           Chrono Well: {scroll.chronoInteraction}
                         </p>
                       </div>
-                      <span className="font-display text-xs text-white underline mt-auto">
+                      <span className="font-display text-xs font-bold uppercase tracking-wide text-[#A5B4FC] underline mt-auto pt-1">
                         Inscribe Scroll
                       </span>
                     </button>
@@ -2349,7 +2301,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 ? { left: `${clampedLeft}px`, top: `${clampedTop}px`, transform: 'translateX(-50%)' }
                 : undefined
             }
-            className={`fixed z-40 pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-2 py-1.5 bg-[#191824]/95 border-2 border-[#D9AA52] shadow-2xl ${
+            className={`pixel-banner-plaque fixed z-40 pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-2 border-2 border-[#D9AA52] ${
               anchored ? '' : 'bottom-24 left-1/2 -translate-x-1/2'
             }`}
           >
@@ -2381,8 +2333,9 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       {/* Open World Respawn Countdown Overlay */}
       {isOpenWorld && me?.downed && (
         <div className="fixed inset-x-0 top-24 sm:top-28 z-30 flex justify-center px-4 pointer-events-none">
-          <div className="stone-panel px-5 py-3 border-2 border-[#EF4444]/80 bg-[#1B1318]/95 text-center shadow-2xl space-y-1">
-            <div className="font-display text-base sm:text-lg font-bold text-[#FCA5A5]">
+          <div className="pixel-banner-plaque relative px-6 py-3 border-2 border-[#EF4444] text-center space-y-1">
+            <PixelCornerRivets color="#EF4444" />
+            <div className="pixel-heading text-base sm:text-lg font-bold text-[#FCA5A5]">
               Fallen in Battle
             </div>
             <div className="font-mono text-xs text-[#FDE68A] tabular-nums">
@@ -2394,11 +2347,20 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* Victory / Defeat Modal (Dungeon Expeditions only) */}
       {(snapshot.status === 'victory' || snapshot.status === 'defeat') && !isOpenWorld && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="stone-panel max-w-lg w-full p-5 sm:p-7 space-y-5 my-auto">
-            <div className="text-center space-y-1">
+        <div className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-4">
+          <div className="pixel-banner-plaque relative max-w-lg w-full p-5 sm:p-7 space-y-5 my-auto">
+            <PixelCornerRivets
+              color={snapshot.status === 'victory' ? '#FCD34D' : '#EF4444'}
+              size="md"
+            />
+            <div className="flex flex-col items-center text-center space-y-2">
+              {snapshot.status === 'victory' ? (
+                <PixelCrownCrest size={28} />
+              ) : (
+                <PixelSkullCrest size={28} />
+              )}
               <h2
-                className={`font-display text-2xl sm:text-3xl font-bold ${
+                className={`pixel-heading text-2xl sm:text-3xl font-bold ${
                   snapshot.status === 'victory'
                     ? 'text-[#FDE68A]'
                     : 'text-[#FCA5A5]'
@@ -2408,12 +2370,16 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   ? 'Victory — Beyond Reclaimed!'
                   : 'Expedition Fallen'}
               </h2>
+              <PixelDivider
+                accent={snapshot.status === 'victory' ? '#D9AA52' : '#EF4444'}
+                secondary={snapshot.status === 'victory' ? '#FCD34D' : '#FCA5A5'}
+              />
               <p className="text-xs sm:text-sm text-[#D6D4E2] font-mono tabular-nums">
                 Floor {snapshot.floor} · {snapshot.difficulty} · Seed {snapshot.seed} · {formatTime(snapshot.elapsedSec)}
               </p>
             </div>
 
-            <div className="divide-y divide-[#43414E] border border-[#353442] bg-[#3B3942]">
+            <div className="pixel-plaque divide-y divide-[#2E2B3E]">
               {snapshot.players.map((p) => (
                 <div
                   key={p.id}
@@ -2512,9 +2478,10 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
 
       {/* Floating Prompt near Portal in Tavern */}
       {isTavern && nearPortal && !expeditionGateOpen && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex items-center gap-2 px-4 py-2 bg-[#1A1926]/95 border-2 border-[#D9AA52] shadow-2xl">
-          <span className="font-display font-bold text-xs sm:text-sm text-[#FCD34D] flex items-center gap-1.5">
-             Ancient Expedition Portal
+        <div className="pixel-banner-plaque fixed bottom-24 left-1/2 -translate-x-1/2 z-20 pointer-events-auto flex items-center gap-2.5 px-4 py-2 border-2 border-[#D9AA52]">
+          <PixelCornerRivets />
+          <span className="pixel-heading font-bold text-xs sm:text-sm text-[#FCD34D] flex items-center gap-1.5">
+            Ancient Expedition Portal
           </span>
           <button
             type="button"
@@ -2565,13 +2532,14 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
         const currentFloor = Math.max(1, snapshot?.floor || 1);
         const liveStats = calculatePlayerStatProjections(me, currentFloor);
         return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 pb-safe pt-safe pl-safe pr-safe">
-            <div className="stone-panel w-full max-w-lg max-h-[92dvh] overflow-y-auto shadow-2xl p-3.5 sm:p-6 space-y-3 sm:space-y-5 animate-in fade-in zoom-in duration-200">
-              <div className="flex items-center justify-between pb-3 border-b border-[#353442]">
+          <div className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-2 sm:p-4 pb-safe pt-safe pl-safe pr-safe">
+            <div className="pixel-banner-plaque relative w-full max-w-lg max-h-[92dvh] overflow-hidden flex flex-col">
+              <PixelCornerRivets size="md" />
+              <div className="pixel-battlement-bar px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
                 <div>
-                  <h2 className="font-display text-lg text-white font-bold flex items-center gap-2">
+                  <h2 className="pixel-heading text-lg text-white font-bold flex items-center gap-2">
                     <span>Adventurer Attributes</span>
-                    <span className="text-xs font-mono px-2 py-0.5 bg-[#252336] border border-[#3A384C] text-[#D9AA52]">
+                    <span className="text-xs font-mono px-2 py-0.5 bg-[#1B1926] border border-[#D9AA52]/55 text-[#D9AA52]">
                       {me.level >= MAX_LEVEL ? 'MAX LEVEL' : `Lv. ${me.level}`}
                     </span>
                   </h2>
@@ -2599,6 +2567,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                   </button>
                 </div>
               </div>
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-6 space-y-3 sm:space-y-5 custom-scrollbar">
 
               {/* Live Stat Projections Quick Card */}
               <div className="stone-input p-3 space-y-2">
@@ -2715,10 +2684,11 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     return (
                       <div
                         key={attrKey}
-                        className="stone-plaque p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5"
+                        className="stone-plaque px-3.5 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5"
                       >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <StatIcon attr={attrKey} size={32} framed />
+                          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
                             <span
                               className="text-xs font-mono font-bold tracking-wide"
                               style={{ color: meta.color }}
@@ -2726,15 +2696,12 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                               {meta.short} · {meta.name.toUpperCase()}
                             </span>
                             <span
-                              className="text-xs font-mono font-bold bg-[#252336] px-2 py-0.5 border"
+                              className="text-xs font-mono font-bold bg-[#252336] px-2 py-0.5 border tabular-nums"
                               style={{ color: meta.textColor, borderColor: meta.borderColor }}
                             >
                               {currentVal} / {MAX_ATTRIBUTE}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#B3B1C4] font-mono">
-                            {meta.scalingSummary}
-                          </p>
                         </div>
                         {renderQuickButtons(attrKey, currentVal)}
                       </div>
@@ -2743,7 +2710,8 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 })()}
               </div>
 
-              <div className="pt-3 border-t border-[#2B293A] flex items-center justify-between">
+              </div>
+              <div className="pixel-battlement-footer px-4 sm:px-6 py-2.5 flex items-center justify-between shrink-0">
                 <p className="text-[11px] font-mono text-[#8E8C9E]">
                   +3 PTS / level (Cap Lv. {MAX_LEVEL})
                 </p>

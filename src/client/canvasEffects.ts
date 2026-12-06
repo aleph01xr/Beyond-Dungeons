@@ -4835,7 +4835,7 @@ export class ParticleManager {
       const r = 10 + Math.random() * 11;
       this.acquireParticle({
         x: Math.round((x + Math.cos(a) * r) / 2) * 2,
-        y: Math.round((y + Math.sin(a) * r * 0.65) / 2) * 2,
+        y: Math.round((y - 8 + Math.sin(a) * (r * 0.95)) / 2) * 2,
         vx: (Math.random() - 0.5) * 18,
         vy: -28 - Math.random() * 24,
         color: Math.random() > 0.38 ? '#EF4444' : '#FEF08A',

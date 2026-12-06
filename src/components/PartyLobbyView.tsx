@@ -9,7 +9,13 @@ import {
   type GameSnapshot,
 } from '../shared/types.ts';
 import { PixelHeroPreview } from './PixelHeroPreview.tsx';
+import { StatIcon } from './StatIcon.tsx';
 import { PRIMARY_STAT_ORDER, PRIMARY_STAT_THEME } from '../shared/statTheme.ts';
+import {
+  PixelCornerRivets,
+  PixelDungeonBackdrop,
+  PixelRpgDialogBox,
+} from './PixelUiChrome.tsx';
 
 interface PartyLobbyViewProps {
   playerId: string;
@@ -102,40 +108,34 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#15151D] text-[#ECEAF2] flex flex-col">
+    <div className="relative min-h-screen bg-[#08070D] text-[#ECEAF2] flex flex-col">
+      <PixelDungeonBackdrop accent="#D9AA52" />
+
       {/* Top Party Header */}
-      <header className="sticky top-0 z-30 border-b border-[#2F2E3F] bg-[#1B1B26]/95 backdrop-blur-md px-4 sm:px-8 py-3.5">
-        <div className="max-w-[1160px] mx-auto flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <span className="font-display text-lg sm:text-xl font-bold tracking-wider text-[#FDE68A]">
-              BEYOND
-            </span>
-            <span className="text-[#4B4962]" aria-hidden="true">/</span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="font-display text-lg sm:text-xl font-semibold text-white truncate">
-                  {snapshot.roomName}
-                </h1>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  title="Copy Party Code"
-                  className="px-2.5 py-0.5 bg-[#252434] border border-[#D9AA52]/60 hover:border-[#D9AA52] font-mono text-xs text-[#FCD34D] cursor-pointer"
-                >
-                  {copiedCode ? 'Copied Code!' : snapshot.roomId}
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A6A4B8] tabular-nums mt-0.5">
-                <span className="text-[#6EE7B7] font-semibold">
-                  Waiting Lobby ({snapshot.players.length}/{maxSlots})
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>Host: <strong className="text-[#FDE68A]">{snapshot.hostName || 'Unknown'}</strong></span>
-                <span aria-hidden="true">·</span>
-                <span>{snapshot.difficulty}</span>
-                <span aria-hidden="true">·</span>
-                <span>Seed {snapshot.seed}</span>
-              </div>
+      <header className="pixel-battlement-bar sticky top-0 z-30 px-4 sm:px-8 py-3">
+        <div className="max-w-[1140px] mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="font-display text-lg sm:text-xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E] truncate">
+                {snapshot.roomName}
+              </h1>
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                title="Copy Party Code"
+                className="px-2.5 py-0.5 bg-[#14131C] border-2 border-[#D9AA52]/70 hover:border-[#FCD34D] font-mono text-xs text-[#FCD34D] cursor-pointer"
+              >
+                {copiedCode ? 'Copied!' : snapshot.roomId}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A6A4B8] tabular-nums">
+              <span className="text-[#6EE7B7] font-semibold">
+                {snapshot.players.length}/{maxSlots} Heroes
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Host: <strong className="text-[#FDE68A]">{snapshot.hostName || 'Unknown'}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>{snapshot.difficulty}</span>
             </div>
           </div>
 
@@ -151,7 +151,7 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
               >
                 <span>Attributes</span>
                 {me.attributePoints > 0 && (
-                  <span className="ml-1.5 px-1.5 py-0.2 bg-[#FACC15] text-black font-mono text-[10px] font-bold">
+                  <span className="ml-1.5 px-1.5 py-0.2 bg-[#FACC15] text-[#141008] font-mono text-[10px] font-bold">
                     {me.attributePoints}
                   </span>
                 )}
@@ -181,12 +181,12 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-8 py-6 space-y-6">
+      <main className="relative z-10 flex-1 w-full max-w-[1160px] mx-auto px-4 sm:px-8 py-6 space-y-6">
         {/* Error & Real-Time Party Event Notifications */}
         {errorBanner && (
           <div
             role="alert"
-            className="px-4 py-3 bg-[#341F24] border border-[#8E3B46] text-sm text-[#FECACA] flex items-center justify-between gap-3"
+            className="stone-plaque px-4 py-3 bg-[#2D1418] border-[#8E3B46] text-sm text-[#FECACA] flex items-center justify-between gap-3"
           >
             <span>{errorBanner}</span>
             <button
@@ -200,7 +200,7 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
         )}
 
         {noticeBanner && (
-          <div className="px-4 py-2.5 bg-[#232234] border border-[#D9AA52]/70 text-xs sm:text-sm font-mono text-[#FDE68A] flex items-center justify-between gap-3">
+          <div className="stone-plaque px-4 py-2.5 border-[#D9AA52]/70 text-xs sm:text-sm font-mono text-[#FDE68A] flex items-center justify-between gap-3">
             <span>{noticeBanner}</span>
             <button
               type="button"
@@ -214,11 +214,12 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
 
         {/* Previous Run Summary Banner (after Victory or Defeat) */}
         {snapshot.lastRunSummary && (
-          <section className="p-4 bg-[#1E1D2A] border border-[#3B394F] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2F2E40] pb-2">
+          <section className="pixel-plaque relative p-4 space-y-3">
+            <PixelCornerRivets size="sm" />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#14131C] pb-2">
               <div className="flex items-center gap-2">
                 <span
-                  className={`font-display text-base font-bold ${
+                  className={`font-display text-base font-bold [text-shadow:1px_1px_0_#09080E] ${
                     snapshot.lastRunSummary.outcome === 'victory'
                       ? 'text-[#FDE68A]'
                       : 'text-[#FCA5A5]'
@@ -238,7 +239,7 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
               {snapshot.lastRunSummary.players.map((rp) => (
                 <div
                   key={rp.id}
-                  className="px-3 py-2 bg-[#161520] border border-[#2D2C3D] flex items-center justify-between gap-2"
+                  className="px-3 py-2 bg-[#14131C] border border-[#0B0A10] flex items-center justify-between gap-2"
                 >
                   <span className="text-white truncate">{rp.username}</span>
                   <span className="text-[#C7C5D8] whitespace-nowrap">
@@ -253,10 +254,11 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Party Roster Slots & Host Controls */}
           <section className="lg:col-span-7 space-y-5">
-            <div className="stone-panel p-4 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343246] pb-3">
+            <div className="pixel-banner-plaque relative p-4 sm:p-6 space-y-4">
+              <PixelCornerRivets size="md" />
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#14131C] pb-3">
                 <div>
-                  <h2 className="font-display text-xl text-white font-semibold">
+                  <h2 className="font-display text-xl text-[#FCD34D] font-bold [text-shadow:2px_2px_0_#09080E]">
                     Expedition Party Roster
                   </h2>
                   <p className="text-xs text-[#9E9CAE] mt-0.5">
@@ -458,12 +460,13 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
 
           {/* Right Column: Real-Time Party Chat & Expedition Briefing */}
           <section className="lg:col-span-5 space-y-4">
-            <div className="stone-panel flex flex-col h-[380px]">
-              <div className="px-4 py-3 border-b border-[#343246] flex items-center justify-between bg-[#191823]">
-                <h2 className="font-display text-base font-semibold text-white">
+            <div className="pixel-banner-plaque relative flex flex-col h-[380px]">
+              <PixelCornerRivets size="sm" />
+              <div className="px-4 py-3 border-b-2 border-[#0E0D14] flex items-center justify-between bg-[#14131C]">
+                <h2 className="font-display text-base font-bold text-[#FCD34D] [text-shadow:1px_1px_0_#09080E]">
                   Party Lobby Log &amp; Chat
                 </h2>
-                <span className="font-mono text-[11px] text-[#9E9CAE]">
+                <span className="font-mono text-[11px] text-[#9E9CAE] tabular-nums">
                   {chatMessages.length} msgs
                 </span>
               </div>
@@ -494,7 +497,7 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
 
               <form
                 onSubmit={handleChatSubmit}
-                className="p-3 border-t border-[#343246] flex gap-2 bg-[#171622]"
+                className="p-3 border-t-2 border-[#0E0D14] flex gap-2 bg-[#14131C]"
               >
                 <input
                   type="text"
@@ -502,44 +505,47 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
                   onChange={(e) => setChatDraft(e.target.value)}
                   placeholder="Chat with your party..."
                   maxLength={160}
-                  className="flex-1 px-3 py-2 bg-[#111019] border border-[#38364C] text-xs sm:text-sm text-white focus:outline-none focus:border-[#D9AA52]"
+                  className="stone-input flex-1 px-3 py-2 text-xs sm:text-sm text-white"
                 />
                 <button
                   type="submit"
-                  className="stone-button stone-button-gold px-4 py-2 text-xs font-bold text-black"
+                  className="stone-button stone-button-gold px-4 py-2 text-xs font-bold"
                 >
                   Send
                 </button>
               </form>
             </div>
-
-            <div className="p-4 bg-[#1B1A26] border border-[#323044] text-xs space-y-1.5 text-[#B4B2C6]">
-              <div className="font-display text-sm text-[#FDE68A]">Expedition Rules</div>
-              <p>1. Party spawns together on Floor 1.</p>
-              <p>2. Roster locks across Floors 1–10 once started.</p>
-              <p>3. Disconnects can rejoin via code {snapshot.roomId}.</p>
-            </div>
           </section>
         </div>
+
+        <PixelRpgDialogBox
+          lines={[
+            `Party Code: ${snapshot.roomId} · Seed ${snapshot.seed}`,
+            isHost
+              ? 'All heroes spawn together on Floor 1. Press Start Expedition when everyone is ready.'
+              : `Click Ready Up when prepared — ${snapshot.hostName || 'the host'} launches the run.`,
+          ]}
+        />
       </main>
 
       {/* Attribute Allocation Modal in Waiting Lobby */}
       {attributesOpen && me && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="stone-panel w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#343246] pb-3">
+        <div className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-4">
+          <div className="pixel-banner-plaque relative w-full max-w-md p-5 space-y-4">
+            <PixelCornerRivets size="md" />
+            <div className="flex items-center justify-between border-b-2 border-[#14131C] pb-3">
               <div>
-                <h3 className="font-display text-lg text-white font-semibold">
+                <h3 className="font-display text-lg text-[#FCD34D] font-bold [text-shadow:2px_2px_0_#09080E]">
                   Hero Attributes
                 </h3>
-                <p className="text-xs font-mono text-[#FCD34D]">
+                <p className="text-xs font-mono text-[#E2E8F0] tabular-nums">
                   {me.level >= MAX_LEVEL ? 'MAX LEVEL' : `Lv.${me.level}`} · {me.attributePoints} Points Available
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAttributesOpen(false)}
-                className="stone-button stone-button-dark w-8 h-8 p-0 text-xs"
+                className="stone-button stone-button-dark w-10 h-10 p-0 text-xs"
               >
                 ✕
               </button>
@@ -555,8 +561,9 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
                     className="p-2.5 bg-[#1B1A26] border flex items-center justify-between gap-3"
                     style={{ borderColor: meta.borderTint }}
                   >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <StatIcon attr={key} size={28} framed />
+                      <div className="flex items-center gap-2 flex-wrap min-w-0">
                         <span className="font-bold tracking-wide" style={{ color: meta.color }}>
                           {meta.short}
                         </span>
@@ -567,9 +574,6 @@ export const PartyLobbyView: React.FC<PartyLobbyViewProps> = ({
                           {val} / {MAX_ATTRIBUTE}
                         </span>
                       </div>
-                      <p className="text-[10px] text-[#A8A6B8] leading-snug">
-                        {meta.conciseDesc}
-                      </p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button

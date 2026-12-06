@@ -828,7 +828,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         )}
 
         {settings.joystickMode === 'floating' && !isStickActive && (
-          <div className="flex items-center gap-1.5 text-xs font-mono text-[#D1CFDC]/85 bg-[#161622]/65 px-3 py-1.5 border border-[#3C3A4D] pointer-events-none">
+          <div className="pixel-plaque flex items-center gap-1.5 text-xs font-mono text-[#D1CFDC] px-3 py-1.5 pointer-events-none">
             <span>Touch to Move</span>
           </div>
         )}
@@ -838,15 +838,15 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       {isLandscapeMobile && (
         <div className="pointer-events-auto fixed bottom-2.5 left-1/2 -translate-x-1/2 pb-safe flex items-center gap-3 z-20">
           <div className="flex flex-col items-center gap-0.5 mr-1">
-            <div className="text-[10px] font-mono font-bold text-[#FCD34D] bg-[#181822]/80 px-2 py-0.5 border border-[#3C3A4D]">
+            <div className="pixel-plaque text-[10px] font-mono font-bold text-[#FCD34D] px-2 py-0.5">
               {player.level >= MAX_LEVEL ? 'MAX' : `LV.${player.level}`}
             </div>
-            <div className="w-16 h-1 bg-[#12111A]/85 border border-[#3C3A52] relative overflow-hidden">
+            <div className="pixel-meter w-16 h-1.5">
               {player.level >= MAX_LEVEL ? (
-                <div className="absolute inset-0 bg-[#FCD34D]" />
+                <div className="pixel-meter-fill bg-[#FCD34D] w-full" />
               ) : (
                 <div
-                  className="h-full bg-gradient-to-r from-[#D9AA52] to-[#FDE68A]"
+                  className="pixel-meter-fill bg-[#D9AA52]"
                   style={{ width: `${Math.min(100, (player.xp / Math.max(1, player.nextXp)) * 100)}%` }}
                 />
               )}
@@ -908,15 +908,15 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             {/* Micro Utility + Level Row */}
             <div className="flex items-center gap-3">
               <div className="flex flex-col items-end gap-1 mr-0.5">
-                <div className="text-[10px] font-mono font-bold text-[#FCD34D] bg-[#181822]/75 px-2 py-0.5 border border-[#3C3A4D]">
+                <div className="pixel-plaque text-[10px] font-mono font-bold text-[#FCD34D] px-2 py-0.5">
                   {player.level >= MAX_LEVEL ? 'MAX LEVEL' : `LV.${player.level}`}
                 </div>
-                <div className="w-20 h-1.5 bg-[#12111A]/85 border border-[#3C3A52] relative overflow-hidden">
+                <div className="pixel-meter w-20 h-1.5">
                   {player.level >= MAX_LEVEL ? (
-                    <div className="absolute inset-0 bg-[#FCD34D]" />
+                    <div className="pixel-meter-fill bg-[#FCD34D] w-full" />
                   ) : (
                     <div
-                      className="h-full bg-gradient-to-r from-[#D9AA52] to-[#FDE68A]"
+                      className="pixel-meter-fill bg-[#D9AA52]"
                       style={{ width: `${Math.min(100, (player.xp / Math.max(1, player.nextXp)) * 100)}%` }}
                     />
                   )}
@@ -1000,9 +1000,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                   onTriggerAction('interact', player.aimAngle);
                 }}
                 style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-                className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 transition-all shadow-md cursor-pointer ${
+                className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 shadow-[2px_2px_0_#050508] cursor-pointer ${
                   nearInteractable
-                    ? 'bg-[#1E3A8A]/95 border-[#60A5FA] text-white animate-pulse'
+                    ? 'bg-[#1E3A8A]/95 border-[#FCD34D] text-[#FEF08A]'
                     : 'bg-[#222332]/90 border-[#47455E] text-[#D1CFDC]'
                 }`}
                 aria-label="Interact"
@@ -1049,9 +1049,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                 onTriggerAction('interact', player.aimAngle);
               }}
               style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-              className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 transition-all shadow-md cursor-pointer ${
+              className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 shadow-[2px_2px_0_#050508] cursor-pointer ${
                 nearInteractable
-                  ? 'bg-[#1E3A8A]/95 border-[#60A5FA] text-white animate-pulse'
+                  ? 'bg-[#1E3A8A]/95 border-[#FCD34D] text-[#FEF08A]'
                   : 'bg-[#222332]/90 border-[#47455E] text-[#D1CFDC]'
               }`}
               aria-label="Interact"
@@ -1245,9 +1245,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                 ? '#EF4444'
                 : skillWheelUi.accentColor,
             }}
-            className="z-30 rounded-full border-2 bg-[#14131E]/65 backdrop-blur-[2px] flex items-center justify-center pointer-events-none shadow-2xl"
+            className="z-30 rounded-full border-2 bg-[#14131E]/90 flex items-center justify-center pointer-events-none shadow-[4px_4px_0_#050508]"
           >
-            <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#12111A]/90 border border-[#3C3A52] text-[9px] font-mono whitespace-nowrap text-white">
+            <div className="pixel-plaque absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 text-[9px] font-mono whitespace-nowrap text-white">
               {skillWheelUi.cancelled ? 'Cancel Cast' : skillWheelUi.label}
             </div>
             <div className="absolute inset-0 flex items-center justify-center opacity-30">

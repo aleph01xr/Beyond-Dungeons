@@ -6,6 +6,7 @@ import {
   type HeroClassId,
   type RoomSummary,
 } from '../shared/types.ts';
+import { PixelCornerRivets, PixelDivider, PixelTorchCrest } from './PixelUiChrome.tsx';
 
 interface ExpeditionGateModalProps {
   userHeroClass: HeroClassId;
@@ -101,9 +102,11 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="gate-title"
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5 animate-in fade-in duration-200 pb-safe pt-safe pl-safe pr-safe"
+      className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-2 sm:p-5 pb-safe pt-safe pl-safe pr-safe"
     >
-      <div className="stone-panel max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-3.5 sm:p-7 space-y-4 sm:space-y-6 relative border-2 border-[#D9AA52] shadow-[0_0_50px_rgba(217,170,82,0.2)]">
+      <div className="pixel-banner-plaque max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-7 space-y-4 sm:space-y-5 relative" style={{ borderColor: '#85632E' }}>
+        <PixelCornerRivets size="md" color="#FCD34D" />
+
         {/* Close Button */}
           <button
             type="button"
@@ -111,7 +114,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="stone-button stone-button-dark absolute top-4 right-4 w-9 h-9 p-0"
+            className="stone-button stone-button-dark absolute top-4 right-4 w-10 h-10 p-0"
             title="Close Gate (Esc)"
             aria-label="Close Gate"
           >
@@ -119,12 +122,12 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
           </button>
 
         {/* Header */}
-        <div className="space-y-1.5 pr-10">
-          <div className="flex items-center gap-2">
-            <span className="text-2xl"></span>
+        <div className="space-y-1.5 pr-12">
+          <div className="flex items-center gap-2.5">
+            <PixelTorchCrest size={24} accent="#F59E0B" sparkColor="#FCD34D" />
             <h2
               id="gate-title"
-              className="font-display text-2xl sm:text-3xl font-bold text-[#FDE68A] tracking-wide"
+              className="font-display text-2xl sm:text-3xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E] tracking-wide"
             >
               Expedition Gate
             </h2>
@@ -135,7 +138,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
         </div>
 
         {/* Character & Party Notice */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#1A1926] border border-[#3A384F] text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-[#14131C] border-2 border-[#0B0A10] text-xs font-mono">
           <div className="flex items-center gap-2 text-[#E6E4EE]">
             <span className="text-[#D9AA52]">Embarking as:</span>
             <span className="font-display text-white font-semibold">
@@ -149,7 +152,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-[#3A384F] gap-1">
+        <div className="flex bg-[#14131C] border-2 border-[#0B0A10] p-1 gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -157,10 +160,10 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
               setActiveTab('create');
               setErrorMsg(null);
             }}
-            className={`px-4 py-2.5 font-display text-sm font-semibold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+            className={`stone-button flex-1 py-2 text-xs ${
               activeTab === 'create'
-                ? 'border-[#D9AA52] text-[#FDE68A] bg-[#2A2938]'
-                : 'border-transparent text-[#9D9AAC] hover:text-white hover:bg-[#201F2C]'
+                ? 'stone-button-gold'
+                : 'stone-button-dark'
             }`}
           >
             Launch Expedition
@@ -173,10 +176,10 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
               setActiveTab('join');
               setErrorMsg(null);
             }}
-            className={`px-4 py-2.5 font-display text-sm font-semibold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+            className={`stone-button flex-1 py-2 text-xs ${
               activeTab === 'join'
-                ? 'border-[#D9AA52] text-[#FDE68A] bg-[#2A2938]'
-                : 'border-transparent text-[#9D9AAC] hover:text-white hover:bg-[#201F2C]'
+                ? 'stone-button-gold'
+                : 'stone-button-dark'
             }`}
           >
             Join Code
@@ -189,14 +192,18 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
               setActiveTab('finder');
               setErrorMsg(null);
             }}
-            className={`px-4 py-2.5 font-display text-sm font-semibold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+            className={`stone-button flex-1 py-2 text-xs ${
               activeTab === 'finder'
-                ? 'border-[#D9AA52] text-[#FDE68A] bg-[#2A2938]'
-                : 'border-transparent text-[#9D9AAC] hover:text-white hover:bg-[#201F2C]'
+                ? 'stone-button-gold'
+                : 'stone-button-dark'
             }`}
           >
             Parties ({openPartyCount})
           </button>
+        </div>
+
+        <div className="flex justify-center">
+          <PixelDivider width={156} />
         </div>
 
         {errorMsg && (
@@ -222,7 +229,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
                 onChange={(e) => setExpeditionName(e.target.value)}
                 maxLength={32}
                 placeholder="Name your dungeon run..."
-                className="w-full px-3.5 py-2.5 bg-[#1B1A26] border border-[#3A384F] focus:border-[#D9AA52] font-sans text-sm text-white placeholder-[#6E6C82] outline-none"
+                className="stone-input w-full px-3.5 py-2.5 font-sans text-sm text-white placeholder-[#6E6C82]"
               />
             </div>
 
@@ -298,7 +305,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
                 onChange={(e) => setSeedInput(e.target.value.replace(/\D/g, ''))}
                 maxLength={8}
                 placeholder="Leave blank for random dungeon layout"
-                className="w-full px-3.5 py-2 bg-[#1B1A26] border border-[#3A384F] focus:border-[#D9AA52] font-mono text-xs text-white placeholder-[#6E6C82] outline-none"
+                className="stone-input w-full px-3.5 py-2 font-mono text-xs text-white placeholder-[#6E6C82]"
               />
             </div>
 
@@ -344,7 +351,7 @@ export const ExpeditionGateModal: React.FC<ExpeditionGateModalProps> = ({
                   onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
                   placeholder="BYND-XXXX"
                   maxLength={10}
-                  className="flex-1 px-4 py-3 bg-[#111019] border border-[#44425C] focus:border-[#D9AA52] font-mono text-base text-white tracking-widest text-center uppercase outline-none"
+                  className="stone-input flex-1 px-4 py-3 font-mono text-base text-white tracking-widest text-center uppercase"
                   autoFocus
                 />
                 <button

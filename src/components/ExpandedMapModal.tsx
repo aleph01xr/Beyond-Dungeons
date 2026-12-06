@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { TILE_SIZE, type DungeonMap, type GameSnapshot } from '../shared/types.ts';
 import { sfx } from '../client/sound.ts';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface ExpandedMapModalProps {
   map: DungeonMap;
@@ -95,18 +96,19 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 select-none pb-safe pt-safe pl-safe pr-safe">
-      <div className="stone-panel w-full max-w-4xl max-h-[94dvh] flex flex-col overflow-hidden text-white rounded-none">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-6 pixel-backdrop select-none pb-safe pt-safe pl-safe pr-safe">
+      <div className="pixel-banner-plaque w-full max-w-4xl max-h-[94dvh] flex flex-col overflow-hidden text-white relative">
+        <PixelCornerRivets size="md" />
 
         {/* Header */}
-        <div className="stone-plaque p-2.5 sm:p-4 flex items-center justify-between shrink-0">
+        <div className="pixel-battlement-bar px-3 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 border-2 border-[#D9AA52] bg-[#252336] flex items-center justify-center font-mono font-bold text-xs text-[#FCD34D] shadow">
+            <div className="w-10 h-10 border-2 border-[#D9AA52] bg-[#14131C] flex items-center justify-center font-mono font-bold text-xs text-[#FCD34D] shadow-[3px_3px_0_#050508]">
               [MAP]
             </div>
             <div>
               <div className="flex items-center gap-2 font-mono flex-wrap">
-                <h2 className="text-base sm:text-lg font-bold text-white tracking-wide">
+                <h2 className="pixel-heading text-base sm:text-lg font-bold text-white tracking-wide">
                   {isOpenWorld
                     ? `${map.biomeTitle} · Open World`
                     : map.floor === 0
@@ -196,7 +198,7 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
                   let tagColor = 'text-[#94A3B8]';
 
                   if (room.type === 'boss') {
-                    bgClass = 'bg-[#7F1D1D] border-[#EF4444] animate-pulse';
+                    bgClass = 'bg-[#7F1D1D] border-[#EF4444]';
                     typeTag = '[BOSS SANCTUM]';
                     tagColor = 'text-[#FCA5A5]';
                   } else if (room.type === 'treasure') {
@@ -267,9 +269,9 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
               {/* Portal Marker (Dungeon & Tavern only) */}
               {map.portalPos && !isOpenWorld && (
                 <div
-                  className={`absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 flex items-center justify-center font-mono text-[8px] font-bold ${
+                  className={`absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 flex items-center justify-center font-mono text-[8px] font-bold shadow-[2px_2px_0_#050508] ${
                     snapshot.bossDefeated
-                      ? 'bg-[#10B981] border-[#6EE7B7] text-black shadow-[0_0_8px_rgba(16,185,129,0.75)]'
+                      ? 'bg-[#10B981] border-[#6EE7B7] text-black'
                       : snapshot.bossRoomCleared
                         ? 'bg-[#D97706] border-[#FCD34D] text-black'
                         : 'bg-[#0284C7] border-[#38BDF8] text-white'
@@ -414,7 +416,7 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
           </div>
 
           {/* Map Legend */}
-          <div className="stone-plaque p-3 w-full font-mono text-xs flex flex-wrap items-center justify-around gap-4 text-[#A19FAF]">
+          <div className="pixel-plaque p-3 w-full font-mono text-xs flex flex-wrap items-center justify-around gap-4 text-[#A19FAF]">
             <div className="flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-[#FACC15] border border-[#854D0E]" />
               <span>You</span>
@@ -490,9 +492,9 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="stone-plaque p-3 px-6 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
+        <div className="pixel-battlement-footer px-4 sm:px-6 py-2.5 flex items-center justify-between shrink-0 text-xs font-mono text-[#A19FAF]">
           <div>
-            Press <kbd className="px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-white">M</kbd> or <kbd className="px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-white">Esc</kbd> to close.
+            Press <kbd className="px-1.5 py-0.5 bg-[#1B1926] border border-[#3E3A50] text-white">M</kbd> or <kbd className="px-1.5 py-0.5 bg-[#1B1926] border border-[#3E3A50] text-white">Esc</kbd> to close.
           </div>
           <button
             type="button"

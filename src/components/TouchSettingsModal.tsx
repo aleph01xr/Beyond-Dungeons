@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { sfx, soundManager } from '../client/sound.ts';
 import { useFullscreenState } from '../client/fullscreen.ts';
+import { getHd2dEnabled, setHd2dEnabled } from '../client/hd2dRenderer.ts';
 import type {
   ButtonSizeOption,
   JoystickModeOption,
   JoystickSizeOption,
   TouchSettings,
 } from './TouchControls.tsx';
+import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface TouchSettingsModalProps {
   settings: TouchSettings;
@@ -34,6 +36,7 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
   const [sfxVolume, setSfxVolState] = useState<number>(() => soundManager.getSfxVolume());
   const [musicVolume, setMusicVolState] = useState<number>(() => soundManager.getMusicVolume());
   const [isFullscreen, toggleFullscreenState] = useFullscreenState();
+  const [hd2dEnabled, setHd2dState] = useState<boolean>(() => getHd2dEnabled());
 
   // Touch controls settings
   const setJoystickSize = (size: JoystickSizeOption) => {
@@ -122,14 +125,15 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="touch-settings-title"
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 select-none pb-safe pt-safe pl-safe pr-safe"
+      className="fixed inset-0 z-50 pixel-backdrop flex items-center justify-center p-2 sm:p-5 select-none pb-safe pt-safe pl-safe pr-safe"
     >
-      <div className="stone-panel max-w-lg w-full p-3.5 sm:p-6 space-y-3 sm:space-y-4 my-auto max-h-[92dvh] overflow-y-auto">
+      <div className="pixel-banner-plaque relative max-w-lg w-full p-4 sm:p-6 space-y-3 sm:space-y-4 my-auto max-h-[92dvh] overflow-y-auto">
+        <PixelCornerRivets size="md" />
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#434152] pb-3">
+        <div className="flex items-center justify-between border-b-2 border-[#14131C] pb-3">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 bg-[#D9AA52]" />
-            <h2 id="touch-settings-title" className="font-display text-lg sm:text-xl text-white">
+            <h2 id="touch-settings-title" className="font-display text-lg sm:text-xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E]">
               Menu Settings: Touch &amp; SFX
             </h2>
           </div>
@@ -139,24 +143,22 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="text-sm font-mono text-[#A8A6B8] hover:text-white px-2 py-1 min-h-[36px] flex items-center cursor-pointer"
+            className="stone-button stone-button-dark text-xs font-mono px-3 py-1.5 min-h-[38px]"
           >
             Close
           </button>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex items-center gap-2 border-b border-[#363546] pb-2 text-xs font-mono">
+        <div className="flex items-center gap-2 border-b-2 border-[#14131C] pb-2.5 text-xs font-mono overflow-x-auto">
           <button
             type="button"
             onClick={() => {
               sfx.playUiClick();
               setActiveTab('sfx');
             }}
-            className={`px-3 py-1.5 border font-semibold cursor-pointer transition-colors min-h-[36px] flex items-center gap-1.5 ${
-              activeTab === 'sfx'
-                ? 'bg-[#5B5870] border-[#F4D378] text-white'
-                : 'bg-[#242330] border-[#3B394A] text-[#A8A6B8] hover:text-white'
+            className={`stone-button px-3 py-1.5 text-xs min-h-[38px] ${
+              activeTab === 'sfx' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             <span>Audio &amp; SFX</span>
@@ -167,10 +169,8 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
               sfx.playUiClick();
               setActiveTab('touch');
             }}
-            className={`px-3 py-1.5 border font-semibold cursor-pointer transition-colors min-h-[36px] flex items-center gap-1.5 ${
-              activeTab === 'touch'
-                ? 'bg-[#5B5870] border-[#F4D378] text-white'
-                : 'bg-[#242330] border-[#3B394A] text-[#A8A6B8] hover:text-white'
+            className={`stone-button px-3 py-1.5 text-xs min-h-[38px] ${
+              activeTab === 'touch' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             <span>Touch Controls</span>
@@ -181,10 +181,8 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
               sfx.playUiClick();
               setActiveTab('display');
             }}
-            className={`px-3 py-1.5 border font-semibold cursor-pointer transition-colors min-h-[36px] flex items-center gap-1.5 ${
-              activeTab === 'display'
-                ? 'bg-[#5B5870] border-[#F4D378] text-white'
-                : 'bg-[#242330] border-[#3B394A] text-[#A8A6B8] hover:text-white'
+            className={`stone-button px-3 py-1.5 text-xs min-h-[38px] ${
+              activeTab === 'display' ? 'stone-button-gold' : 'stone-button-dark'
             }`}
           >
             <span>Display &amp; Screen</span>
@@ -195,12 +193,12 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
         {activeTab === 'sfx' && (
           <div className="space-y-4 text-xs font-mono">
             {/* THREE-CHANNEL VOLUME CONTROLS */}
-            <div className="p-3 bg-[#242330] border border-[#3E3C4E] space-y-4">
+            <div className="p-3 bg-[#14131C] border-2 border-[#0B0A10] space-y-4">
               {/* Channel 1: Master Audio */}
-              <div className="space-y-1.5 pb-2 border-b border-[#363546]">
+              <div className="space-y-1.5 pb-2 border-b border-[#2A2838]">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#F4D378]" />
+                    <span className="w-2 h-2 bg-[#F4D378]" />
                     Master Channel
                   </span>
                   <button
@@ -228,15 +226,15 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
                   step="0.05"
                   value={masterVolume}
                   onChange={handleMasterVolChange}
-                  className="w-full accent-[#F4D378] cursor-pointer h-2 bg-[#1A1924] rounded"
+                  className="w-full accent-[#F4D378] cursor-pointer h-2 bg-[#08070D]"
                 />
               </div>
 
               {/* Channel 2: Sound Effects (SFX) */}
-              <div className="space-y-1.5 pb-2 border-b border-[#363546]">
+              <div className="space-y-1.5 pb-2 border-b border-[#2A2838]">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#60A5FA]" />
+                    <span className="w-2 h-2 bg-[#60A5FA]" />
                     Sound Effects (SFX)
                   </span>
                   <button
@@ -264,7 +262,7 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
                   step="0.05"
                   value={sfxVolume}
                   onChange={handleSfxVolChange}
-                  className="w-full accent-[#60A5FA] cursor-pointer h-2 bg-[#1A1924] rounded"
+                  className="w-full accent-[#60A5FA] cursor-pointer h-2 bg-[#08070D]"
                 />
               </div>
 
@@ -272,7 +270,7 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-white flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#A78BFA]" />
+                    <span className="w-2 h-2 bg-[#A78BFA]" />
                     Music &amp; Ambience
                   </span>
                   <button
@@ -300,7 +298,7 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
                   step="0.05"
                   value={musicVolume}
                   onChange={handleMusicVolChange}
-                  className="w-full accent-[#A78BFA] cursor-pointer h-2 bg-[#1A1924] rounded"
+                  className="w-full accent-[#A78BFA] cursor-pointer h-2 bg-[#08070D]"
                 />
               </div>
             </div>
@@ -551,16 +549,43 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
                 </button>
               </div>
 
-              <div className="pt-2 border-t border-[#363445] flex items-center justify-between text-[11px] text-[#A2A0B3]">
+              <div className="pt-2 border-t border-[#2A2838] flex items-center justify-between text-[11px] text-[#A2A0B3]">
                 <span>Status: <strong className={isFullscreen ? 'text-[#FDE047]' : 'text-[#8E8C9F]'}>{isFullscreen ? 'Active Fullscreen' : 'Windowed Mode'}</strong></span>
-                <span>Keyboard shortcut: <code className="px-1.5 py-0.5 bg-[#171622] border border-[#3B384B] text-[#FCD34D] rounded">F11</code> / <code className="px-1.5 py-0.5 bg-[#171622] border border-[#3B384B] text-[#FCD34D] rounded">Esc</code></span>
+                <span>Keyboard shortcut: <code className="px-1.5 py-0.5 bg-[#14131C] border border-[#0B0A10] text-[#FCD34D]">F11</code> / <code className="px-1.5 py-0.5 bg-[#14131C] border border-[#0B0A10] text-[#FCD34D]">Esc</code></span>
               </div>
             </div>
 
-            <div className="p-3 bg-[#1C1B26] border border-[#333144] space-y-1.5 text-[11px] text-[#8E8C9F]">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playUiClick();
+                const next = !hd2dEnabled;
+                setHd2dState(next);
+                setHd2dEnabled(next);
+              }}
+              className="w-full py-3 px-3.5 bg-[#242330] hover:bg-[#302F3E] border border-[#3E3C4E] flex items-center justify-between cursor-pointer min-h-[48px]"
+            >
+              <div className="text-left">
+                <span className="font-semibold text-white block">HD-2D Diorama Lighting &amp; Tilt-Shift</span>
+                <span className="text-[10.5px] text-[#8E8C9F] block">
+                  Dynamic cast shadows, bloom glow, volumetric sunbeams &amp; miniature depth of field
+                </span>
+              </div>
+              <span
+                className={`px-2 py-0.5 text-[11px] font-bold shrink-0 ml-3 ${
+                  hd2dEnabled
+                    ? 'bg-[#22C55E]/20 text-[#86EFAC]'
+                    : 'bg-[#EF4444]/20 text-[#FCA5A5]'
+                }`}
+              >
+                {hd2dEnabled ? 'ENABLED' : 'CLASSIC PIXEL'}
+              </span>
+            </button>
+
+            <div className="p-3 bg-[#14131C] border-2 border-[#0B0A10] space-y-1.5 text-[11px] text-[#8E8C9F]">
               <span className="font-semibold text-white block font-display">Display Optimization Tip</span>
               <p>
-                Full screen mode locks aspect ratio and removes browser chrome for maximal immersive pixel art gameplay and responsive touch boundaries.
+                Full screen mode locks aspect ratio and removes browser chrome for maximal immersive HD-2D gameplay and responsive touch boundaries.
               </p>
             </div>
           </div>
@@ -574,7 +599,7 @@ export const TouchSettingsModal: React.FC<TouchSettingsModalProps> = ({
               sfx.playUiClick();
               onClose();
             }}
-            className="stone-button w-full py-2.5 font-display text-sm text-white cursor-pointer min-h-[44px] flex items-center justify-center"
+            className="stone-button stone-button-gold w-full py-2.5 text-sm min-h-[44px]"
           >
             Apply &amp; Return to Game
           </button>

@@ -1763,8 +1763,9 @@ export function drawClericPulseWavePixel(
 }
 
 /**
- * Renders the Vanguard Crimson Frenzy blood-fire aura in pure 2px stepped pixel art
- * without radial gradients, bezier curves, arcs, or canvas rotation.
+ * Renders the back layer of the Vanguard Crimson Frenzy Dragon Ball ki aura:
+ * a towering, upward-surging 2px pixel-art energy mantle enveloping the entire body
+ * from boots to above the helmet with jagged flaring ki spikes and zero floor puddles.
  */
 export function drawCrimsonFrenzyAuraPixel(
   ctx: CanvasRenderingContext2D,
@@ -1775,87 +1776,185 @@ export function drawCrimsonFrenzyAuraPixel(
   const s = 2;
   const zx = snap2(hx, s);
   const zy = snap2(hy, s);
-  // Quantized ~16fps pixel animation frame for authentic retro flame flicker
-  const frameTick = Math.floor(now / 62);
-  const qTime = frameTick * 0.62;
-  const pulse = 0.92 + 0.1 * Math.sin(frameTick * 0.85);
+  // Quantized ~18fps pixel animation frame for punchy anime/arcade ki surge
+  const frameTick = Math.floor(now / 55);
+  const qTime = frameTick * 0.55;
+  const pulse = 0.94 + 0.08 * Math.sin(frameTick * 0.9);
 
   ctx.save();
 
-  // 1. Stepped pixel ground blood-pool & outer crimson aura ring
-  ctx.fillStyle = 'rgba(127, 29, 29, 0.36)';
-  drawPixelEllipse(ctx, zx, zy + 8, 32 * pulse, 18 * pulse, 4);
-  ctx.fillStyle = 'rgba(220, 38, 38, 0.34)';
-  drawPixelEllipse(ctx, zx, zy + 8, 22 * pulse, 12 * pulse, 2);
+  // Subtle ki air-pressure shockwave ring right around the boots (broken pixel rim, no burning floor puddle)
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = '#F87171';
+  drawPixelEllipseRing(ctx, zx, zy + 10, Math.round(22 * pulse), 8, 0, 2, 2);
 
-  // Inner body crimson energy silhouette haze
-  ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
-  drawPixelEllipse(ctx, zx, zy - 4, 20 * pulse, 22 * pulse, 4);
-  ctx.fillStyle = 'rgba(254, 202, 202, 0.16)';
-  drawPixelEllipse(ctx, zx, zy - 4, 12 * pulse, 14 * pulse, 4);
+  // 1. Towering Dragon Ball Teardrop-Flame Ki Mantle surrounding the entire character silhouette
+  // Spans vertically from boots (zy + 12) up past helmet/plume (zy - 42)
+  const botY = zy + 12;
+  const topY = zy - 42;
+  const totalH = botY - topY;
 
-  // Crisp stepped pixel ground ring + 4 cardinal blood-flame pips
-  ctx.fillStyle = 'rgba(248, 113, 113, 0.78)';
-  drawPixelEllipseRing(ctx, zx, zy + 8, 28 * pulse, 15 * pulse, 0, 2, 2);
+  for (let ry = botY - s; ry >= topY; ry -= s) {
+    const hNorm = (botY - ry) / totalH; // 0 = feet, 0.35 = torso/shoulders, 1.0 = crown tip
 
-  // 2. Stepped 16-bit pixel blood-fire tongues rising around the hero
-  const numFlames = 8;
-  for (let i = 0; i < numFlames; i++) {
-    const angle = (i / numFlames) * Math.PI * 2 + Math.sin(qTime * 0.6 + i) * 0.18;
-    const radX = 16 + Math.sin(qTime * 0.7 + i * 1.4) * 3;
-    const fx = zx + snap2(Math.cos(angle) * radX, s);
-    const fy = zy + 6 + snap2(Math.sin(angle) * radX * 0.55, s);
-    const flameH = Math.max(12, snap2(16 + Math.sin(qTime * 1.1 + i * 1.7) * 8 * pulse, s));
-    const baseHalfW = i % 2 === 0 ? 6 : 4;
+    // Teardrop envelope: hugs ankles, swells widest around waist/torso/head, tapers to blazing spire
+    const baseProfile =
+      hNorm < 0.22
+        ? 0.62 + (hNorm / 0.22) * 0.38
+        : hNorm < 0.56
+          ? 1.0 - ((hNorm - 0.22) / 0.34) * 0.14
+          : Math.max(0.08, 0.86 * Math.pow(1 - (hNorm - 0.56) / 0.44, 0.82));
 
-    for (let row = 0; row < flameH; row += s) {
-      const t = row / flameH;
-      const wHalf = Math.max(2, snap2((1 - t * t * 0.84) * baseHalfW, s));
-      const sway = snap2(Math.sin(qTime * 0.9 + i * 2.1 + t * 2.6) * 3, s);
-      const ry = fy - row - s;
+    const crownJitter =
+      hNorm > 0.68
+        ? Math.sin(hNorm * 22 - qTime * 3.8) * 3 + Math.cos(qTime * 2.7 + hNorm * 14) * 2
+        : 0;
+    const rippleL = snap2(
+      Math.sin(hNorm * 10 - qTime * 2.8 + 0.4) * 3 + Math.sin(hNorm * 19 - qTime * 4.4) * 2 + crownJitter,
+      s
+    );
+    const rippleR = snap2(
+      Math.sin(hNorm * 10 - qTime * 2.8 + 2.5) * 3 + Math.cos(hNorm * 18 - qTime * 4.2) * 2 - crownJitter,
+      s
+    );
 
-      // Outer crimson / deep scarlet silhouette
-      ctx.globalAlpha = t > 0.78 ? 0.52 : 0.78;
-      ctx.fillStyle = t < 0.35 ? '#B91C1C' : '#EF4444';
-      ctx.fillRect(fx + sway - wHalf, ry, wHalf * 2, s);
+    const maxBodyHalfW = 20 * pulse;
+    const rawHalf = Math.max(2, snap2(maxBodyHalfW * baseProfile, s));
+    const leftW = Math.max(2, rawHalf + Math.max(-4, Math.min(6, rippleL)));
+    const rightW = Math.max(2, rawHalf + Math.max(-4, Math.min(6, rippleR)));
 
-      // Inner bright hot core & gold flicker tip
-      if (t < 0.72 && wHalf >= 4) {
-        const coreHalf = Math.max(2, wHalf - 2);
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = t < 0.3 ? '#FCA5A5' : '#FDE047';
-        ctx.fillRect(fx + sway - coreHalf, ry, coreHalf * 2, s);
-      }
+    // Checkerboard-dither fade at topmost flame tip
+    const rowIdx = Math.round((botY - ry) / s);
+    if (hNorm > 0.86 && (rowIdx & 1) === 1) {
+      continue;
+    }
+
+    // Outer crimson ki aura silhouette
+    ctx.globalAlpha = hNorm > 0.78 ? 0.56 : 0.74;
+    ctx.fillStyle = hNorm > 0.72 ? '#EF4444' : '#DC2626';
+    ctx.fillRect(zx - leftW, ry, leftW + rightW, s);
+
+    // Mid bright scarlet-crimson ki glow band hugging body silhouette
+    const midLeft = leftW - 4;
+    const midRight = rightW - 4;
+    if (midLeft + midRight >= 4 && hNorm >= 0.06 && hNorm <= 0.84) {
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = '#F87171';
+      ctx.fillRect(zx - midLeft, ry, midLeft + midRight, s);
+    }
+
+    // Hot white-gold inner ki rim outlining torso/head
+    const coreLeft = leftW - 8;
+    const coreRight = rightW - 8;
+    if (coreLeft + coreRight >= 4 && hNorm >= 0.14 && hNorm <= 0.68) {
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = hNorm > 0.48 ? '#FEF08A' : '#FCA5A5';
+      ctx.fillRect(zx - coreLeft, ry, coreLeft + coreRight, s);
     }
   }
 
-  // 3. Four orbiting stepped pixel blood-fire wisps
-  for (let w = 0; w < 4; w++) {
-    const wAngle = qTime * (w % 2 === 0 ? 0.45 : -0.58) + (w * Math.PI) / 2;
-    const wx = zx + snap2(Math.cos(wAngle) * 20, s);
-    const wy = zy - 4 + snap2(Math.sin(wAngle) * 10, s);
-    ctx.globalAlpha = 0.52;
-    ctx.fillStyle = '#EF4444';
-    ctx.fillRect(wx - 4, wy - 4, 8, 8);
-    ctx.globalAlpha = 0.88;
-    ctx.fillStyle = '#FCA5A5';
-    ctx.fillRect(wx - 2, wy - 2, 4, 4);
-    ctx.globalAlpha = 0.95;
-    ctx.fillStyle = w % 2 === 0 ? '#FEF08A' : '#FFFFFF';
-    ctx.fillRect(wx - 2, wy - 2, 2, 2);
+  // 2. Jagged Upward-Blasting Dragon Ball Ki Spires along left/right flanks & crown
+  const spireXOffsets = [-18, -14, -8, 0, 8, 14, 18];
+  for (let i = 0; i < spireXOffsets.length; i++) {
+    const phase = (frameTick * 0.24 + i * 0.43) % 1.0;
+    const sx = zx + spireXOffsets[i] + snap2(Math.sin(qTime * 1.6 + i * 2.1) * 2, s);
+    const baseAtFlank = zy + 6 - snap2(Math.abs(spireXOffsets[i]) * 0.5 + phase * 18, s);
+    const spireH = snap2(12 + (1 - Math.abs(spireXOffsets[i]) / 24) * 10 + (i % 2) * 4, s);
+
+    for (let row = 0; row < spireH; row += s) {
+      const t = row / spireH;
+      const w = t < 0.45 ? 6 : 2;
+      const py = baseAtFlank - row;
+      if (py < zy - 46 || py > zy + 10) continue;
+      ctx.globalAlpha = Math.max(0.22, (1 - t * 0.72) * 0.86);
+      ctx.fillStyle = t < 0.35 ? '#EF4444' : t < 0.72 ? '#FCA5A5' : '#FEF08A';
+      ctx.fillRect(sx - (w === 6 ? 2 : 0), py, w, s);
+    }
   }
 
-  // 4. Stepped cascading pixel embers drifting upward
-  for (let e = 0; e < 8; e++) {
-    const et = ((frameTick * 0.09 + e * 0.31) % 1.0);
-    const ex = zx + snap2(Math.sin(e * 11 + qTime * 0.85) * 22, s);
-    const ey = zy + 12 - snap2(et * 42, s);
-    const sz = e % 3 === 0 ? 4 : 2;
-    ctx.globalAlpha = Math.max(0.12, (1 - et) * 0.95);
-    ctx.fillStyle = e % 3 === 0 ? '#FEF08A' : e % 2 === 0 ? '#EF4444' : '#FCA5A5';
-    ctx.fillRect(ex, ey, sz, sz);
+  // 3. Fast upward-rising vertical ki energy streaks behind shoulders/head
+  for (let k = 0; k < 6; k++) {
+    const cycle = (frameTick * 0.16 + k * 0.19) % 1.0;
+    const side = k % 2 === 0 ? -1 : 1;
+    const kx = zx + side * (10 + (k % 3) * 4);
+    const ky = zy + 8 - snap2(cycle * 44, s);
+    const len = k % 3 === 0 ? 10 : 6;
+    ctx.globalAlpha = Math.max(0.2, Math.sin(cycle * Math.PI) * 0.9);
+    ctx.fillStyle = k % 2 === 0 ? '#FEF08A' : '#FCA5A5';
+    ctx.fillRect(kx, ky - len, s, len);
   }
 
   ctx.restore();
 }
+
+/**
+ * Renders the foreground wrap-around layer of the Vanguard Crimson Frenzy Dragon Ball ki aura
+ * AFTER drawHeroSprite, enveloping the hero's outer silhouette with rising ki streaks,
+ * translucent edge flames, and electric static sparks so the character stands INSIDE the aura.
+ */
+export function drawCrimsonFrenzyAuraForegroundPixel(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  now: number
+): void {
+  const s = 2;
+  const zx = snap2(hx, s);
+  const zy = snap2(hy, s);
+  const frameTick = Math.floor(now / 55);
+  const qTime = frameTick * 0.55;
+
+  ctx.save();
+
+  // 1. Translucent ki flame wisps curling across the lower body & side edges of the hero
+  const sideFlames = [
+    { ox: -12, oy: 6, h: 16, phase: 0.0 },
+    { ox: 10, oy: 6, h: 16, phase: 1.7 },
+    { ox: -10, oy: -4, h: 14, phase: 3.1 },
+    { ox: 8, oy: -4, h: 14, phase: 4.5 },
+  ];
+  for (const sf of sideFlames) {
+    const sway = snap2(Math.sin(qTime * 2.1 + sf.phase) * 2, s);
+    for (let r = 0; r < sf.h; r += s) {
+      const t = r / sf.h;
+      const w = t < 0.5 ? 4 : 2;
+      ctx.globalAlpha = (1 - t * 0.65) * 0.48;
+      ctx.fillStyle = t < 0.4 ? '#EF4444' : '#FCA5A5';
+      ctx.fillRect(zx + sf.ox + sway, zy + sf.oy - r, w, s);
+    }
+  }
+
+  // 2. Crisp fast-rising 2px Dragon Ball power-up speed streaks in front of shoulders/torso rim
+  for (let i = 0; i < 6; i++) {
+    const et = (frameTick * 0.18 + i * 0.23) % 1.0;
+    const xSlot = [-14, -8, -4, 4, 8, 14][i];
+    const sx = zx + xSlot;
+    const sy = zy + 10 - snap2(et * 42, s);
+    const streakH = i % 2 === 0 ? 8 : 6;
+    ctx.globalAlpha = Math.max(0.15, Math.sin(et * Math.PI) * 0.78);
+    ctx.fillStyle = i % 3 === 0 ? '#FFFFFF' : i % 2 === 0 ? '#FEF08A' : '#FCA5A5';
+    ctx.fillRect(sx, sy - streakH, s, streakH);
+  }
+
+  // 3. Electric pixel ki crackle pips snapping around body silhouette
+  for (let c = 0; c < 5; c++) {
+    const stepIdx = (frameTick + c * 3) % 10;
+    if (stepIdx > 6) continue; // flicker on/off crisply
+    const angle = c * 1.25 + qTime * 0.9;
+    const rx = zx + snap2(Math.cos(angle) * 14, s);
+    const ry = zy - 8 + snap2(Math.sin(angle) * 18, s);
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = c % 2 === 0 ? '#FFFFFF' : '#FEF08A';
+    ctx.fillRect(rx, ry, s, s);
+    if (c % 2 === 0) {
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = '#EF4444';
+      ctx.fillRect(rx - 2, ry, s, s);
+      ctx.fillRect(rx + 2, ry, s, s);
+    }
+  }
+
+  ctx.restore();
+}
+
 

@@ -30,9 +30,31 @@ import type {
 } from './shared/types.ts';
 
 type ScreenState = 'AUTH' | 'LOBBY' | 'PLAYING';
+export type WsConnectionStatus =
+  | 'disconnected'
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  | 'error';
 
 const SESSION_TOKEN_KEY = 'beyond_session_token';
 const ACTIVE_ROOM_KEY = 'beyond_active_room_id';
+
+function normalizeHeroClass(heroClass: unknown): HeroClassId {
+  return heroClass === 'vanguard' ||
+    heroClass === 'ranger' ||
+    heroClass === 'arcanist' ||
+    heroClass === 'cleric'
+    ? heroClass
+    : 'vanguard';
+}
+
+function describeRoomLabel(roomId: string): string {
+  const code = roomId.trim().toUpperCase();
+  if (code === 'TAVERN-HUB') return 'Tavern Hub';
+  if (code === 'OPEN-WORLD') return 'Open World';
+  return code ? `Expedition ${code}` : 'Expedition';
+}
 
 function saveActiveRoomId(roomId: string | null): void {
   try {
@@ -69,6 +91,9 @@ export function App() {
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [onlineCount, setOnlineCount] = useState<number>(1);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('disconnected');
+  const [joiningRoomLabel, setJoiningRoomLabel] = useState<string | null>(null);
 
   const [playerId, setPlayerId] = useState<string>('');
   const [dungeonMap, setDungeonMap] = useState<DungeonMap | null>(null);
@@ -84,6 +109,11 @@ export function App() {
   const snapshotSeqRef = useRef<number>(0);
   const lastResyncRequestAtRef = useRef<number>(0);
   const wsRef = useRef<WebSocket | null>(null);
+  const wsAuthenticatedRef = useRef<boolean>(false);
+  const useSubprotocolRef = useRef<boolean>(true);
+  const pendingRoomCmdRef = useRef<ClientMessage | null>(null);
+  const forceReconnectRef = useRef<(() => void) | null>(null);
+  const joinTimeoutRef = useRef<number | null>(null);
   const activeRoomIdRef = useRef<string | null>(loadSavedActiveRoomId());
   const activePlayerIdRef = useRef<string>('');
   const dungeonMapRef = useRef<DungeonMap | null>(null);
@@ -98,7 +128,16 @@ export function App() {
   screenRef.current = screen;
   const inputFlushTimerRef = useRef<number | null>(null);
   const selectedClassRef = useRef<HeroClassId>(selectedClass);
-  selectedClassRef.current = selectedClass;
+  selectedClassRef.current = normalizeHeroClass(selectedClass);
+
+  const clearJoinProgress = useCallback(() => {
+    if (joinTimeoutRef.current !== null) {
+      window.clearTimeout(joinTimeoutRef.current);
+      joinTimeoutRef.current = null;
+    }
+    pendingRoomCmdRef.current = null;
+    setJoiningRoomLabel(null);
+  }, []);
 
   const applyIncomingSnapshot = useCallback((nextSnapRaw: GameSnapshot) => {
     const privateDlg = privateNpcDialogueRef.current;
@@ -147,7 +186,7 @@ export function App() {
       }
     }
     const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+    if (!ws || ws.readyState !== WebSocket.OPEN || !wsAuthenticatedRef.current) return false;
     if (
       (msg.type === 'player:input' || msg.type === 'ping') &&
       ws.bufferedAmount > CLIENT_WS_BACKPRESSURE_LIMIT_BYTES
@@ -171,8 +210,12 @@ export function App() {
       })
       .then((data) => {
         if (cancelled) return;
+        const normalizedClass = normalizeHeroClass(
+          data.user?.preferredClass || data.user?.lockedClass
+        );
         setUser(data.user);
-        setSelectedClass(data.user.preferredClass || 'vanguard');
+        setSelectedClass(normalizedClass);
+        setSessionNotice(null);
         setScreen('LOBBY');
       })
       .catch(() => {
@@ -182,6 +225,8 @@ export function App() {
         } catch {
           // ignore
         }
+        activeRoomIdRef.current = null;
+        saveActiveRoomId(null);
         setToken(null);
         setScreen('AUTH');
       });
@@ -192,10 +237,15 @@ export function App() {
 
   // Connect & auto-reconnect WebSocket whenever authenticated
   useEffect(() => {
-    if (!token || !user) return;
+    if (!token || !user) {
+      setWsStatus('disconnected');
+      forceReconnectRef.current = null;
+      return;
+    }
 
     let disposed = false;
     let reconnectTimer: number | undefined;
+    let consecutiveHandshakeFailures = 0;
     pingTrackerRef.current.reset();
 
     const sendPingProbe = () => {
@@ -203,6 +253,7 @@ export function App() {
       if (
         ws &&
         ws.readyState === WebSocket.OPEN &&
+        wsAuthenticatedRef.current &&
         ws.bufferedAmount <= CLIENT_WS_BACKPRESSURE_LIMIT_BYTES
       ) {
         ws.send(
@@ -216,25 +267,77 @@ export function App() {
 
     const connect = () => {
       if (disposed) return;
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = undefined;
+      }
+
+      const existing = wsRef.current;
+      if (
+        existing &&
+        (existing.readyState === WebSocket.OPEN ||
+          existing.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
+
+      setWsStatus((prev) => (prev === 'reconnecting' ? 'reconnecting' : 'connecting'));
       const wsUrl = getWsUrl();
-      const ws = new WebSocket(wsUrl, [token]);
+      const usingSubprotocol = useSubprotocolRef.current;
+      let ws: WebSocket;
+      try {
+        ws = usingSubprotocol ? new WebSocket(wsUrl, [token]) : new WebSocket(wsUrl);
+      } catch {
+        if (usingSubprotocol) {
+          useSubprotocolRef.current = false;
+          try {
+            ws = new WebSocket(wsUrl);
+          } catch {
+            setWsStatus('error');
+            setErrorBanner('Unable to open live WebSocket connection.');
+            return;
+          }
+        } else {
+          setWsStatus('error');
+          setErrorBanner('Unable to open live WebSocket connection.');
+          return;
+        }
+      }
+
+      let openedBeforeClose = false;
       wsRef.current = ws;
+      wsAuthenticatedRef.current = false;
 
       ws.onopen = () => {
+        if (disposed || wsRef.current !== ws) {
+          ws.close();
+          return;
+        }
+        openedBeforeClose = true;
+        consecutiveHandshakeFailures = 0;
+        setWsStatus('connected');
         setErrorBanner(null);
+
+        if (!usingSubprotocol) {
+          ws.send(JSON.stringify({ type: 'auth', token } satisfies ClientMessage));
+        }
+        wsAuthenticatedRef.current = true;
+
         sendPingProbe();
-        if (activeRoomIdRef.current) {
+        ws.send(JSON.stringify({ type: 'lobby:subscribe' } satisfies ClientMessage));
+
+        const queuedRoomCmd = pendingRoomCmdRef.current;
+        if (queuedRoomCmd) {
+          pendingRoomCmdRef.current = null;
+          ws.send(JSON.stringify(queuedRoomCmd));
+        } else if (activeRoomIdRef.current) {
           // Rejoin active room seamlessly on reconnect
           ws.send(
             JSON.stringify({
               type: 'room:join',
               roomId: activeRoomIdRef.current,
-              heroClass: selectedClassRef.current,
+              heroClass: normalizeHeroClass(selectedClassRef.current),
             } satisfies ClientMessage)
-          );
-        } else {
-          ws.send(
-            JSON.stringify({ type: 'lobby:subscribe' } satisfies ClientMessage)
           );
         }
       };
@@ -255,6 +358,7 @@ export function App() {
             setOnlineCount(msg.onlineCount);
           }
         } else if (msg.type === 'room:joined') {
+          clearJoinProgress();
           activeRoomIdRef.current = msg.roomId;
           saveActiveRoomId(msg.roomId);
           activePlayerIdRef.current = msg.playerId;
@@ -311,7 +415,7 @@ export function App() {
               now - lastResyncRequestAtRef.current > 180
             ) {
               lastResyncRequestAtRef.current = now;
-              if (ws.readyState === WebSocket.OPEN) {
+              if (ws.readyState === WebSocket.OPEN && wsAuthenticatedRef.current) {
                 ws.send(JSON.stringify({ type: 'room:resync' } satisfies ClientMessage));
               }
             }
@@ -328,6 +432,7 @@ export function App() {
             return [...prev.slice(-39), msg.message];
           });
         } else if (msg.type === 'room:left') {
+          clearJoinProgress();
           activeRoomIdRef.current = null;
           saveActiveRoomId(null);
           activePlayerIdRef.current = '';
@@ -356,6 +461,7 @@ export function App() {
             })
             .catch(() => {});
         } else if (msg.type === 'error') {
+          clearJoinProgress();
           setErrorBanner(msg.message);
           if (
             msg.message.includes('was not found or has closed') &&
@@ -363,7 +469,7 @@ export function App() {
           ) {
             activeRoomIdRef.current = null;
             saveActiveRoomId(null);
-            if (ws.readyState === WebSocket.OPEN) {
+            if (ws.readyState === WebSocket.OPEN && wsAuthenticatedRef.current) {
               ws.send(JSON.stringify({ type: 'lobby:subscribe' } satisfies ClientMessage));
             }
           }
@@ -391,11 +497,82 @@ export function App() {
         }
       };
 
-      ws.onclose = () => {
-        if (!disposed) {
-          reconnectTimer = window.setTimeout(connect, 1500);
+      ws.onclose = (ev) => {
+        if (disposed) return;
+        if (wsRef.current === ws) {
+          wsRef.current = null;
+          wsAuthenticatedRef.current = false;
         }
+
+        if (ev.code === 4001) {
+          // Verify whether the server session expired (e.g. server restart) vs proxy subprotocol issue
+          fetch(getApiEndpoint('/api/auth/me'), {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+            .then((res) => {
+              if (disposed) return;
+              if (!res.ok) {
+                clearJoinProgress();
+                try {
+                  sessionStorage.removeItem(SESSION_TOKEN_KEY);
+                } catch {
+                  // ignore
+                }
+                activeRoomIdRef.current = null;
+                saveActiveRoomId(null);
+                setErrorBanner(null);
+                setSessionNotice('Your session expired. Please log in again.');
+                setWsStatus('disconnected');
+                setToken(null);
+                setUser(null);
+                setScreen('AUTH');
+                return;
+              }
+              if (useSubprotocolRef.current) {
+                useSubprotocolRef.current = false;
+              }
+              setWsStatus('reconnecting');
+              reconnectTimer = window.setTimeout(connect, 250);
+            })
+            .catch(() => {
+              if (disposed) return;
+              setWsStatus('reconnecting');
+              reconnectTimer = window.setTimeout(connect, 1500);
+            });
+          return;
+        }
+
+        if (ev.code === 4003) {
+          clearJoinProgress();
+          setWsStatus('error');
+          setErrorBanner('Live server connection blocked (origin policy).');
+          return;
+        }
+
+        if (!openedBeforeClose) {
+          if (usingSubprotocol) {
+            useSubprotocolRef.current = false;
+            setWsStatus('reconnecting');
+            reconnectTimer = window.setTimeout(connect, 150);
+            return;
+          }
+          consecutiveHandshakeFailures++;
+          if (consecutiveHandshakeFailures >= 2) {
+            setErrorBanner('Unable to reach live game server. Retrying connection...');
+          }
+          setWsStatus('reconnecting');
+          reconnectTimer = window.setTimeout(connect, 1500);
+          return;
+        }
+
+        setWsStatus('reconnecting');
+        reconnectTimer = window.setTimeout(connect, 800);
       };
+    };
+
+    forceReconnectRef.current = () => {
+      if (disposed) return;
+      connect();
     };
 
     connect();
@@ -410,8 +587,13 @@ export function App() {
 
     return () => {
       disposed = true;
+      forceReconnectRef.current = null;
       window.clearInterval(pingInterval);
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      if (reconnectTimer !== undefined) window.clearTimeout(reconnectTimer);
+      if (joinTimeoutRef.current !== null) {
+        window.clearTimeout(joinTimeoutRef.current);
+        joinTimeoutRef.current = null;
+      }
       if (inputFlushTimerRef.current !== null) {
         window.clearTimeout(inputFlushTimerRef.current);
         inputFlushTimerRef.current = null;
@@ -420,8 +602,9 @@ export function App() {
         wsRef.current.close();
         wsRef.current = null;
       }
+      wsAuthenticatedRef.current = false;
     };
-  }, [token, user?.id]);
+  }, [token, user?.id, applyIncomingSnapshot, clearJoinProgress]);
 
   const handleAuthenticated = (newToken: string, profile: UserProfile) => {
     try {
@@ -429,15 +612,19 @@ export function App() {
     } catch {
       // ignore
     }
+    useSubprotocolRef.current = true;
+    clearJoinProgress();
+    setErrorBanner(null);
+    setSessionNotice(null);
     setToken(newToken);
     setUser(profile);
-    setSelectedClass(profile.preferredClass || 'vanguard');
+    setSelectedClass(normalizeHeroClass(profile.preferredClass || profile.lockedClass));
     setScreen('LOBBY');
   };
 
   const handleLogout = () => {
     if (token) {
-      fetch('/api/auth/logout', {
+      fetch(getApiEndpoint('/api/auth/logout'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       }).catch(() => {});
@@ -447,16 +634,57 @@ export function App() {
     } catch {
       // ignore
     }
+    clearJoinProgress();
     if (wsRef.current) {
       wsRef.current.close();
       wsRef.current = null;
     }
+    wsAuthenticatedRef.current = false;
     activeRoomIdRef.current = null;
     saveActiveRoomId(null);
+    setErrorBanner(null);
+    setSessionNotice(null);
+    setWsStatus('disconnected');
     setToken(null);
     setUser(null);
     setScreen('AUTH');
   };
+
+  const dispatchRoomCommand = useCallback(
+    (msg: ClientMessage, label: string) => {
+      setErrorBanner(null);
+      setJoiningRoomLabel(label);
+      if (joinTimeoutRef.current !== null) {
+        window.clearTimeout(joinTimeoutRef.current);
+      }
+      joinTimeoutRef.current = window.setTimeout(() => {
+        joinTimeoutRef.current = null;
+        setJoiningRoomLabel((current) => {
+          if (current) {
+            setErrorBanner(`Connection timed out entering ${current}. Retrying live connection...`);
+            forceReconnectRef.current?.();
+          }
+          return null;
+        });
+      }, 8000);
+
+      const ws = wsRef.current;
+      if (
+        ws &&
+        ws.readyState === WebSocket.OPEN &&
+        wsAuthenticatedRef.current &&
+        ws.bufferedAmount <= CLIENT_WS_BACKPRESSURE_LIMIT_BYTES
+      ) {
+        pendingRoomCmdRef.current = null;
+        ws.send(JSON.stringify(msg));
+        return;
+      }
+
+      pendingRoomCmdRef.current = msg;
+      forceReconnectRef.current?.();
+    },
+    []
+  );
 
   const handleCreateRoom = useCallback(
     (opts: {
@@ -465,25 +693,32 @@ export function App() {
       seed?: number;
       heroClass: HeroClassId;
     }) => {
-      setErrorBanner(null);
-      sendWs({
-        type: 'room:create',
-        ...opts,
-      });
+      const safeClass = normalizeHeroClass(opts.heroClass);
+      dispatchRoomCommand(
+        {
+          type: 'room:create',
+          ...opts,
+          heroClass: safeClass,
+        },
+        'Party Lobby'
+      );
     },
-    [sendWs]
+    [dispatchRoomCommand]
   );
 
   const handleJoinRoom = useCallback(
     (roomId: string, heroClass: HeroClassId) => {
-      setErrorBanner(null);
-      sendWs({
-        type: 'room:join',
-        roomId,
-        heroClass,
-      });
+      const safeClass = normalizeHeroClass(heroClass);
+      dispatchRoomCommand(
+        {
+          type: 'room:join',
+          roomId,
+          heroClass: safeClass,
+        },
+        describeRoomLabel(roomId)
+      );
     },
-    [sendWs]
+    [dispatchRoomCommand]
   );
 
   const handleSendInput = useCallback(
@@ -555,8 +790,9 @@ export function App() {
 
   const handleChangeClass = useCallback(
     (heroClass: HeroClassId) => {
-      setSelectedClass(heroClass);
-      sendWs({ type: 'player:change_class', heroClass });
+      const safeClass = normalizeHeroClass(heroClass);
+      setSelectedClass(safeClass);
+      sendWs({ type: 'player:change_class', heroClass: safeClass });
     },
     [sendWs]
   );
@@ -603,15 +839,27 @@ export function App() {
 
   const handleLeaveRoom = useCallback(() => {
     setErrorBanner(null);
-    sendWs({ type: 'room:leave' });
-  }, [sendWs]);
+    clearJoinProgress();
+    if (!sendWs({ type: 'room:leave' })) {
+      activeRoomIdRef.current = null;
+      saveActiveRoomId(null);
+      setSnapshot(null);
+      setDungeonMap(null);
+      setScreen('LOBBY');
+    }
+  }, [clearJoinProgress, sendWs]);
 
   const handleDismissError = useCallback(() => {
     setErrorBanner(null);
   }, []);
 
   if (screen === 'AUTH' || !user) {
-    return <LoginScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <LoginScreen
+        onAuthenticated={handleAuthenticated}
+        sessionNotice={sessionNotice}
+      />
+    );
   }
 
   if (screen === 'PLAYING' && dungeonMap && snapshot) {
@@ -677,12 +925,14 @@ export function App() {
       onUserUpdated={setUser}
       rooms={rooms}
       onlineCount={onlineCount}
-      selectedClass={selectedClass}
+      selectedClass={normalizeHeroClass(selectedClass)}
       onSelectClass={setSelectedClass}
       onCreateRoom={handleCreateRoom}
       onJoinRoom={handleJoinRoom}
       onLogout={handleLogout}
       errorBanner={errorBanner}
+      wsStatus={wsStatus}
+      joiningRoomLabel={joiningRoomLabel}
     />
   );
 }

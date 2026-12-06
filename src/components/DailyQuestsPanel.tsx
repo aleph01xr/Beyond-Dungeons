@@ -7,6 +7,7 @@ import type {
   DailyQuestHydratedItem,
   UserProfile,
 } from '../shared/types.ts';
+import { PixelCornerRivets, PixelCrownCrest } from './PixelUiChrome.tsx';
 
 interface DailyQuestsPanelProps {
   user: UserProfile;
@@ -173,24 +174,26 @@ export const DailyQuestsPanel: React.FC<DailyQuestsPanelProps> = ({
     <section
       id="daily-quests-board"
       aria-labelledby="daily-quests-heading"
-      className="p-5 sm:p-6 bg-[#20202B] border border-[#2F2E3E] space-y-5"
+      className="pixel-banner-plaque relative p-5 sm:p-6 space-y-5"
     >
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#2C2B3B] pb-4">
+      <PixelCornerRivets size="md" />
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b-2 border-[#14131C] pb-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
+            <PixelCrownCrest size={20} />
             <h2
               id="daily-quests-heading"
-              className="font-display text-xl sm:text-2xl text-white"
+              className="font-display text-xl sm:text-2xl font-bold text-[#FCD34D] [text-shadow:2px_2px_0_#09080E]"
             >
               Daily Sanctuary Bounties
             </h2>
             {claimableCount > 0 && (
-              <span className="px-2 py-0.5 bg-[#1B2C24] border border-[#34D399] text-[#6EE7B7] font-mono text-[11px] font-semibold uppercase tracking-wide tabular-nums">
+              <span className="px-2 py-0.5 bg-[#15803D] border border-[#061D0F] text-[#DCFCE7] font-mono text-[11px] font-bold uppercase tracking-wide tabular-nums">
                 {claimableCount} Ready to Claim
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-[#9B99AB]">
+          <p className="text-xs sm:text-sm text-[#B4B2C4]">
             Progress persists across runs. Complete the Armory Bounty to unlock class gear.
           </p>
         </div>
@@ -209,7 +212,7 @@ export const DailyQuestsPanel: React.FC<DailyQuestsPanelProps> = ({
           <span aria-hidden="true">·</span>
           <span>
             Resets in{' '}
-            <strong className="text-[#D9AA52]">
+            <strong className="text-[#FCD34D]">
               {formatUtcCountdown(resetAtMs, nowMs)}
             </strong>
           </span>
@@ -257,24 +260,26 @@ export const DailyQuestsPanel: React.FC<DailyQuestsPanelProps> = ({
               ? 'text-[#6EE7B7]'
               : 'text-[#D9AA52]';
 
-          const cardBorder = isReady
-            ? 'border-[#34D399]'
+          const cardBorderColor = isReady
+            ? '#16A34A'
             : q.rewardsArmament && !q.claimed
-              ? 'border-[#D9AA52]'
-              : 'border-[#2E2D3E]';
+              ? '#D9AA52'
+              : undefined;
 
           return (
             <article
               key={q.questId}
-              className={`p-4 bg-[#181821] border ${cardBorder} flex flex-col justify-between gap-4`}
+              className="pixel-plaque relative p-4 flex flex-col justify-between gap-4"
+              style={cardBorderColor ? { borderColor: cardBorderColor } : undefined}
             >
+              <PixelCornerRivets size="sm" color={isReady ? '#4ADE80' : '#D9AA52'} />
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       {q.rewardsArmament && (
-                        <span className="px-1.5 py-0.5 bg-[#2A2217] border border-[#D9AA52] text-[#FCD34D] font-mono text-[10px] uppercase tracking-wider font-semibold">
-                          Armory Bounty
+                        <span className="font-mono text-[10px] uppercase tracking-wider font-bold text-[#FCD34D]">
+                          [Armory Bounty]
                         </span>
                       )}
                       <span
@@ -283,7 +288,7 @@ export const DailyQuestsPanel: React.FC<DailyQuestsPanelProps> = ({
                         {statusLabel}
                       </span>
                     </div>
-                    <h3 className="font-display text-base sm:text-lg text-white font-semibold">
+                    <h3 className="font-display text-base sm:text-lg text-white font-bold [text-shadow:1px_1px_0_#09080E]">
                       {q.title}
                     </h3>
                   </div>
@@ -293,18 +298,18 @@ export const DailyQuestsPanel: React.FC<DailyQuestsPanelProps> = ({
                   </span>
                 </div>
 
-                <p className="text-xs text-[#B5B3C6] leading-relaxed">
+                <p className="text-xs text-[#C7C5D8] leading-relaxed">
                   {q.description}
                 </p>
 
-                {/* Progress Bar */}
-                <div className="w-full h-2 bg-[#111118] border border-[#2B2A3A] overflow-hidden">
+                {/* Stepped Pixel Progress Bar */}
+                <div className="pixel-meter w-full h-3">
                   <div
-                    className={`h-full transition-all duration-300 ${
+                    className={`pixel-meter-fill ${
                       q.claimed
                         ? 'bg-[#4E4C63]'
                         : isReady
-                          ? 'bg-[#34D399]'
+                          ? 'bg-[#22C55E]'
                           : 'bg-[#D9AA52]'
                     }`}
                     style={{ width: `${pct}%` }}
