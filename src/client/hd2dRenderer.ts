@@ -37,6 +37,8 @@ export interface Hd2dBiomeAtmosphere {
   vignetteAlpha: number;
   gradeColor: string;
   gradeAlpha: number;
+  shadowTintColor: string;
+  shadowTintAlpha: number;
   bokehCore: string;
   bokehHalo: string;
   shadowColor: string;
@@ -46,120 +48,136 @@ export interface Hd2dBiomeAtmosphere {
 export function getHd2dBiomeAtmosphere(biome: BiomeId, isTavern: boolean): Hd2dBiomeAtmosphere {
   if (isTavern) {
     return {
-      rayColor: 'rgba(255, 206, 128, 1)',
-      raySecondaryColor: 'rgba(245, 158, 11, 1)',
-      rayAlpha: 0.14,
+      rayColor: 'rgba(255, 206, 134, 1)',
+      raySecondaryColor: 'rgba(245, 165, 68, 1)',
+      rayAlpha: 0.115,
       bloomColor: '#FDE68A',
-      bloomAlpha: 0.34,
-      vignetteColor: '#0E0806',
+      bloomAlpha: 0.19,
+      vignetteColor: '#120A07',
       vignetteAlpha: 0.34,
-      gradeColor: 'rgba(245, 165, 72, 1)',
+      gradeColor: 'rgba(245, 174, 92, 1)',
       gradeAlpha: 0.045,
-      bokehCore: 'rgba(255, 232, 163, 0.85)',
-      bokehHalo: 'rgba(245, 158, 11, 0.24)',
-      shadowColor: 'rgba(18, 10, 6, 0.36)',
-      tiltStrength: 0.62,
+      shadowTintColor: 'rgba(22, 12, 8, 1)',
+      shadowTintAlpha: 0.06,
+      bokehCore: 'rgba(255, 232, 170, 0.58)',
+      bokehHalo: 'rgba(245, 168, 56, 0.14)',
+      shadowColor: 'rgba(20, 11, 7, 0.34)',
+      tiltStrength: 0.56,
     };
   }
 
   switch (biome) {
     case 'overworld':
+      // Golden-hour pastoral daylight: warm sunlit top-left wash, soft olive-teal ground shadows,
+      // delicate diorama edge framing (never darkening the screen like a cave)
       return {
-        rayColor: 'rgba(255, 244, 184, 1)',
-        raySecondaryColor: 'rgba(167, 243, 208, 1)',
-        rayAlpha: 0.17,
-        bloomColor: '#FEF9C3',
-        bloomAlpha: 0.30,
-        vignetteColor: '#09140E',
-        vignetteAlpha: 0.24,
-        gradeColor: 'rgba(253, 224, 130, 1)',
-        gradeAlpha: 0.045,
-        bokehCore: 'rgba(254, 249, 195, 0.86)',
-        bokehHalo: 'rgba(134, 239, 172, 0.26)',
-        shadowColor: 'rgba(10, 26, 16, 0.34)',
-        tiltStrength: 0.68,
+        rayColor: 'rgba(255, 240, 194, 1)',
+        raySecondaryColor: 'rgba(224, 242, 204, 1)',
+        rayAlpha: 0.118,
+        bloomColor: '#FDF3C7',
+        bloomAlpha: 0.11,
+        vignetteColor: '#131F17',
+        vignetteAlpha: 0.16,
+        gradeColor: 'rgba(255, 232, 176, 1)',
+        gradeAlpha: 0.06,
+        shadowTintColor: 'rgba(24, 42, 48, 1)',
+        shadowTintAlpha: 0.045,
+        bokehCore: 'rgba(255, 246, 205, 0.46)',
+        bokehHalo: 'rgba(218, 236, 174, 0.12)',
+        shadowColor: 'rgba(18, 32, 20, 0.28)',
+        tiltStrength: 0.54,
       };
     case 'catacombs':
       return {
         rayColor: 'rgba(147, 197, 253, 1)',
         raySecondaryColor: 'rgba(196, 181, 253, 1)',
-        rayAlpha: 0.12,
+        rayAlpha: 0.11,
         bloomColor: '#BAE6FD',
-        bloomAlpha: 0.33,
-        vignetteColor: '#060812',
-        vignetteAlpha: 0.38,
+        bloomAlpha: 0.18,
+        vignetteColor: '#070A14',
+        vignetteAlpha: 0.36,
         gradeColor: 'rgba(56, 189, 248, 1)',
         gradeAlpha: 0.035,
-        bokehCore: 'rgba(186, 230, 253, 0.82)',
-        bokehHalo: 'rgba(56, 189, 248, 0.22)',
-        shadowColor: 'rgba(6, 8, 18, 0.40)',
-        tiltStrength: 0.64,
+        shadowTintColor: 'rgba(10, 14, 30, 1)',
+        shadowTintAlpha: 0.06,
+        bokehCore: 'rgba(186, 230, 253, 0.56)',
+        bokehHalo: 'rgba(56, 189, 248, 0.14)',
+        shadowColor: 'rgba(6, 8, 18, 0.38)',
+        tiltStrength: 0.56,
       };
     case 'ember':
       return {
         rayColor: 'rgba(253, 186, 116, 1)',
         raySecondaryColor: 'rgba(248, 113, 113, 1)',
-        rayAlpha: 0.14,
+        rayAlpha: 0.12,
         bloomColor: '#FED7AA',
-        bloomAlpha: 0.36,
-        vignetteColor: '#160705',
-        vignetteAlpha: 0.36,
+        bloomAlpha: 0.2,
+        vignetteColor: '#180806',
+        vignetteAlpha: 0.35,
         gradeColor: 'rgba(249, 115, 22, 1)',
         gradeAlpha: 0.045,
-        bokehCore: 'rgba(254, 215, 170, 0.88)',
-        bokehHalo: 'rgba(239, 68, 68, 0.26)',
-        shadowColor: 'rgba(22, 8, 5, 0.40)',
-        tiltStrength: 0.65,
+        shadowTintColor: 'rgba(28, 10, 8, 1)',
+        shadowTintAlpha: 0.055,
+        bokehCore: 'rgba(254, 215, 170, 0.6)',
+        bokehHalo: 'rgba(239, 68, 68, 0.16)',
+        shadowColor: 'rgba(22, 8, 5, 0.38)',
+        tiltStrength: 0.56,
       };
     case 'void':
       return {
         rayColor: 'rgba(216, 180, 254, 1)',
         raySecondaryColor: 'rgba(244, 114, 182, 1)',
-        rayAlpha: 0.13,
+        rayAlpha: 0.115,
         bloomColor: '#E9D5FF',
-        bloomAlpha: 0.35,
-        vignetteColor: '#090414',
-        vignetteAlpha: 0.40,
+        bloomAlpha: 0.19,
+        vignetteColor: '#0A0516',
+        vignetteAlpha: 0.38,
         gradeColor: 'rgba(168, 85, 247, 1)',
         gradeAlpha: 0.04,
-        bokehCore: 'rgba(243, 232, 255, 0.84)',
-        bokehHalo: 'rgba(192, 132, 252, 0.24)',
-        shadowColor: 'rgba(8, 4, 18, 0.42)',
-        tiltStrength: 0.66,
+        shadowTintColor: 'rgba(14, 6, 26, 1)',
+        shadowTintAlpha: 0.06,
+        bokehCore: 'rgba(243, 232, 255, 0.56)',
+        bokehHalo: 'rgba(192, 132, 252, 0.15)',
+        shadowColor: 'rgba(8, 4, 18, 0.40)',
+        tiltStrength: 0.56,
       };
     case 'astral':
     case 'hymns':
     case 'nave':
       return {
-        rayColor: 'rgba(254, 240, 138, 1)',
-        raySecondaryColor: 'rgba(125, 211, 252, 1)',
-        rayAlpha: 0.15,
+        rayColor: 'rgba(254, 240, 148, 1)',
+        raySecondaryColor: 'rgba(147, 213, 250, 1)',
+        rayAlpha: 0.12,
         bloomColor: '#FEF08A',
-        bloomAlpha: 0.34,
-        vignetteColor: '#070A16',
-        vignetteAlpha: 0.33,
+        bloomAlpha: 0.18,
+        vignetteColor: '#080C18',
+        vignetteAlpha: 0.32,
         gradeColor: 'rgba(250, 204, 21, 1)',
         gradeAlpha: 0.04,
-        bokehCore: 'rgba(254, 249, 195, 0.86)',
-        bokehHalo: 'rgba(125, 211, 252, 0.24)',
-        shadowColor: 'rgba(7, 10, 22, 0.38)',
-        tiltStrength: 0.65,
+        shadowTintColor: 'rgba(10, 14, 28, 1)',
+        shadowTintAlpha: 0.05,
+        bokehCore: 'rgba(254, 249, 195, 0.58)',
+        bokehHalo: 'rgba(125, 211, 252, 0.15)',
+        shadowColor: 'rgba(7, 10, 22, 0.36)',
+        tiltStrength: 0.56,
       };
     default:
       return {
         rayColor: 'rgba(253, 224, 145, 1)',
         raySecondaryColor: 'rgba(196, 181, 253, 1)',
-        rayAlpha: 0.12,
+        rayAlpha: 0.11,
         bloomColor: '#FDE68A',
-        bloomAlpha: 0.32,
-        vignetteColor: '#08070F',
-        vignetteAlpha: 0.35,
+        bloomAlpha: 0.17,
+        vignetteColor: '#0A0912',
+        vignetteAlpha: 0.32,
         gradeColor: 'rgba(217, 170, 82, 1)',
         gradeAlpha: 0.035,
-        bokehCore: 'rgba(254, 243, 199, 0.82)',
-        bokehHalo: 'rgba(217, 170, 82, 0.22)',
-        shadowColor: 'rgba(8, 7, 15, 0.38)',
-        tiltStrength: 0.64,
+        shadowTintColor: 'rgba(12, 10, 20, 1)',
+        shadowTintAlpha: 0.05,
+        bokehCore: 'rgba(254, 243, 199, 0.54)',
+        bokehHalo: 'rgba(217, 170, 82, 0.14)',
+        shadowColor: 'rgba(8, 7, 15, 0.36)',
+        tiltStrength: 0.55,
       };
   }
 }
@@ -172,7 +190,7 @@ export interface Hd2dShadowCaster {
 }
 
 /**
- * Draws angled 2.5D diorama cast shadows in world space along a crisp top-left directional light vector.
+ * Draws angled 2.5D diorama cast shadows in world space along the shared top-left key light vector.
  */
 export function drawHd2dDirectionalCastShadow(
   ctx: CanvasRenderingContext2D,
@@ -207,7 +225,7 @@ export function drawHd2dWorldGlowPool(
   radius: number,
   innerColor: string,
   outerColor: string,
-  alpha = 0.22
+  alpha = 0.18
 ): void {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -231,18 +249,18 @@ interface BokehMoteSeed {
   parallax: number;
 }
 
-const BOKEH_MOTE_SEEDS: BokehMoteSeed[] = Array.from({ length: 28 }, (_, i) => {
+const BOKEH_MOTE_SEEDS: BokehMoteSeed[] = Array.from({ length: 16 }, (_, i) => {
   const h1 = ((i * 2654435761) >>> 0) / 4294967296;
   const h2 = (((i + 17) * 2246822519) >>> 0) / 4294967296;
   const h3 = (((i + 41) * 3266489917) >>> 0) / 4294967296;
   return {
     xFrac: h1,
     yFrac: h2,
-    speedX: 7 + h3 * 13,
-    speedY: -5 - h1 * 9,
-    size: 2.4 + h2 * 4.2,
+    speedX: 4 + h3 * 7,
+    speedY: -2.5 - h1 * 4.5,
+    size: 1.5 + h2 * 1.9,
     phase: h3 * Math.PI * 2,
-    parallax: 1.12 + h1 * 0.28,
+    parallax: 1.06 + h1 * 0.18,
   };
 });
 
@@ -267,21 +285,25 @@ export interface Hd2dCompositeParams {
 }
 
 /**
- * Reusable high-res optical post-processing pipeline giving 1:1 pixel art authentic HD-2D
- * miniature diorama depth:
- * 1) Tilt-Shift top & bottom shallow depth-of-field (center focal gameplay zone stays 100% crisp)
- * 2) Soft HDR-style bloom glow around torches, spells, aura, shrines & sunlit highlights
- * 3) Biome-tuned diagonal volumetric god rays / light shafts
- * 4) Parallax-drifting out-of-focus foreground dust/firefly bokeh motes
- * 5) Subtle warm/cool atmospheric grading & cinematic diorama vignette
+ * Reusable high-res optical post-processing pipeline giving 1:1 pixel art cohesive HD-2D
+ * miniature diorama depth without expensive per-frame CSS blur filters:
+ * 1) Fast bilinear mip-chain Tilt-Shift DOF (extreme top/bottom soften subtly; center stays 100% crisp)
+ * 2) Soft mip-chain atmospheric bloom glow (controlled luminance so sand/terrain never blow out)
+ * 3) Feathered multi-stop diagonal volumetric sunlight / hearth shafts (zero hard polygon edges)
+ * 4) Subtle drifting atmospheric pollen / dust motes
+ * 5) Harmonized top-left warm daylight / cool lower-right shadow grading + gentle perimeter vignette
  */
 export class Hd2dCompositor {
-  private tiltCanvas: HTMLCanvasElement | null = null;
+  private tiltDownCanvas: HTMLCanvasElement | null = null;
+  private tiltBlurCanvas: HTMLCanvasElement | null = null;
   private tiltCompCanvas: HTMLCanvasElement | null = null;
-  private bloomExtractCanvas: HTMLCanvasElement | null = null;
-  private bloomBlurCanvas: HTMLCanvasElement | null = null;
+  private bloomMip1Canvas: HTMLCanvasElement | null = null;
+  private bloomMip2Canvas: HTMLCanvasElement | null = null;
+  private bloomMip3Canvas: HTMLCanvasElement | null = null;
   private vignetteCanvas: HTMLCanvasElement | null = null;
   private vignetteKey = '';
+  private shaftSprite: HTMLCanvasElement | null = null;
+  private shaftSpriteKey = '';
 
   private ensureCanvas(
     existing: HTMLCanvasElement | null,
@@ -321,19 +343,31 @@ export class Hd2dCompositor {
 
     const atmo = getHd2dBiomeAtmosphere(biome, isTavern);
 
-    // 1. Tilt-Shift Depth of Field (blurs extreme top ~18% & bottom ~16%, center remains pure razor-sharp pixel art)
-    this.renderTiltShiftPass(mainCtx, worldBuf, bufW, bufH, destX, destY, destW, destH, cw, ch, atmo.tiltStrength);
+    // 1. Fast Mip-Chain Tilt-Shift Depth of Field (leaves center ~70% razor-sharp)
+    this.renderTiltShiftPass(
+      mainCtx,
+      worldBuf,
+      bufW,
+      bufH,
+      destX,
+      destY,
+      destW,
+      destH,
+      cw,
+      ch,
+      atmo.tiltStrength
+    );
 
-    // 2. Soft Emissive Bloom Pass (torches, projectiles, aura, shrines, crystals glow over surrounding pixels)
+    // 2. Soft Mip-Chain Atmospheric Bloom (gentle glow without oversaturating terrain)
     this.renderBloomPass(mainCtx, worldBuf, bufW, bufH, destX, destY, destW, destH, atmo.bloomAlpha);
 
-    // 3. Volumetric Diagonal God Rays / Hearth & Sanctuary Light Shafts
+    // 3. Soft Feathered Volumetric Sunbeams / Sanctuary Light Shafts
     this.renderLightShafts(mainCtx, cw, ch, camX, zoom, now, atmo);
 
-    // 4. Foreground Parallax Atmospheric Dust / Firefly Bokeh Motes
+    // 4. Delicate Atmospheric Pollen / Dust Motes
     this.renderForegroundBokeh(mainCtx, cw, ch, camX, camY, zoom, now, atmo);
 
-    // 5. Biome Atmospheric Color Wash + Diorama Vignette Frame
+    // 5. Cohesive Warm-Key / Cool-Shadow Atmospheric Grading + Gentle Perimeter Vignette
     this.renderGradeAndVignette(mainCtx, cw, ch, biome, isTavern, atmo);
   }
 
@@ -350,59 +384,67 @@ export class Hd2dCompositor {
     ch: number,
     strength: number
   ): void {
-    const scaleW = Math.max(64, Math.round(cw * 0.5));
-    const scaleH = Math.max(64, Math.round(ch * 0.5));
-    const blurCanvas = this.ensureCanvas(this.tiltCanvas, scaleW, scaleH);
-    const compCanvas = this.ensureCanvas(this.tiltCompCanvas, scaleW, scaleH);
-    if (!blurCanvas || !compCanvas) return;
-    this.tiltCanvas = blurCanvas;
+    // Two-stage bilinear mip downsample (0.28x -> 0.14x -> 0.35x) gives smooth bokeh-like optical blur
+    // without expensive CPU ctx.filter blur() calls on mobile devices.
+    const compW = Math.max(64, Math.round(cw * 0.35));
+    const compH = Math.max(64, Math.round(ch * 0.35));
+    const mip1W = Math.max(48, Math.round(compW * 0.6));
+    const mip1H = Math.max(48, Math.round(compH * 0.6));
+    const mip2W = Math.max(32, Math.round(compW * 0.35));
+    const mip2H = Math.max(32, Math.round(compH * 0.35));
+
+    const downCanvas = this.ensureCanvas(this.tiltDownCanvas, mip1W, mip1H);
+    const blurCanvas = this.ensureCanvas(this.tiltBlurCanvas, mip2W, mip2H);
+    const compCanvas = this.ensureCanvas(this.tiltCompCanvas, compW, compH);
+    if (!downCanvas || !blurCanvas || !compCanvas) return;
+    this.tiltDownCanvas = downCanvas;
+    this.tiltBlurCanvas = blurCanvas;
     this.tiltCompCanvas = compCanvas;
 
+    const dCtx = downCanvas.getContext('2d');
     const bCtx = blurCanvas.getContext('2d');
     const cCtx = compCanvas.getContext('2d');
-    if (!bCtx || !cCtx) return;
+    if (!dCtx || !bCtx || !cCtx) return;
 
-    const sxDestX = (destX / cw) * scaleW;
-    const sxDestY = (destY / ch) * scaleH;
-    const sxDestW = (destW / cw) * scaleW;
-    const sxDestH = (destH / ch) * scaleH;
+    const sxDestX = (destX / cw) * mip1W;
+    const sxDestY = (destY / ch) * mip1H;
+    const sxDestW = (destW / cw) * mip1W;
+    const sxDestH = (destH / ch) * mip1H;
 
-    bCtx.save();
+    dCtx.setTransform(1, 0, 0, 1, 0, 0);
+    dCtx.clearRect(0, 0, mip1W, mip1H);
+    dCtx.imageSmoothingEnabled = true;
+    dCtx.drawImage(worldBuf, 0, 0, bufW, bufH, sxDestX, sxDestY, sxDestW, sxDestH);
+
     bCtx.setTransform(1, 0, 0, 1, 0, 0);
-    bCtx.clearRect(0, 0, scaleW, scaleH);
+    bCtx.clearRect(0, 0, mip2W, mip2H);
     bCtx.imageSmoothingEnabled = true;
-    if ('filter' in bCtx) {
-      bCtx.filter = 'blur(3.2px)';
-    }
-    bCtx.drawImage(worldBuf, 0, 0, bufW, bufH, sxDestX, sxDestY, sxDestW, sxDestH);
-    if ('filter' in bCtx) {
-      bCtx.filter = 'none';
-    }
-    bCtx.restore();
+    bCtx.drawImage(downCanvas, 0, 0, mip1W, mip1H, 0, 0, mip2W, mip2H);
 
     cCtx.save();
     cCtx.setTransform(1, 0, 0, 1, 0, 0);
-    cCtx.clearRect(0, 0, scaleW, scaleH);
+    cCtx.clearRect(0, 0, compW, compH);
     cCtx.globalCompositeOperation = 'source-over';
-    cCtx.drawImage(blurCanvas, 0, 0);
+    cCtx.imageSmoothingEnabled = true;
+    cCtx.drawImage(blurCanvas, 0, 0, mip2W, mip2H, 0, 0, compW, compH);
 
-    // Carve out the wide crystal-clear middle gameplay focal band (22%..78% height)
+    // Preserve a wide, crystal-clear middle gameplay focal band (15%..85% height)
     cCtx.globalCompositeOperation = 'destination-out';
-    const maskGrad = cCtx.createLinearGradient(0, 0, 0, scaleH);
-    maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0.08)');
-    maskGrad.addColorStop(0.16, 'rgba(0, 0, 0, 0.72)');
-    maskGrad.addColorStop(0.24, 'rgba(0, 0, 0, 1)');
-    maskGrad.addColorStop(0.76, 'rgba(0, 0, 0, 1)');
-    maskGrad.addColorStop(0.86, 'rgba(0, 0, 0, 0.68)');
-    maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0.05)');
+    const maskGrad = cCtx.createLinearGradient(0, 0, 0, compH);
+    maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0.25)');
+    maskGrad.addColorStop(0.12, 'rgba(0, 0, 0, 0.85)');
+    maskGrad.addColorStop(0.20, 'rgba(0, 0, 0, 1)');
+    maskGrad.addColorStop(0.80, 'rgba(0, 0, 0, 1)');
+    maskGrad.addColorStop(0.89, 'rgba(0, 0, 0, 0.82)');
+    maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
     cCtx.fillStyle = maskGrad;
-    cCtx.fillRect(0, 0, scaleW, scaleH);
+    cCtx.fillRect(0, 0, compW, compH);
     cCtx.restore();
 
     mainCtx.save();
     mainCtx.imageSmoothingEnabled = true;
     mainCtx.globalAlpha = strength;
-    mainCtx.drawImage(compCanvas, 0, 0, scaleW, scaleH, 0, 0, cw, ch);
+    mainCtx.drawImage(compCanvas, 0, 0, compW, compH, 0, 0, cw, ch);
     mainCtx.restore();
   }
 
@@ -417,52 +459,88 @@ export class Hd2dCompositor {
     destH: number,
     bloomAlpha: number
   ): void {
-    const bw = Math.max(48, Math.round(bufW * 0.35));
-    const bh = Math.max(48, Math.round(bufH * 0.35));
-    const extract = this.ensureCanvas(this.bloomExtractCanvas, bw, bh);
-    const blurred = this.ensureCanvas(this.bloomBlurCanvas, bw, bh);
-    if (!extract || !blurred) return;
-    this.bloomExtractCanvas = extract;
-    this.bloomBlurCanvas = blurred;
+    // Fast 3-tier bilinear mip chain (no ctx.filter) keeps sand & stone natural while
+    // wrapping emissive torches, shrines, spells, and sunlit rims in subtle atmospheric air-glow.
+    const w1 = Math.max(48, Math.round(bufW * 0.25));
+    const h1 = Math.max(48, Math.round(bufH * 0.25));
+    const w2 = Math.max(24, Math.round(bufW * 0.125));
+    const h2 = Math.max(24, Math.round(bufH * 0.125));
+    const w3 = Math.max(12, Math.round(bufW * 0.0625));
+    const h3 = Math.max(12, Math.round(bufH * 0.0625));
 
-    const eCtx = extract.getContext('2d');
-    const blCtx = blurred.getContext('2d');
-    if (!eCtx || !blCtx) return;
+    const m1 = this.ensureCanvas(this.bloomMip1Canvas, w1, h1);
+    const m2 = this.ensureCanvas(this.bloomMip2Canvas, w2, h2);
+    const m3 = this.ensureCanvas(this.bloomMip3Canvas, w3, h3);
+    if (!m1 || !m2 || !m3) return;
+    this.bloomMip1Canvas = m1;
+    this.bloomMip2Canvas = m2;
+    this.bloomMip3Canvas = m3;
 
-    // Emphasize bright specular/emissive pixels cleanly via hardware contrast + brightness filter
-    eCtx.save();
-    eCtx.setTransform(1, 0, 0, 1, 0, 0);
-    eCtx.clearRect(0, 0, bw, bh);
-    eCtx.imageSmoothingEnabled = true;
-    if ('filter' in eCtx) {
-      eCtx.filter = 'brightness(0.82) contrast(2.3) saturate(1.25)';
-    }
-    eCtx.drawImage(worldBuf, 0, 0, bufW, bufH, 0, 0, bw, bh);
-    if ('filter' in eCtx) {
-      eCtx.filter = 'none';
-    }
-    eCtx.restore();
+    const c1 = m1.getContext('2d');
+    const c2 = m2.getContext('2d');
+    const c3 = m3.getContext('2d');
+    if (!c1 || !c2 || !c3) return;
 
-    // Multi-radius soft bloom diffusion
-    blCtx.save();
-    blCtx.setTransform(1, 0, 0, 1, 0, 0);
-    blCtx.clearRect(0, 0, bw, bh);
-    blCtx.imageSmoothingEnabled = true;
-    if ('filter' in blCtx) {
-      blCtx.filter = 'blur(7px)';
-    }
-    blCtx.drawImage(extract, 0, 0);
-    if ('filter' in blCtx) {
-      blCtx.filter = 'none';
-    }
-    blCtx.restore();
+    c1.setTransform(1, 0, 0, 1, 0, 0);
+    c1.clearRect(0, 0, w1, h1);
+    c1.imageSmoothingEnabled = true;
+    c1.drawImage(worldBuf, 0, 0, bufW, bufH, 0, 0, w1, h1);
+
+    c2.setTransform(1, 0, 0, 1, 0, 0);
+    c2.clearRect(0, 0, w2, h2);
+    c2.imageSmoothingEnabled = true;
+    c2.drawImage(m1, 0, 0, w1, h1, 0, 0, w2, h2);
+
+    c3.setTransform(1, 0, 0, 1, 0, 0);
+    c3.clearRect(0, 0, w3, h3);
+    c3.imageSmoothingEnabled = true;
+    c3.drawImage(m2, 0, 0, w2, h2, 0, 0, w3, h3);
 
     mainCtx.save();
     mainCtx.imageSmoothingEnabled = true;
-    mainCtx.globalCompositeOperation = 'lighter';
+    mainCtx.globalCompositeOperation = 'screen';
     mainCtx.globalAlpha = bloomAlpha;
-    mainCtx.drawImage(blurred, 0, 0, bw, bh, destX, destY, destW, destH);
+    mainCtx.drawImage(m3, 0, 0, w3, h3, destX, destY, destW, destH);
     mainCtx.restore();
+  }
+
+  private ensureShaftSprite(primary: string, secondary: string): HTMLCanvasElement | null {
+    const key = `${primary}|${secondary}`;
+    if (this.shaftSprite && this.shaftSpriteKey === key) return this.shaftSprite;
+    const w = 96;
+    const h = 96;
+    const c = this.ensureCanvas(this.shaftSprite, w, h);
+    if (!c) return null;
+    const sCtx = c.getContext('2d');
+    if (!sCtx) return null;
+
+    sCtx.setTransform(1, 0, 0, 1, 0, 0);
+    sCtx.clearRect(0, 0, w, h);
+
+    // Smooth horizontal Gaussian-like cross profile (zero sharp polygon edges)
+    const horiz = sCtx.createLinearGradient(0, 0, w, 0);
+    horiz.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    horiz.addColorStop(0.22, this.withAlpha(secondary, 0.28));
+    horiz.addColorStop(0.5, this.withAlpha(primary, 0.92));
+    horiz.addColorStop(0.78, this.withAlpha(secondary, 0.28));
+    horiz.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sCtx.fillStyle = horiz;
+    sCtx.fillRect(0, 0, w, h);
+
+    // Vertical atmospheric dissipation from top canopy down toward ground
+    sCtx.globalCompositeOperation = 'destination-in';
+    const vert = sCtx.createLinearGradient(0, 0, 0, h);
+    vert.addColorStop(0, 'rgba(0, 0, 0, 0.95)');
+    vert.addColorStop(0.45, 'rgba(0, 0, 0, 0.58)');
+    vert.addColorStop(0.82, 'rgba(0, 0, 0, 0.16)');
+    vert.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sCtx.fillStyle = vert;
+    sCtx.fillRect(0, 0, w, h);
+    sCtx.globalCompositeOperation = 'source-over';
+
+    this.shaftSprite = c;
+    this.shaftSpriteKey = key;
+    return c;
   }
 
   private renderLightShafts(
@@ -474,31 +552,42 @@ export class Hd2dCompositor {
     now: number,
     atmo: Hd2dBiomeAtmosphere
   ): void {
+    const sprite = this.ensureShaftSprite(atmo.rayColor, atmo.raySecondaryColor);
+
     mainCtx.save();
     mainCtx.globalCompositeOperation = 'screen';
 
-    const shaftCount = 4;
-    const parallaxOffset = ((camX * zoom * 0.14) % (cw * 0.45) + cw * 0.45) % (cw * 0.45);
+    const shaftCount = 3;
+    const parallaxOffset = ((camX * zoom * 0.1) % (cw * 0.5) + cw * 0.5) % (cw * 0.5);
+    const tiltRad = 0.42; // Matches top-left -> bottom-right global sunlight vector
+
     for (let i = 0; i < shaftCount; i++) {
-      const pulse = 0.72 + 0.28 * Math.sin(now * 0.0008 + i * 1.65);
-      const baseX = -cw * 0.18 + i * (cw * 0.34) - parallaxOffset * 0.35;
-      const topW = cw * (0.09 + (i % 2) * 0.045);
-      const skewX = ch * 0.44;
-      const beamAlpha = atmo.rayAlpha * pulse * (i % 2 === 0 ? 1 : 0.72);
+      const pulse = 0.78 + 0.22 * Math.sin(now * 0.00055 + i * 2.1);
+      const baseX = -cw * 0.05 + i * (cw * 0.38) - parallaxOffset * 0.28;
+      const beamW = cw * (0.18 + (i % 2) * 0.06);
+      const beamAlpha = atmo.rayAlpha * pulse * (i === 1 ? 0.78 : 1);
 
-      const g = mainCtx.createLinearGradient(baseX, 0, baseX + skewX * 0.7, ch * 0.88);
-      g.addColorStop(0, this.withAlpha(i % 2 === 0 ? atmo.rayColor : atmo.raySecondaryColor, beamAlpha));
-      g.addColorStop(0.55, this.withAlpha(atmo.rayColor, beamAlpha * 0.48));
-      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      mainCtx.fillStyle = g;
-      mainCtx.beginPath();
-      mainCtx.moveTo(baseX, -8);
-      mainCtx.lineTo(baseX + topW, -8);
-      mainCtx.lineTo(baseX + topW + skewX, ch + 8);
-      mainCtx.lineTo(baseX + skewX * 0.78, ch + 8);
-      mainCtx.closePath();
-      mainCtx.fill();
+      if (sprite && typeof mainCtx.drawImage === 'function') {
+        mainCtx.save();
+        mainCtx.translate(baseX + beamW * 0.5, -24);
+        mainCtx.transform(1, 0, tiltRad, 1, 0, 0);
+        mainCtx.globalAlpha = beamAlpha;
+        mainCtx.drawImage(sprite, -beamW * 0.5, 0, beamW, ch * 0.96);
+        mainCtx.restore();
+      } else {
+        // Fallback path for minimal headless mock contexts
+        const g = mainCtx.createLinearGradient(baseX, 0, baseX + cw * 0.25, ch * 0.85);
+        g.addColorStop(0, this.withAlpha(atmo.rayColor, beamAlpha));
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        mainCtx.fillStyle = g;
+        mainCtx.beginPath();
+        mainCtx.moveTo(baseX, -8);
+        mainCtx.lineTo(baseX + beamW, -8);
+        mainCtx.lineTo(baseX + beamW + ch * tiltRad, ch + 8);
+        mainCtx.lineTo(baseX + ch * tiltRad, ch + 8);
+        mainCtx.closePath();
+        mainCtx.fill();
+      }
     }
 
     mainCtx.restore();
@@ -516,26 +605,31 @@ export class Hd2dCompositor {
   ): void {
     const tSec = now * 0.001;
     mainCtx.save();
-    mainCtx.globalCompositeOperation = 'lighter';
+    mainCtx.globalCompositeOperation = 'screen';
 
     for (let i = 0; i < BOKEH_MOTE_SEEDS.length; i++) {
       const m = BOKEH_MOTE_SEEDS[i];
-      const rawX = m.xFrac * cw + tSec * m.speedX - camX * zoom * 0.22 * m.parallax;
-      const rawY = m.yFrac * ch + tSec * m.speedY - camY * zoom * 0.22 * m.parallax + Math.sin(tSec * 1.4 + m.phase) * 14;
+      const rawX = m.xFrac * cw + tSec * m.speedX - camX * zoom * 0.16 * m.parallax;
+      const rawY =
+        m.yFrac * ch +
+        tSec * m.speedY -
+        camY * zoom * 0.16 * m.parallax +
+        Math.sin(tSec * 1.1 + m.phase) * 10;
       const sx = ((rawX % cw) + cw) % cw;
       const sy = ((rawY % ch) + ch) % ch;
-      const twinkle = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + m.phase));
+      const twinkle = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(tSec * 1.6 + m.phase));
 
-      mainCtx.globalAlpha = twinkle * 0.55;
+      // Subtle soft halo + tiny warm pollen core (never giant soap bubbles)
+      mainCtx.globalAlpha = twinkle * 0.42;
       mainCtx.fillStyle = atmo.bokehHalo;
       mainCtx.beginPath();
-      mainCtx.arc(sx, sy, m.size * 1.9, 0, Math.PI * 2);
+      mainCtx.arc(sx, sy, m.size * 1.75, 0, Math.PI * 2);
       mainCtx.fill();
 
-      mainCtx.globalAlpha = twinkle * 0.72;
+      mainCtx.globalAlpha = twinkle * 0.56;
       mainCtx.fillStyle = atmo.bokehCore;
       mainCtx.beginPath();
-      mainCtx.arc(sx, sy, m.size * 0.65, 0, Math.PI * 2);
+      mainCtx.arc(sx, sy, m.size * 0.58, 0, Math.PI * 2);
       mainCtx.fill();
     }
 
@@ -550,19 +644,28 @@ export class Hd2dCompositor {
     isTavern: boolean,
     atmo: Hd2dBiomeAtmosphere
   ): void {
-    // Warm/cool directional daylight or hearthwash top-left tint
+    // 1. Cohesive top-left warm sunlight wash & subtle cool lower-right atmospheric depth
     mainCtx.save();
     mainCtx.globalCompositeOperation = 'screen';
-    const wash = mainCtx.createLinearGradient(0, 0, cw, ch);
-    wash.addColorStop(0, this.withAlpha(atmo.gradeColor, atmo.gradeAlpha));
-    wash.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
-    wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    mainCtx.fillStyle = wash;
+    const warmWash = mainCtx.createLinearGradient(0, 0, cw * 0.85, ch * 0.85);
+    warmWash.addColorStop(0, this.withAlpha(atmo.gradeColor, atmo.gradeAlpha));
+    warmWash.addColorStop(0.58, 'rgba(0, 0, 0, 0)');
+    warmWash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    mainCtx.fillStyle = warmWash;
     mainCtx.fillRect(0, 0, cw, ch);
     mainCtx.restore();
 
-    // Cached perimeter optical vignette
-    const key = `${cw}x${ch}:${isTavern ? 'tavern' : biome}`;
+    mainCtx.save();
+    mainCtx.globalCompositeOperation = 'multiply';
+    const coolShade = mainCtx.createLinearGradient(cw * 0.35, ch * 0.35, cw, ch);
+    coolShade.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    coolShade.addColorStop(1, this.blendTowardWhite(atmo.shadowTintColor, 1 - atmo.shadowTintAlpha));
+    mainCtx.fillStyle = coolShade;
+    mainCtx.fillRect(0, 0, cw, ch);
+    mainCtx.restore();
+
+    // 2. Cached perimeter diorama vignette (soft, never opaque black)
+    const key = `${cw}x${ch}:${isTavern ? 'tavern' : biome}:${atmo.vignetteAlpha}`;
     if (!this.vignetteCanvas || this.vignetteKey !== key) {
       const vig = this.ensureCanvas(this.vignetteCanvas, cw, ch);
       if (vig) {
@@ -572,11 +675,11 @@ export class Hd2dCompositor {
           vCtx.clearRect(0, 0, cw, ch);
           const cx = cw * 0.5;
           const cy = ch * 0.5;
-          const innerR = Math.min(cw, ch) * 0.36;
-          const outerR = Math.hypot(cx, cy) * 1.05;
+          const innerR = Math.min(cw, ch) * 0.44;
+          const outerR = Math.hypot(cx, cy) * 1.06;
           const rg = vCtx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
           rg.addColorStop(0, 'rgba(0, 0, 0, 0)');
-          rg.addColorStop(0.68, this.withAlpha(atmo.vignetteColor, atmo.vignetteAlpha * 0.38));
+          rg.addColorStop(0.72, this.withAlpha(atmo.vignetteColor, atmo.vignetteAlpha * 0.32));
           rg.addColorStop(1, this.withAlpha(atmo.vignetteColor, atmo.vignetteAlpha));
           vCtx.fillStyle = rg;
           vCtx.fillRect(0, 0, cw, ch);
@@ -593,11 +696,44 @@ export class Hd2dCompositor {
     }
   }
 
-  private withAlpha(rgbaOrRgb: string, alpha: number): string {
-    const idx = rgbaOrRgb.lastIndexOf(',');
-    if (rgbaOrRgb.startsWith('rgba(') && idx !== -1) {
-      return `${rgbaOrRgb.slice(0, idx + 1)} ${alpha.toFixed(3)})`;
+  private parseColorRgb(color: string): [number, number, number] {
+    const trimmed = color.trim();
+    if (trimmed.startsWith('#')) {
+      const hex = trimmed.slice(1);
+      if (hex.length === 3) {
+        return [
+          parseInt(hex[0] + hex[0], 16) || 0,
+          parseInt(hex[1] + hex[1], 16) || 0,
+          parseInt(hex[2] + hex[2], 16) || 0,
+        ];
+      }
+      if (hex.length >= 6) {
+        return [
+          parseInt(hex.slice(0, 2), 16) || 0,
+          parseInt(hex.slice(2, 4), 16) || 0,
+          parseInt(hex.slice(4, 6), 16) || 0,
+        ];
+      }
     }
-    return rgbaOrRgb;
+    const m = trimmed.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (m) {
+      return [Number(m[1]) || 0, Number(m[2]) || 0, Number(m[3]) || 0];
+    }
+    return [12, 16, 14];
+  }
+
+  private blendTowardWhite(color: string, whiteWeight: number): string {
+    const [r, g, b] = this.parseColorRgb(color);
+    const w = Math.max(0, Math.min(1, whiteWeight));
+    const nr = Math.round(r + (255 - r) * w);
+    const ng = Math.round(g + (255 - g) * w);
+    const nb = Math.round(b + (255 - b) * w);
+    return `rgb(${nr}, ${ng}, ${nb})`;
+  }
+
+  private withAlpha(color: string, alpha: number): string {
+    const safeAlpha = Math.max(0, Math.min(1, alpha));
+    const [r, g, b] = this.parseColorRgb(color);
+    return `rgba(${r}, ${g}, ${b}, ${safeAlpha.toFixed(3)})`;
   }
 }

@@ -585,30 +585,40 @@ export function drawSteppedPixelCrescent(
   const midA = (minA + maxA) * 0.5;
   const halfSpan = span * 0.5;
   const clamped = Math.max(0, Math.min(1, progress));
-  const bloomIn = Math.min(1, Math.max(0.18, clamped / 0.12));
-  const fadeOut = Math.pow(Math.max(0, 1 - clamped * 0.94), 1.38);
-  const fade = Math.max(0.04, Math.min(1, bloomIn * fadeOut * 1.2)) * baseAlpha;
+  const bloomIn = Math.min(1, Math.max(0.22, clamped / 0.14));
+  const fadeOut = Math.pow(Math.max(0, 1 - clamped * 0.92), 1.3);
+  const fade = Math.max(0.05, Math.min(1, bloomIn * fadeOut * 1.24)) * baseAlpha;
 
   const rx = snap2(originX, s);
   const ry = snap2(originY, s);
-  const expandBoost = Math.sin(clamped * Math.PI * 0.5) * 3.2;
-  const outerR = Math.max(6, snap2(radius + thickness * 0.36 + expandBoost, s));
+  const expandBoost = Math.sin(clamped * Math.PI * 0.55) * 3.8;
+  const velSwell = Math.sin(Math.min(1, clamped * 1.15) * Math.PI) * (isFinisher ? 2.6 : 1.8);
+  const activeThickness = thickness + velSwell;
+  const outerR = Math.max(6, snap2(radius + activeThickness * 0.36 + expandBoost, s));
   const leadA = reverse ? minA : maxA;
 
   const echoOffsetX = echoShiftX !== undefined ? echoShiftX : -Math.cos(midA) * 4;
   const echoOffsetY = echoShiftY !== undefined ? echoShiftY : -Math.sin(midA) * 4;
-  const maxEchoShift = Math.max(Math.abs(echoOffsetX), Math.abs(echoOffsetY));
+  const farEchoX = echoOffsetX * 2.05;
+  const farEchoY = echoOffsetY * 2.05;
+  const maxEchoShift = Math.max(
+    Math.abs(farEchoX),
+    Math.abs(farEchoY),
+    Math.abs(echoOffsetX),
+    Math.abs(echoOffsetY)
+  );
 
   const maxScanR = Math.ceil((outerR + s * 2 + maxEchoShift) / s) * s;
-  const minMainInnerR2 = Math.pow(Math.max(0, outerR - thickness * 1.25 - s * 2), 2);
+  const minMainInnerR2 = Math.pow(Math.max(0, outerR - activeThickness * 1.3 - s * 2), 2);
   const maxMainOuterR2 = Math.pow(outerR + s * 2 + maxEchoShift, 2);
 
-  const echoLag = span * 0.24;
-  const echoMinRel = -halfSpan - (reverse ? -echoLag * 0.35 : echoLag * 0.65);
-  const echoMaxRel = halfSpan + (reverse ? echoLag * 0.65 : -echoLag * 0.35);
+  const echoLag = span * 0.28;
+  const echoMinRel = -halfSpan - (reverse ? -echoLag * 0.3 : echoLag * 0.7);
+  const echoMaxRel = halfSpan + (reverse ? echoLag * 0.7 : -echoLag * 0.3);
   const echoSpan = Math.max(0.05, echoMaxRel - echoMinRel);
-  const rimThick = (isFinisher ? 1.55 : 1.15) * s * (1 - clamped * 0.22);
+  const rimThick = (isFinisher ? 1.6 : 1.2) * s * (1 - clamped * 0.2);
 
+  const runs0: number[] = [];
   const runs1: number[] = [];
   const runs2: number[] = [];
   const runs3: number[] = [];
@@ -629,7 +639,15 @@ export function drawSteppedPixelCrescent(
       const w = endDx - runStartDx;
       if (w <= 0) return;
       const target =
-        runLayer === 1 ? runs1 : runLayer === 2 ? runs2 : runLayer === 3 ? runs3 : runs4;
+        runLayer === 5
+          ? runs0
+          : runLayer === 1
+            ? runs1
+            : runLayer === 2
+              ? runs2
+              : runLayer === 3
+                ? runs3
+                : runs4;
       target.push(rx + runStartDx, ry + dy, w);
     };
 
@@ -638,35 +656,35 @@ export function drawSteppedPixelCrescent(
       const d2 = px * px + py2;
       let layer = 0;
 
-      if (d2 <= maxMainOuterR2 && d2 >= minMainInnerR2 * 0.5) {
+      if (d2 <= maxMainOuterR2 && d2 >= minMainInnerR2 * 0.45) {
         const dist = Math.sqrt(d2);
         const ix = Math.round(dx / s);
         const checker = ((ix + iy) & 1) === 0;
 
-        if (dist >= outerR - thickness * 1.15 - s * 2 && dist <= outerR + s * 1.6) {
+        if (dist >= outerR - activeThickness * 1.18 - s * 2 && dist <= outerR + s * 1.6) {
           const rel = normalizeSignedAngle(Math.atan2(py, px) - midA);
           if (Math.abs(rel) <= halfSpan) {
             const u = (rel + halfSpan) / span;
             const headProg = reverse ? 1 - u : u;
-            const arch = Math.sin(Math.pow(Math.max(0, Math.min(1, headProg)), 1.35) * Math.PI);
-            const localThick = Math.max(s, Math.round((thickness * arch) / s) * s);
+            const arch = Math.sin(Math.pow(Math.max(0, Math.min(1, headProg)), 1.32) * Math.PI);
+            const localThick = Math.max(s, Math.round((activeThickness * arch) / s) * s);
             const innerHere = outerR - localThick;
 
             if (dist >= outerR - rimThick && dist <= outerR + s * 0.2 && headProg > 0.08) {
               layer = 4;
             } else if (
               innerColor &&
-              localThick >= s * 2.5 &&
-              dist >= outerR - localThick * 0.55 &&
+              localThick >= s * 2.4 &&
+              dist >= outerR - localThick * 0.56 &&
               dist < outerR - rimThick
             ) {
               layer = 3;
             } else if (dist >= innerHere && dist <= outerR) {
               layer = 2;
             } else if (
-              dist >= innerHere - s * 1.4 &&
+              dist >= innerHere - s * 1.6 &&
               dist <= outerR + s * 1.4 &&
-              (checker || (dist > outerR && headProg > 0.25))
+              (checker || (dist > outerR && headProg > 0.22))
             ) {
               layer = 1;
             }
@@ -677,15 +695,34 @@ export function drawSteppedPixelCrescent(
           const ex = px - echoOffsetX;
           const ey = py - echoOffsetY;
           const edist = Math.hypot(ex, ey);
-          if (edist >= outerR - thickness * 0.9 && edist <= outerR + s * 0.5) {
+          if (edist >= outerR - activeThickness * 0.92 && edist <= outerR + s * 0.5) {
             const erel = normalizeSignedAngle(Math.atan2(ey, ex) - midA);
             if (erel >= echoMinRel && erel <= echoMaxRel) {
               const eu = (erel - echoMinRel) / echoSpan;
               const ehead = reverse ? 1 - eu : eu;
               const earch = Math.sin(Math.pow(Math.max(0, Math.min(1, ehead)), 1.35) * Math.PI);
-              const ethick = Math.max(s, thickness * 0.72 * earch);
+              const ethick = Math.max(s, activeThickness * 0.74 * earch);
               if (edist >= outerR - ethick && edist <= outerR) {
                 layer = 1;
+              }
+            }
+          }
+        }
+
+        // Far trailing wind-wake dither layer for multi-frame motion depth
+        if (layer === 0 && ((ix + iy * 2) & 3) === 0) {
+          const fx = px - farEchoX;
+          const fy = py - farEchoY;
+          const fdist = Math.hypot(fx, fy);
+          if (fdist >= outerR - activeThickness * 0.8 && fdist <= outerR) {
+            const frel = normalizeSignedAngle(Math.atan2(fy, fx) - midA);
+            if (frel >= echoMinRel && frel <= echoMaxRel) {
+              const fu = (frel - echoMinRel) / echoSpan;
+              const fhead = reverse ? 1 - fu : fu;
+              const farch = Math.sin(Math.pow(Math.max(0, Math.min(1, fhead)), 1.4) * Math.PI);
+              const fthick = Math.max(s, activeThickness * 0.52 * farch);
+              if (fdist >= outerR - fthick && fdist <= outerR - s * 0.5) {
+                layer = 5;
               }
             }
           }
@@ -703,8 +740,16 @@ export function drawSteppedPixelCrescent(
 
   const prevAlpha = ctx.globalAlpha;
 
+  if (runs0.length > 0) {
+    ctx.globalAlpha = Math.max(0.02, 0.22 * fade);
+    ctx.fillStyle = glowColor;
+    for (let i = 0; i < runs0.length; i += 3) {
+      ctx.fillRect(runs0[i], runs0[i + 1], runs0[i + 2], s);
+    }
+  }
+
   if (runs1.length > 0) {
-    ctx.globalAlpha = Math.max(0.03, 0.36 * fade);
+    ctx.globalAlpha = Math.max(0.03, 0.42 * fade);
     ctx.fillStyle = glowColor;
     for (let i = 0; i < runs1.length; i += 3) {
       ctx.fillRect(runs1[i], runs1[i + 1], runs1[i + 2], s);
@@ -712,7 +757,7 @@ export function drawSteppedPixelCrescent(
   }
 
   if (runs2.length > 0) {
-    ctx.globalAlpha = Math.min(1, 0.92 * fade);
+    ctx.globalAlpha = Math.min(1, 0.94 * fade);
     ctx.fillStyle = coreColor;
     for (let i = 0; i < runs2.length; i += 3) {
       ctx.fillRect(runs2[i], runs2[i + 1], runs2[i + 2], s);
@@ -720,7 +765,7 @@ export function drawSteppedPixelCrescent(
   }
 
   if (runs3.length > 0 && innerColor) {
-    ctx.globalAlpha = Math.min(1, 0.95 * fade);
+    ctx.globalAlpha = Math.min(1, 0.96 * fade);
     ctx.fillStyle = innerColor;
     for (let i = 0; i < runs3.length; i += 3) {
       ctx.fillRect(runs3[i], runs3[i + 1], runs3[i + 2], s);
@@ -735,38 +780,48 @@ export function drawSteppedPixelCrescent(
     }
   }
 
-  // Leading tip pixel gleam block (snapped to s-grid)
+  // Leading tip pixel gleam cross-flare (snapped to s-grid)
   const tipX = rx + snap2(Math.cos(leadA) * outerR, s);
   const tipY = ry + snap2(Math.sin(leadA) * outerR, s);
-  const gleamSz = clamped > 0.65 ? s : s * 2;
-  ctx.globalAlpha = Math.min(1, fade * 1.08);
+  const gleamSz = clamped > 0.7 ? s : s * 2;
+  ctx.globalAlpha = Math.min(1, fade * 1.1);
+  ctx.fillStyle = sparkColor;
+  ctx.fillRect(tipX - s * 2, tipY - Math.floor(s / 2), s * 4, s);
+  ctx.fillRect(tipX - Math.floor(s / 2), tipY - s * 2, s, s * 4);
   ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(tipX - s, tipY - s, gleamSz, gleamSz);
 
-  // Outward-drifting square pixel sparks along the cutting wake
-  const sparkCount = isFinisher ? 6 : 4;
+  // Outward-drifting square pixel sparks + trailing motes along the cutting wake
+  const sparkCount = isFinisher ? 8 : 6;
   for (let i = 0; i < sparkCount; i++) {
     const frac = (i + 1) / (sparkCount + 1);
-    const sa = leadA + (reverse ? 1 : -1) * span * frac * 0.68;
-    const radialDrift = clamped * (4.5 + i * 1.4);
+    const sa = leadA + (reverse ? 1 : -1) * span * frac * 0.72;
+    const radialDrift = clamped * (5.2 + i * 1.6);
     const sr = outerR + 2 + (i % 2) * 3 + radialDrift;
-    const sz = i % 2 === 0 && clamped < 0.7 ? s * 2 : s;
+    const sz = i % 2 === 0 && clamped < 0.72 ? s * 2 : s;
     const sx = rx + snap2(Math.cos(sa) * sr, s);
     const sy = ry + snap2(Math.sin(sa) * sr, s);
-    ctx.globalAlpha = Math.min(1, fade * (1 - frac * 0.32));
+    ctx.globalAlpha = Math.min(1, fade * (1 - frac * 0.3));
     ctx.fillStyle = i === 0 ? '#FFFFFF' : sparkColor;
     ctx.fillRect(sx - Math.floor(sz / 2), sy - Math.floor(sz / 2), sz, sz);
+    if (i < 3) {
+      const tx = rx + snap2(Math.cos(sa - (reverse ? -0.06 : 0.06)) * (sr - s * 1.5), s);
+      const ty = ry + snap2(Math.sin(sa - (reverse ? -0.06 : 0.06)) * (sr - s * 1.5), s);
+      ctx.globalAlpha = Math.min(1, fade * 0.55);
+      ctx.fillStyle = coreColor;
+      ctx.fillRect(tx, ty, s, s);
+    }
   }
 
   // Outer stepped finisher shockwave pixel arc
   if (isFinisher) {
-    ctx.globalAlpha = 0.68 * fade;
+    ctx.globalAlpha = 0.72 * fade;
     ctx.fillStyle = sparkColor;
     drawPixelArc(
       ctx,
       rx + Math.cos(midA) * 2,
       ry + Math.sin(midA) * 2,
-      outerR + 6 + clamped * 3,
+      outerR + 6 + clamped * 3.5,
       minA,
       maxA,
       s,
@@ -845,6 +900,7 @@ export const TACTICAL_PIXEL_ZONE_KINDS = new Set([
   'bulwark_dash_shockwave',
   'frost_volley_cone',
   'sanctified_pulse_wave',
+  'cleric_smite_pulse',
   'fireball_burn',
 ]);
 
@@ -1519,6 +1575,28 @@ export function drawTacticalSkillZonePixel(
           2
         );
       }
+      return true;
+    }
+
+    case 'cleric_smite_pulse': {
+      const alpha = Math.max(0.12, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
+      const progress = 1 - alpha;
+      const r = (z.radius || 62) * (0.38 + 0.62 * progress);
+
+      ctx.fillStyle = `rgba(250, 204, 21, ${(0.22 * alpha).toFixed(3)})`;
+      drawPixelDisc(ctx, zx, zy, r, 2);
+      ctx.fillStyle = `rgba(253, 224, 71, ${(0.94 * alpha).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, r, 2, 2);
+      ctx.fillStyle = `rgba(254, 249, 195, ${(0.9 * alpha).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, r * 0.58, 2, 2, 3, 2, Math.floor(now * 0.015));
+
+      const crossArm = Math.max(8, snap2(r * 0.62, 2));
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.92 * alpha).toFixed(3)})`;
+      ctx.fillRect(zx - crossArm, zy - 2, crossArm * 2, 4);
+      ctx.fillRect(zx - 2, zy - crossArm, 4, crossArm * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(3)})`;
+      ctx.fillRect(zx - 4, zy - 2, 8, 4);
+      ctx.fillRect(zx - 2, zy - 4, 4, 8);
       return true;
     }
 

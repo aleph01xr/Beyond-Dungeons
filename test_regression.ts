@@ -12410,6 +12410,10 @@ async function runRegressionTests() {
           this.value = v;
           history.push({ fn: 'exp', val: v, time: t });
         },
+        setTargetAtTime(v: number, t: number) {
+          this.value = v;
+          history.push({ fn: 'target', val: v, time: t });
+        },
         cancelScheduledValues() {},
       };
     };
@@ -13767,12 +13771,8 @@ async function runRegressionTests() {
     assert.strictEqual(ow.props.length, 0, 'Open World must keep 0 props');
   });
 
-  await test('148. Living Open World: Rotating War Fonts, Borderlands Road Stride, Landmarks & Global Font Sync', async () => {
+  await test('148. Living Open World: Borderlands Road Stride, Landmarks & Removed War Fonts', async () => {
     const { generateOpenWorldMap } = await import('./src/server/overworldGenerator.ts');
-    const {
-      OPEN_WORLD_ENTITY_INTEREST_RADIUS,
-      projectOpenWorldSnapshotForClient,
-    } = await import('./src/server/openWorldNetwork.ts');
 
     // 1. Overworld map populates landmark torches while keeping 0 enemies/props/npcs
     const gen = generateOpenWorldMap(777);
@@ -13818,7 +13818,7 @@ async function runRegressionTests() {
     );
     assert.ok(slowedRoadSpeed < grassSpeed, 'Slowed player must not keep Road Stride bonus');
 
-    // 3. Rotating War Fonts: Awakening, Global Sync, Capture, Contested Pause, Conquest Bounty & Rotation
+    // 3. Open World room no longer spawns rotating War Font zones
     const ow = new GameRoom({
       roomId: 'OPEN-WORLD',
       name: 'Verdant Borderlands (Open World)',
@@ -13828,91 +13828,32 @@ async function runRegressionTests() {
       initialFloor: 1,
       initialStatus: 'playing',
     });
-    const chats: string[] = [];
-    ow.onChatMessageCallback = (msg) => {
-      chats.push(msg.text);
-    };
+    const p1 = ow.addOrReconnectPlayer('wf_cap', 'Wanderer', 'vanguard');
+    p1.x = 60.5 * TILE_SIZE;
+    p1.y = 45.5 * TILE_SIZE;
+    ow.tick(3000);
+    ow.tick(5000);
 
-    const capturer = ow.addOrReconnectPlayer('wf_cap', 'Capturer', 'vanguard');
-    const rival = ow.addOrReconnectPlayer('wf_riv', 'Rival', 'arcanist');
-    capturer.spawnProtectionMs = 0;
-    rival.spawnProtectionMs = 0;
-
-    // Move players far apart first and tick past initial 1500ms awakening cooldown
-    capturer.x = 60.5 * TILE_SIZE;
-    capturer.y = 45.5 * TILE_SIZE;
-    rival.x = 12 * TILE_SIZE;
-    rival.y = 12 * TILE_SIZE;
-    ow.tick(1600);
-
-    const font1 = ow.zones.find((z) => z.kind === 'overworld_font');
-    assert.ok(font1, 'War Font must awaken in Open World after initial cooldown');
-    assert.strictEqual(font1!.ownerId, 'neutral');
-    assert.strictEqual(font1!.stage, 0);
-    assert.ok(chats.some((c) => c.includes('has awakened at')), 'War Font awakening must announce in system chat');
-
-    // Global snapshot projection must keep overworld_font visible even beyond interest radius
-    rival.x = Math.max(TILE_SIZE * 2, font1!.x + (font1!.x > TILE_SIZE * 60 ? -(OPEN_WORLD_ENTITY_INTEREST_RADIUS + 400) : OPEN_WORLD_ENTITY_INTEREST_RADIUS + 400));
-    rival.y = font1!.y;
-    const farSnap = projectOpenWorldSnapshotForClient(ow.buildNetworkSnapshot(), rival.id, 0, null);
-    assert.ok(
-      farSnap.zones.some((z) => z.id === font1!.id && z.kind === 'overworld_font'),
-      'Overworld War Font must sync globally across the map regardless of interest radius'
-    );
-
-    // Capturer stands alone inside font -> gains capture progress
-    capturer.x = font1!.x;
-    capturer.y = font1!.y;
-    ow.tick(1500); // ~30%
-    assert.strictEqual(font1!.ownerId, capturer.id);
-    assert.ok((font1!.stage ?? 0) >= 28 && (font1!.stage ?? 0) <= 32, `Expected ~30% capture stage, got ${font1!.stage}`);
-
-    // Rival steps inside -> contested state freezes progress
-    rival.x = font1!.x + 24;
-    rival.y = font1!.y;
-    const stageBeforeContest = font1!.stage!;
-    ow.tick(1000);
-    assert.strictEqual(font1!.ownerId, 'contested', '2+ alive players in War Font must mark it contested');
-    assert.strictEqual(font1!.stage, stageBeforeContest, 'Contested War Font capture progress must pause');
-
-    // Rival steps out; Capturer finishes remaining capture -> +50g, shield, haste, chat, rotates next region
-    rival.x = font1!.x + 300;
-    const goldBefore = capturer.gold;
-    const xpBefore = capturer.xp;
-    const shieldBefore = capturer.shield;
-    for (let i = 0; i < 8; i++) ow.tick(500);
-    assert.strictEqual(ow.zones.some((z) => z.kind === 'overworld_font'), false, 'Claimed War Font must clear during cooldown');
-    assert.strictEqual(capturer.gold, goldBefore + 50, 'Conquering a War Font must award +50g');
-    assert.ok(capturer.xp > xpBefore || capturer.level > 1, 'Conquering a War Font must award XP');
-    assert.ok(capturer.shield >= shieldBefore + 35, 'Conquering a War Font must grant +35 Shield');
-    assert.ok(capturer.hasteMs >= 5000, 'Conquering a War Font must grant 6s Haste');
-    assert.ok(chats.some((c) => c.includes('conquered the')), 'War Font conquest must broadcast in system chat');
-
-    // Advance past 6000ms rotation cooldown -> new War Font spawns in a different region
-    ow.tick(6200);
-    const font2 = ow.zones.find((z) => z.kind === 'overworld_font');
-    assert.ok(font2, 'A fresh War Font must spawn after rotation cooldown');
-    assert.notStrictEqual(font2!.label, font1!.label, 'Rotating War Font should advance to another Borderlands region');
+    assert.strictEqual(ow.zones.some((z) => (z.kind as string) === 'overworld_font'), false, 'War Font zones must no longer spawn in Open World');
     assert.strictEqual(ow.enemies.length, 0, 'Open World must still keep 0 enemies');
     assert.strictEqual(ow.props.length, 0, 'Open World must still keep 0 props');
 
-    // 4. Client landmark & War Font rendering wiring check
+    // 4. Client landmark wiring & War Font UI removal check
     const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
     const modalSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ExpandedMapModal.tsx'), 'utf8');
     const hudSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
-    assert.ok(canvasSrc.includes("z.kind === 'overworld_font'") && canvasSrc.includes('Overworld Landmark Centerpieces'));
-    assert.ok(modalSrc.includes("z.kind === 'overworld_font'") && modalSrc.includes('War Font'));
-    assert.ok(hudSrc.includes('regionArrival') && hudSrc.includes("z.kind === 'overworld_font'"));
+    assert.ok(canvasSrc.includes('Overworld Landmark Centerpieces') && !canvasSrc.includes("z.kind === 'overworld_font'"));
+    assert.ok(!modalSrc.includes("z.kind === 'overworld_font'") && !modalSrc.includes('War Font'));
+    assert.ok(hudSrc.includes('regionArrival') && !hudSrc.includes("z.kind === 'overworld_font'"));
   });
 
-  await test('149. Authentic Pixel-Art Pipeline: 1:1 Pixel Framebuffer, Stepped Overworld Terrain/Landmarks/War Font & Pixelify Typography', async () => {
+  await test('149. Authentic Pixel-Art Pipeline: 1:1 Pixel Framebuffer, Stepped Overworld Terrain/Landmarks & Pixelify Typography', async () => {
     const { generateOpenWorldMap } = await import('./src/server/overworldGenerator.ts');
     const {
       drawPixelFilledDisc,
       drawPixelCircleOutline,
       renderOverworldTileMap,
       drawOverworldPixelLandmarks,
-      drawOverworldFontZonePixel,
     } = await import('./src/client/pixelArtWorld.ts');
 
     const createHeadlessPixelCtx = () => {
@@ -13993,30 +13934,7 @@ async function runRegressionTests() {
     assert.strictEqual(lmStats.arcCalls, 0, 'Pixel landmarks must not draw smooth arc()');
     assert.strictEqual(lmStats.ellipseCalls, 0, 'Pixel landmarks must not draw smooth ellipse()');
 
-    // 4. Rotating War Font renders stepped pixel rings, capture pips & crystal spire
-    const wfTracker = createHeadlessPixelCtx();
-    drawOverworldFontZonePixel(
-      wfTracker.ctx,
-      {
-        id: 'wf_pixel_test',
-        kind: 'overworld_font',
-        x: 60.5 * TILE_SIZE,
-        y: 45.5 * TILE_SIZE,
-        radius: 112,
-        ttlMs: 30000,
-        maxTtlMs: 60000,
-        ownerId: 'p_1',
-        quadrant: 1,
-        stage: 65,
-      },
-      42000
-    );
-    const wfStats = wfTracker.getStats();
-    assert.ok(wfStats.fillRectOps > 120, `Expected stepped War Font pixel rendering (got ${wfStats.fillRectOps})`);
-    assert.strictEqual(wfStats.arcCalls, 0);
-    assert.strictEqual(wfStats.ellipseCalls, 0);
-
-    // 5. GameCanvas & npcSprites wiring checks for 1:1 nearest-neighbor framebuffer + Pixelify Sans
+    // 4. GameCanvas & npcSprites wiring checks for 1:1 nearest-neighbor framebuffer + Pixelify Sans
     const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
     const npcSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/npcSprites.ts'), 'utf8');
     assert.ok(canvasSrc.includes('worldPixelCanvasRef'), 'GameCanvas must render world onto 1:1 worldPixelCanvasRef');
@@ -14025,7 +13943,7 @@ async function runRegressionTests() {
     assert.ok(canvasSrc.includes('createQuantizedRadialZoneSprite'), 'GameCanvas must use quantized pixel zone sprites');
     assert.ok(canvasSrc.includes('renderOverworldTileMap'), 'GameCanvas must use pixelArtWorld Overworld tile renderer');
     assert.ok(canvasSrc.includes('drawOverworldPixelLandmarks'), 'GameCanvas must use pixelArtWorld landmarks');
-    assert.ok(canvasSrc.includes('drawOverworldFontZonePixel'), 'GameCanvas must use pixelArtWorld War Font renderer');
+    assert.ok(!canvasSrc.includes('drawOverworldFontZonePixel'), 'GameCanvas must not reference removed War Font renderer');
     assert.ok(canvasSrc.includes('Pixelify Sans'), 'GameCanvas must render HUD/combat text in Pixelify Sans');
     assert.ok(npcSrc.includes('Pixelify Sans'), 'npcSprites must render NPC overhead labels in Pixelify Sans');
   });
@@ -17041,6 +16959,644 @@ async function runRegressionTests() {
         serverSrc.includes('existing.passwordHash = hashPassword(bootstrapPassword)'),
       'server.ts must allow configured ADMIN_BOOTSTRAP_PASSWORD (>= 8 chars) to sync existing Aleph account hash'
     );
+  });
+
+  await test('180. HD-2D Overworld Visual Overhaul: Cohesive Palette, Hex Vignette Alpha Fix, Organic Blending & Mobile Mip-Pyramid Post-Processing', async () => {
+    const { getHd2dBiomeAtmosphere } = await import('./src/client/hd2dRenderer.ts');
+    const overworldAtmo = getHd2dBiomeAtmosphere('overworld', false);
+    assert.ok(overworldAtmo.vignetteAlpha <= 0.22, `Overworld vignette must remain gentle daylight framing (got ${overworldAtmo.vignetteAlpha})`);
+    assert.ok(overworldAtmo.bloomAlpha <= 0.14, `Overworld bloom must avoid blowing out sand/paths (got ${overworldAtmo.bloomAlpha})`);
+    assert.ok(overworldAtmo.tiltStrength > 0.5 && overworldAtmo.rayAlpha > 0.1);
+
+    const hd2dSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/hd2dRenderer.ts'), 'utf8');
+    assert.ok(hd2dSrc.includes('parseColorRgb('), 'hd2dRenderer.ts must parse #RRGGBB hex colors when applying alpha');
+    assert.ok(!hd2dSrc.includes('.filter ='), 'hd2dRenderer.ts must use mip-chain downsampling instead of slow mobile ctx.filter blurs');
+    assert.ok(hd2dSrc.includes('bloomMip1Canvas') && hd2dSrc.includes('tiltDownCanvas'), 'Hd2dCompositor must reuse cached bilinear mip canvases');
+
+    const worldSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/pixelArtWorld.ts'), 'utf8');
+    const overworldFnStart = worldSrc.indexOf('export function renderOverworldTileMap(');
+    const overworldTreesStart = worldSrc.indexOf('OVERWORLD_TREE_PALETTES');
+    const renderTileMapStart = worldSrc.indexOf('export function renderDungeonTileMap(');
+    assert.ok(overworldFnStart !== -1 && overworldTreesStart !== -1 && renderTileMapStart > overworldTreesStart);
+    const overworldRenderBlock = worldSrc.slice(overworldFnStart, renderTileMapStart);
+    assert.ok(overworldRenderBlock.includes('drawRoundedCornerOverlay('), 'Overworld terrain must use organic corner-rounded transitions');
+    for (const harshHex of ['#4ADE80', '#86EFAC', '#22C55E', '#34D399', '#0C2113', '#26140B']) {
+      assert.ok(!overworldRenderBlock.includes(harshHex), `pixelArtWorld.ts Overworld renderer must avoid harsh/neon color ${harshHex}`);
+    }
+
+    const grassSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/overworldGrass.ts'), 'utf8');
+    for (const harshGrassHex of ['#4ADE80', '#86EFAC', '#34D399', '#0F2E1A', '#153B22', '#FDE047', '#F472B6']) {
+      assert.ok(!grassSrc.includes(harshGrassHex), `overworldGrass.ts must avoid neon/black color ${harshGrassHex}`);
+    }
+
+    const fxSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/canvasEffects.ts'), 'utf8');
+    const owFxStart = fxSrc.indexOf("else if (biome === 'overworld')");
+    const owFxEnd = fxSrc.indexOf("// 'courtyard'", owFxStart);
+    assert.ok(owFxStart !== -1 && owFxEnd > owFxStart);
+    const owFxBlock = fxSrc.slice(owFxStart, owFxEnd);
+    for (const neonFxHex of ['#38BDF8', '#34D399', '#86EFAC', '#FDE047']) {
+      assert.ok(!owFxBlock.includes(neonFxHex), `canvasEffects.ts overworld ambient motes must avoid neon glow color ${neonFxHex}`);
+    }
+  });
+
+  await test('181. Attack & Environment Audio Overhaul: Weapon Signatures, Pink/Crackle Buffers, Grass Rustle & Overworld Regions', async () => {
+    const { OverworldGrassField } = await import('./src/client/overworldGrass.ts');
+    const createdOscs: any[] = [];
+    const createdBufSrcs: any[] = [];
+    const disconnectedNodes = new Set<any>();
+
+    const makeParam = (init = 0) => ({
+      value: init,
+      setValueAtTime(v: number) {
+        this.value = v;
+      },
+      linearRampToValueAtTime(v: number) {
+        this.value = v;
+      },
+      exponentialRampToValueAtTime(v: number) {
+        this.value = v;
+      },
+      setTargetAtTime(v: number) {
+        this.value = v;
+      },
+      cancelScheduledValues() {},
+    });
+    const makeNode = (kind: string) => ({
+      kind,
+      connect(target: any) {
+        return target;
+      },
+      disconnect() {
+        disconnectedNodes.add(this);
+      },
+    });
+
+    class AudioSpyContext {
+      public state: AudioContextState = 'running';
+      public sampleRate = 44100;
+      public currentTime = 1.0;
+      public destination = makeNode('destination');
+      public resume() {
+        return Promise.resolve();
+      }
+      public createGain() {
+        return { ...makeNode('gain'), gain: makeParam(1) };
+      }
+      public createStereoPanner() {
+        return { ...makeNode('panner'), pan: makeParam(0) };
+      }
+      public createDynamicsCompressor() {
+        return {
+          ...makeNode('compressor'),
+          threshold: makeParam(-8),
+          knee: makeParam(12),
+          ratio: makeParam(8),
+          attack: makeParam(0.003),
+          release: makeParam(0.14),
+        };
+      }
+      public createWaveShaper() {
+        return { ...makeNode('shaper'), curve: null, oversample: 'none' };
+      }
+      public createBiquadFilter() {
+        return { ...makeNode('filter'), type: 'lowpass', frequency: makeParam(1000), Q: makeParam(1) };
+      }
+      public createBuffer(_ch: number, length: number) {
+        const arr = new Float32Array(length);
+        return { length, getChannelData: () => arr };
+      }
+      public createOscillator() {
+        const osc: any = {
+          ...makeNode('osc'),
+          type: 'sine',
+          frequency: makeParam(440),
+          detune: makeParam(0),
+          onended: null as null | (() => void),
+          start() {},
+          stop() {},
+        };
+        createdOscs.push(osc);
+        return osc;
+      }
+      public createBufferSource() {
+        const src: any = {
+          ...makeNode('bufsrc'),
+          buffer: null,
+          loop: false,
+          playbackRate: makeParam(1),
+          onended: null as null | (() => void),
+          start() {},
+          stop() {},
+        };
+        createdBufSrcs.push(src);
+        return src;
+      }
+    }
+
+    const prevWindow = (globalThis as any).window;
+    const fakeSm = soundManager as any;
+    const prevCtx = fakeSm.ctx;
+    const prevMaster = fakeSm.masterGain;
+    const prevLimiter = fakeSm.masterLimiter;
+    const prevSfx = fakeSm.sfxGain;
+    const prevMusic = fakeSm.musicGain;
+    const prevPool = [...fakeSm.voiceNodePool];
+    const origNow = performance.now.bind(performance);
+    let mockNow = 50000;
+
+    try {
+      (globalThis as any).window = {
+        AudioContext: AudioSpyContext,
+        setInterval,
+        clearInterval,
+        setTimeout,
+        clearTimeout,
+        addEventListener() {},
+        removeEventListener() {},
+      };
+      (performance as any).now = () => mockNow;
+      fakeSm.ctx = null;
+      fakeSm.masterGain = null;
+      fakeSm.masterLimiter = null;
+      fakeSm.sfxGain = null;
+      fakeSm.musicGain = null;
+      fakeSm.voiceNodePool = [];
+
+      // 1. Multi-spectrum cached buffers (white, pink, brown, crackle)
+      const pinkBuf = sfx.getNoiseBuffer('pink');
+      const crackleBuf = sfx.getNoiseBuffer('crackle');
+      assert.ok(pinkBuf && pinkBuf.length > 44100, 'Pink noise buffer must be generated and cached');
+      assert.ok(crackleBuf && crackleBuf.length > 88200, 'Crackle noise buffer must be generated and cached');
+
+      // 2. All 12 weapon identities produce multi-layered attacks & clean node disconnects
+      const weaponPairs: Array<[string, string]> = [
+        ['vanguard', 'vanguard_sunforged_claymore'],
+        ['vanguard', 'vanguard_crimson_halberd'],
+        ['vanguard', 'vanguard_stormbreaker_flail'],
+        ['ranger', 'ranger_ashwood_recurve'],
+        ['ranger', 'ranger_galewind_twinbow'],
+        ['ranger', 'ranger_eclipse_longbow'],
+        ['arcanist', 'arcanist_runebound_spire'],
+        ['arcanist', 'arcanist_cinderflare_rod'],
+        ['arcanist', 'arcanist_chronostar_scepter'],
+        ['cleric', 'cleric_dawnstar_mace'],
+        ['cleric', 'cleric_solaris_censer'],
+        ['cleric', 'cleric_seraphim_crozier'],
+      ];
+      for (let i = 0; i < weaponPairs.length; i++) {
+        const [hero, weaponId] = weaponPairs[i];
+        mockNow += 120;
+        const oscBefore = createdOscs.length;
+        const srcBefore = createdBufSrcs.length;
+        sfx.playAttack(hero, { comboStep: i % 3, weaponId, playerId: `wpn_${i}`, isLocal: true });
+        assert.ok(
+          createdOscs.length > oscBefore || createdBufSrcs.length > srcBefore,
+          `${weaponId} attack must synthesize multi-layer audio`
+        );
+        assert.ok(sfx.wasRecentAttackForActor(`wpn_${i}`, 100), 'wasRecentAttackForActor must prevent duplicate swing audio');
+      }
+
+      // 3. Weapon-aware hits, deaths, shoreline footsteps, and grass rustles
+      mockNow += 150;
+      const hitSrcBefore = createdBufSrcs.length;
+      sfx.playEnemyHit(true, { damageCategory: 'arcane', weaponId: 'arcanist_cinderflare_rod', heroClass: 'arcanist', comboStep: 2 });
+      sfx.playEnemyDeath('boss');
+      sfx.playFootstep({ playerId: 'shore_walk', surface: 'grass', nearWater: true, speed: 190 });
+      sfx.playGrassRustle({ speed: 195, isTallGrass: true, isLocal: true });
+      assert.ok(createdBufSrcs.length > hitSrcBefore + 2, 'Hit, death, shoreline footstep, and grass rustle must emit noise layers');
+
+      // 4. OverworldGrassField local rustle trigger integration
+      const tiles = new Array<number>(64 * 64).fill(1);
+      const mockMap = {
+        floor: 1,
+        seed: 1337,
+        biome: 'overworld' as const,
+        biomeTitle: 'Verdant Borderlands',
+        width: 64,
+        height: 64,
+        tiles,
+        rooms: [],
+        spawnPoints: [],
+        portalPos: { x: 0, y: 0 },
+        portalActive: false,
+        torches: [],
+      };
+      const field = new OverworldGrassField(mockMap);
+      field.update([{ x: 18 * TILE_SIZE, y: 18 * TILE_SIZE, vx: 185, vy: 0, isLocal: true }], 0.016, 1000);
+      const localRustle = field.consumeLocalRustle();
+      assert.ok(localRustle && localRustle.speed >= 180, 'Moving local actor across Overworld grass must emit local rustle event');
+      assert.strictEqual(field.consumeLocalRustle(), null, 'consumeLocalRustle must clear after consumption');
+
+      // 5. Overworld regional ambience & water proximity dynamic scaling
+      sfx.startFloorAmbience(1, 'overworld');
+      const sess = (sfx as any).ambientSession;
+      assert.ok(sess && sess.active && sess.waterLayerGain, 'Overworld ambience must initialize dynamic shoreline water layer');
+      sfx.updateEnvironmentContext({ biome: 'overworld', floor: 1, regionId: 'whispering_lake', nearWaterDist: 28, nearTorchDist: 999 });
+      assert.ok(sess.waterLayerGain.gain.value > 0.2, 'Approaching Whispering Lake water must swell lakeshore audio gain');
+      sfx.updateEnvironmentContext({ biome: 'overworld', floor: 1, regionId: 'emerald_woods', nearWaterDist: 900, nearTorchDist: 999 });
+      assert.strictEqual(sess.windFilter.frequency.value, 620, 'Entering Emerald Woods must tune wind filter for woodland canopy');
+      sfx.stopFloorAmbience(0);
+      assert.strictEqual((sfx as any).ambientSession, null, 'stopFloorAmbience(0) must clear Overworld session and timers');
+
+      // Verify onended cleanup across all newly spawned voices
+      for (const osc of createdOscs) osc.onended?.();
+      for (const src of createdBufSrcs) src.onended?.();
+      assert.ok(createdOscs.every((o) => disconnectedNodes.has(o)), 'All spawned oscillators must disconnect on completion');
+    } finally {
+      sfx.stopFloorAmbience(0);
+      soundManager.stopAll(0);
+      (performance as any).now = origNow;
+      (globalThis as any).window = prevWindow;
+      fakeSm.ctx = prevCtx;
+      fakeSm.masterGain = prevMaster;
+      fakeSm.masterLimiter = prevLimiter;
+      fakeSm.sfxGain = prevSfx;
+      fakeSm.musicGain = prevMusic;
+      fakeSm.voiceNodePool = prevPool;
+    }
+  });
+
+  // --- Test 182: Multi-Frame Basic Attack Pacing & Non-Paper Contoured VFX ---
+  await test('182. Basic Attack Pacing & Contoured VFX: Extended multi-frame swing durations, prolonged follow-through dissipation, and crisp multi-stage renders', async () => {
+    const { WEAPON_CATALOG, getWeaponSwingDurationMs } = await import('./src/shared/armaments.ts');
+    const { computeHeroCombatPose } = await import('./src/client/heroCombatAnim.ts');
+    const { direction8ToPose } = await import('./src/client/directionalFacing.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+
+    // 1. All 12 weapons + unarmed must span >= 17 frames (>= 290ms beats 0/1, >= 350ms finishers)
+    for (const hc of ['vanguard', 'ranger', 'arcanist', 'cleric'] as const) {
+      assert.ok(getWeaponSwingDurationMs(hc, null, 0, 'primary') >= 290, `${hc} unarmed beat 0 should span >= 290ms`);
+      assert.ok(getWeaponSwingDurationMs(hc, null, 2, 'primary') >= 350, `${hc} unarmed finisher should span >= 350ms`);
+    }
+    for (const w of WEAPON_CATALOG) {
+      const b0 = getWeaponSwingDurationMs(w.heroClass, w.id, 0, 'primary');
+      const b2 = getWeaponSwingDurationMs(w.heroClass, w.id, 2, 'primary');
+      assert.ok(b0 >= 290, `${w.id} beat 0 must span >= 290ms (got ${b0})`);
+      assert.ok(b2 >= 350, `${w.id} beat 2 finisher must span >= 350ms (got ${b2})`);
+      assert.ok(b2 > b0, `${w.id} finisher beat 2 (${b2}ms) must exceed opener (${b0}ms)`);
+    }
+
+    // 2. Follow-through slash/release trails stay visible cleanly through atkProgress = 0.78 across all classes
+    const poseBase = direction8ToPose('SE', false);
+    const sampleClasses: Array<{ hc: HeroClassId; weaponId: string }> = [
+      { hc: 'vanguard', weaponId: 'vanguard_sunforged_claymore' },
+      { hc: 'ranger', weaponId: 'ranger_galewind_twinbow' },
+      { hc: 'arcanist', weaponId: 'arcanist_cinderflare_rod' },
+      { hc: 'cleric', weaponId: 'cleric_seraphim_crozier' },
+    ];
+    for (const { hc, weaponId } of sampleClasses) {
+      const late = computeHeroCombatPose({
+        heroClass: hc,
+        weaponId,
+        isAttacking: true,
+        atkProgress: 0.78,
+        comboStep: 2,
+        swingKind: 'primary',
+        swingAmp: 1,
+        eclipseChargeRatio: 0,
+        localAim: 0.4,
+        moving: false,
+        isDashing: false,
+        strideA: 0,
+        strideB: 0,
+        liftA: 0,
+        liftB: 0,
+        walkPhase: 0,
+        idleWave: 0,
+        bodyBob: 0,
+        headBob: 0,
+        now: 6200,
+        pose: poseBase,
+      });
+      assert.ok(late.slash.progress > 0.72 && late.slash.progress < 1, `${hc} ${weaponId} follow-through slash should stay smooth at 0.78 (got ${late.slash.progress})`);
+    }
+
+    // 3. Minimal mock compatibility (no quadraticCurveTo dependency) across windup, strike & follow-through
+    const noop = () => {};
+    const minimalCtx = {
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      lineWidth: 1,
+      lineCap: 'butt',
+      lineJoin: 'miter',
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      save: noop,
+      restore: noop,
+      translate: noop,
+      rotate: noop,
+      scale: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      arc: noop,
+      ellipse: noop,
+      fillRect: noop,
+      strokeRect: noop,
+      fill: noop,
+      stroke: noop,
+    } as unknown as CanvasRenderingContext2D;
+    for (const { hc, weaponId } of sampleClasses) {
+      for (const prog of [0.12, 0.48, 0.78]) {
+        drawHeroSprite(
+          minimalCtx,
+          { heroClass: hc, attackAnimMs: 120, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: weaponId },
+          100,
+          100,
+          { aimAngle: 0.5, bob: 0, moving: false, now: 7000, swingProgress: prog, comboStep: 1, swingKind: 'primary', facingDirection: 'SE' }
+        );
+      }
+    }
+  });
+
+  await test('183. Pixelated No-Text Combat HUD: Stepped Pixel Joystick, Crisp Icon Buttons & Dedicated Class/Ability Pixel Art', async () => {
+    const touchSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/TouchControls.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const tacIconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/TacticalSkillIcon.tsx'), 'utf8');
+    const actIconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ActionPixelIcons.tsx'), 'utf8');
+    const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+
+    // 1. TouchControls uses stepped pixel frames/joystick with zero rounded-full circles and zero text labels inside action buttons
+    assert.ok(!touchSrc.includes('rounded-full'), 'TouchControls must not use smooth rounded-full circles');
+    assert.ok(!touchSrc.includes('Touch to Move'), 'Floating joystick idle plaque must use pixel D-pad icon instead of Touch to Move text');
+    for (const removedWord of ['>HEAL<', '>USE<', '>EVADE<', ">'DASH'<", ">'ULT'<", ">'Sealed'<", ">'Beam'<", ">'Wait'<", '>Cancel Cast<', '>Cancel<']) {
+      assert.ok(!touchSrc.includes(removedWord), `TouchControls must not render text label ${removedWord}`);
+    }
+    for (const iconComp of [
+      'PixelJoystickSocketSvg',
+      'PixelJoystickKnobSvg',
+      'PixelPadBackdrop',
+      'JoystickDpadPixelIcon',
+      'AttackActionIcon',
+      'TacticalSkillIcon',
+      'UltimateSkillIcon',
+      'DashActionIcon',
+      'FlaskActionIcon',
+      'InteractActionIcon',
+      'CancelActionIcon',
+      'SilencedLockPixelIcon',
+    ]) {
+      assert.ok(touchSrc.includes(iconComp), `TouchControls must render ${iconComp}`);
+    }
+
+    // 2. Desktop hotbar uses crisp pixel-slot icon buttons with zero visible button label words
+    assert.ok(cssSrc.includes('.pixel-pad-btn') && cssSrc.includes('.pixel-slot-btn'));
+    assert.ok(runViewSrc.includes('pixel-slot-btn'));
+    for (const iconComp of [
+      '<AttackActionIcon',
+      '<TacticalSkillIcon',
+      '<UltimateSkillIcon',
+      '<FlaskActionIcon',
+      '<DashActionIcon',
+      '<InteractActionIcon',
+      '<CancelActionIcon',
+    ]) {
+      assert.ok(runViewSrc.includes(iconComp), `DungeonRunView hotbar must render ${iconComp}`);
+    }
+    assert.ok(!runViewSrc.includes('>READY<') && !runViewSrc.includes('>{activeTactical.shortTitle}<'));
+
+    // 3. Tactical & Action icon suites render crispEdges 16x16/24x24/32x32 pixel grids for all classes
+    assert.ok(tacIconSrc.includes('shapeRendering="crispEdges"') && tacIconSrc.includes('PixelSprite16'));
+    assert.ok(actIconSrc.includes('shapeRendering="crispEdges"') && actIconSrc.includes('drawSteppedOctagon'));
+    assert.ok(
+      actIconSrc.includes('interactQ:') &&
+        actIconSrc.includes("resolvedTone === 'danger'") &&
+        actIconSrc.includes("resolvedTone === 'normal'"),
+      'InteractActionIcon must render color-shifting pixel Question Mark (blue normal, red danger)'
+    );
+    for (const hc of ['vanguard', 'ranger', 'arcanist', 'cleric']) {
+      assert.ok(actIconSrc.includes(`case '${hc}':`), `ActionPixelIcons must define class-specific art for ${hc}`);
+    }
+  });
+
+  await test('184. Distinct 24x24 Pixel-Art Ancient Scroll Icons Across Draft Modal, HUD, Inventory & Admin Picker', async () => {
+    const scrollIconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ArcanistScrollIcon.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const touchSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/TouchControls.tsx'), 'utf8');
+    const invSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CharacterInventoryModal.tsx'), 'utf8');
+    const adminSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/AdminPanel.tsx'), 'utf8');
+
+    assert.ok(scrollIconSrc.includes('shapeRendering="crispEdges"') && scrollIconSrc.includes('PixelSprite24'));
+    for (const sid of [
+      'fireball',
+      'disintegration',
+      'frost_lance',
+      'chain_lightning',
+      'arcane_meteor',
+      'arcane_orb',
+      'arcane_barrage',
+    ]) {
+      assert.ok(scrollIconSrc.includes(`case '${sid}':`), `ArcanistScrollIcon must define distinct art for ${sid}`);
+    }
+
+    assert.ok(runViewSrc.includes('<ArcanistScrollFrame') && runViewSrc.includes('<ArcanistScrollIcon'));
+    assert.ok(touchSrc.includes('<ArcanistScrollIcon'));
+    assert.ok(invSrc.includes('<ArcanistScrollIcon'));
+    assert.ok(adminSrc.includes('<ArcanistScrollFrame'));
+  });
+
+  await test('185. Distinct Per-Class Basic Attacks: Unique Poses, Pure Pixel VFX, and 3-Beat Mechanics Across Vanguard, Ranger, Arcanist & Cleric', async () => {
+    const { computeHeroCombatPose } = await import('./src/client/heroCombatAnim.ts');
+    const { direction8ToPose } = await import('./src/client/directionalFacing.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { drawTacticalSkillZonePixel, TACTICAL_PIXEL_ZONE_KINDS } = await import('./src/client/pixelSkillVfx.ts');
+    const poseBase = direction8ToPose('SE', false);
+
+    const computeBeatPose = (hc: HeroClassId, weaponId: string | null, comboStep: number, atkProgress: number) =>
+      computeHeroCombatPose({
+        heroClass: hc,
+        weaponId,
+        isAttacking: true,
+        atkProgress,
+        comboStep,
+        swingKind: 'primary',
+        swingAmp: 1,
+        eclipseChargeRatio: 0,
+        localAim: 0.35,
+        moving: false,
+        isDashing: false,
+        strideA: 0,
+        strideB: 0,
+        liftA: 0,
+        liftB: 0,
+        walkPhase: 0,
+        idleWave: 0,
+        bodyBob: 0,
+        headBob: 0,
+        now: 8000,
+        pose: poseBase,
+      });
+
+    // 1. Distinct slash.style families per class (Vanguard slashes, Ranger bow release, Arcanist spell seal, Cleric sacred smite/censer/crozier)
+    assert.ok(['wide_arc', 'heavy_chop', 'whip_arc'].includes(computeBeatPose('vanguard', 'vanguard_sunforged_claymore', 0, 0.5).slash.style));
+    assert.strictEqual(computeBeatPose('ranger', 'ranger_ashwood_recurve', 0, 0.5).slash.style, 'arrow_release');
+    assert.strictEqual(computeBeatPose('arcanist', 'arcanist_runebound_spire', 0, 0.5).slash.style, 'cast_burst');
+    assert.strictEqual(computeBeatPose('arcanist', 'arcanist_cinderflare_rod', 2, 0.5).slash.style, 'cast_burst');
+    assert.strictEqual(computeBeatPose('cleric', 'cleric_dawnstar_mace', 0, 0.5).slash.style, 'dawn_smite');
+    assert.strictEqual(computeBeatPose('cleric', 'cleric_solaris_censer', 1, 0.5).slash.style, 'censer_arc');
+    assert.strictEqual(computeBeatPose('cleric', 'cleric_seraphim_crozier', 0, 0.5).slash.style, 'crook_halo');
+    assert.strictEqual(computeBeatPose('cleric', 'cleric_seraphim_crozier', 2, 0.5).slash.style, 'crook_plant');
+    assert.strictEqual(computeBeatPose('cleric', null, 0, 0.5).slash.style, 'holy_palm');
+
+    // 2. Arcanist, Cleric & Ranger attack frames emit pure stepped pixel blocks (zero vector arc/ellipse/lineTo additions vs idle) and work with minimalCtx
+    const createProbeCtx = () => {
+      const counts = { rect: 0, arc: 0, ellipse: 0, lineTo: 0 };
+      const noop = () => {};
+      const ctx = {
+        fillStyle: '#000',
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        shadowColor: 'transparent',
+        shadowBlur: 0,
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        scale: noop,
+        setLineDash: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: () => { counts.lineTo++; },
+        quadraticCurveTo: () => { throw new Error('smooth quadraticCurveTo must not be called'); },
+        bezierCurveTo: () => { throw new Error('smooth bezierCurveTo must not be called'); },
+        arc: () => { counts.arc++; },
+        ellipse: () => { counts.ellipse++; },
+        fillRect: () => { counts.rect++; },
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+        fillText: noop,
+        createRadialGradient: () => ({ addColorStop: noop }),
+        createLinearGradient: () => ({ addColorStop: noop }),
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, counts };
+    };
+
+    const pixelCases: Array<{ hc: HeroClassId; weapon: string | null; comboStep: number }> = [
+      { hc: 'ranger', weapon: 'ranger_galewind_twinbow', comboStep: 1 },
+      { hc: 'ranger', weapon: null, comboStep: 2 },
+      { hc: 'arcanist', weapon: 'arcanist_runebound_spire', comboStep: 0 },
+      { hc: 'arcanist', weapon: 'arcanist_cinderflare_rod', comboStep: 2 },
+      { hc: 'arcanist', weapon: 'arcanist_chronostar_scepter', comboStep: 1 },
+      { hc: 'arcanist', weapon: null, comboStep: 0 },
+      { hc: 'cleric', weapon: 'cleric_dawnstar_mace', comboStep: 2 },
+      { hc: 'cleric', weapon: 'cleric_solaris_censer', comboStep: 1 },
+      { hc: 'cleric', weapon: 'cleric_seraphim_crozier', comboStep: 0 },
+      { hc: 'cleric', weapon: 'cleric_seraphim_crozier', comboStep: 2 },
+      { hc: 'cleric', weapon: null, comboStep: 0 },
+    ];
+    for (const pc of pixelCases) {
+      const idle = createProbeCtx();
+      drawHeroSprite(
+        idle.ctx,
+        { heroClass: pc.hc, attackAnimMs: 0, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: pc.weapon },
+        120,
+        120,
+        { aimAngle: 0.45, bob: 0, moving: false, now: 8200, swingProgress: -1, comboStep: pc.comboStep, swingKind: 'primary', facingDirection: 'SE' }
+      );
+      for (const prog of [0.16, 0.5, 0.78]) {
+        const atk = createProbeCtx();
+        drawHeroSprite(
+          atk.ctx,
+          { heroClass: pc.hc, attackAnimMs: 140, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: pc.weapon },
+          120,
+          120,
+          { aimAngle: 0.45, bob: 0, moving: false, now: 8200, swingProgress: prog, comboStep: pc.comboStep, swingKind: 'primary', facingDirection: 'SE' }
+        );
+        assert.strictEqual(atk.counts.arc - idle.counts.arc, 0, `${pc.hc} ${pc.weapon ?? 'unarmed'} prog=${prog} must add 0 vector arc calls`);
+        assert.strictEqual(atk.counts.ellipse - idle.counts.ellipse, 0, `${pc.hc} ${pc.weapon ?? 'unarmed'} prog=${prog} must add 0 vector ellipse calls`);
+        assert.strictEqual(atk.counts.lineTo - idle.counts.lineTo, 0, `${pc.hc} ${pc.weapon ?? 'unarmed'} prog=${prog} must add 0 vector lineTo calls`);
+        assert.ok(atk.counts.rect > idle.counts.rect + 3, `${pc.hc} ${pc.weapon ?? 'unarmed'} prog=${prog} must emit extra stepped pixel fillRect blocks`);
+      }
+    }
+
+    // 3. Server 3-beat basic attack differences:
+    // 3a. Arcanist cadence: Beat 0 = 1 bolt, Beat 1 = 2 twin weave bolts, Beat 2 = 3 tri-star bolts (center +1 pierce)
+    const prevRandom = Math.random;
+    try {
+      Math.random = () => 0.99;
+      const aRoom = new GameRoom({ roomId: 'ARC-BEAT-T185', name: 'Arc Beat', hostName: 'Mage', difficulty: 'Normal', seed: 8185 });
+      aRoom.addOrReconnectPlayer('a1', 'Mage', 'arcanist');
+      aRoom.startExpedition();
+      const ap = aRoom.getPlayerState('a1')!;
+      ap.aimAngle = 0;
+
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      assert.strictEqual(aRoom.projectiles.length, 1, 'Arcanist Beat 0 must fire 1 runebolt');
+
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      assert.strictEqual(aRoom.projectiles.length, 2, 'Arcanist Beat 1 must fire 2 twin astral bolts');
+
+      aRoom.projectiles = [];
+      aRoom.firePrimaryAttack(ap);
+      assert.strictEqual(aRoom.projectiles.length, 3, 'Arcanist Beat 2 must fire 3 tri-star convergence bolts');
+      assert.ok(aRoom.projectiles[0].pierce > aRoom.projectiles[1].pierce, 'Arcanist Beat 2 center bolt must have +1 pierce over sparks');
+
+      // 3b. Ranger Galewind Twinbow fires 1 opening arrow, 2 twin split arrows on Beat 1, and +1 pierce dual finisher on Beat 2
+      const rRoom = new GameRoom({ roomId: 'RNG-BEAT-T185', name: 'Rng Beat', hostName: 'Scout', difficulty: 'Normal', seed: 8186 });
+      rRoom.addOrReconnectPlayer('r1', 'Scout', 'ranger');
+      rRoom.startExpedition();
+      const rp = rRoom.getPlayerState('r1')!;
+      rp.aimAngle = 0;
+      rRoom.grantArmament('r1', 'weapon', 'ranger_galewind_twinbow');
+      rRoom.equipArmament('r1', 'weapon', 'ranger_galewind_twinbow');
+
+      rRoom.projectiles = [];
+      rRoom.firePrimaryAttack(rp); // Beat 0 -> 1 opening arrow
+      assert.strictEqual(rRoom.projectiles.length, 1, 'Twinbow Beat 0 must fire 1 opening arrow');
+      const twinBeat0Pierce = rRoom.projectiles[0].pierce;
+
+      rRoom.projectiles = [];
+      rRoom.firePrimaryAttack(rp); // Beat 1 -> 2 tight split arrows
+      assert.strictEqual(rRoom.projectiles.length, 2, 'Twinbow Beat 1 must fire 2 tight split arrows');
+
+      rRoom.projectiles = [];
+      rRoom.firePrimaryAttack(rp); // Beat 2 -> piercing dual precision finisher
+      assert.strictEqual(rRoom.projectiles.length, 2, 'Twinbow Beat 2 must fire 2 precision arrows');
+      assert.ok(rRoom.projectiles.some((p) => p.pierce === twinBeat0Pierce + 1), 'Ranger Beat 2 finisher must have +1 pierce');
+
+      // 3c. Cleric Beat 2 triggers Consecrated Judgment (cleric_smite_pulse) zone & pixel renderer supports it
+      const cRoom = new GameRoom({ roomId: 'CLR-BEAT-T185', name: 'Clr Beat', hostName: 'Priest', difficulty: 'Normal', seed: 8187 });
+      cRoom.addOrReconnectPlayer('c1', 'Priest', 'cleric');
+      cRoom.startExpedition();
+      const cp = cRoom.getPlayerState('c1')!;
+      cp.aimAngle = 0;
+      cRoom.enemies = [];
+      const foe = cRoom.spawnEnemyForTesting('goblin', cp.x + 56, cp.y);
+      foe.hp = 800;
+      foe.maxHp = 800;
+      foe.stunnedMs = 5000;
+
+      // Advance Beats 0 and 1, then trigger Beat 2 Consecrated Judgment
+      cRoom.firePrimaryAttack(cp);
+      cRoom.firePrimaryAttack(cp);
+      cRoom.zones = [];
+      const hpBeforeBeat2 = foe.hp;
+      cRoom.firePrimaryAttack(cp);
+      assert.ok(
+        cRoom.zones.some((z) => z.kind === 'cleric_smite_pulse'),
+        'Cleric Beat 2 finisher must conjure cleric_smite_pulse judgment zone'
+      );
+      assert.ok(foe.hp < hpBeforeBeat2, 'Cleric Beat 2 Consecrated Judgment must damage nearby enemies');
+      assert.ok(TACTICAL_PIXEL_ZONE_KINDS.has('cleric_smite_pulse'), 'TACTICAL_PIXEL_ZONE_KINDS must include cleric_smite_pulse');
+      const zProbe = createProbeCtx();
+      drawTacticalSkillZonePixel(
+        zProbe.ctx,
+        { id: 'z1', kind: 'cleric_smite_pulse', x: 100, y: 100, radius: 62, ttlMs: 300, maxTtlMs: 360, ownerId: 'c1' },
+        8400
+      );
+      assert.ok(zProbe.counts.rect > 10 && zProbe.counts.arc === 0, 'cleric_smite_pulse must render pure stepped pixel blocks');
+    } finally {
+      Math.random = prevRandom;
+    }
   });
 
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);

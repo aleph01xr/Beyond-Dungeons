@@ -489,5 +489,55 @@ input:focus-visible {
   outline-offset: -4px;
 }
 
+/* Stepped Pixel-Art Arcade Touch Pads & Hotbar Icon Slots */
+.pixel-pad-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  filter: drop-shadow(3px 3px 0 #050508);
+  transition: transform 80ms steps(2, end), filter 80ms steps(2, end);
+  image-rendering: pixelated;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pixel-pad-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  filter: drop-shadow(1px 1px 0 #050508);
+}
+
+.pixel-pad-btn-aim {
+  transform: scale(1.08);
+  filter: drop-shadow(3px 3px 0 #050508) brightness(1.14);
+}
+
+.pixel-slot-btn {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  image-rendering: pixelated;
+  overflow: hidden;
+}
+
+.pixel-num-outline {
+  text-shadow:
+    1px 1px 0 #050508,
+    -1px -1px 0 #050508,
+    1px -1px 0 #050508,
+    -1px 1px 0 #050508,
+    0 2px 0 #050508;
+}
+
 
 

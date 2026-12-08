@@ -4434,11 +4434,6 @@ var GameRoom = class _GameRoom {
     this.pvpStreaks = /* @__PURE__ */ new Map();
     this.spikeTrapCooldowns = /* @__PURE__ */ new Map();
     this.snareTrapStates = /* @__PURE__ */ new Map();
-    this.overworldFontCooldownMs = 1500;
-    this.overworldFontRegionCursor = 0;
-    this.overworldFontTypeCursor = 0;
-    this.overworldFontChargeAcc = 0;
-    this.overworldFontPulseAccumMs = 0;
     this.recentStatusEvents = /* @__PURE__ */ new Map();
     this.roomId = opts.roomId;
     this.name = opts.name;
@@ -4878,9 +4873,6 @@ var GameRoom = class _GameRoom {
     this.pvpStreaks.clear();
     this.spikeTrapCooldowns.clear();
     this.snareTrapStates.clear();
-    this.overworldFontCooldownMs = 1500;
-    this.overworldFontChargeAcc = 0;
-    this.overworldFontPulseAccumMs = 0;
     if (this.isOpenWorld) {
       const ow = generateOpenWorldMap(this.baseSeed);
       this.map = ow.map;
@@ -9149,10 +9141,6 @@ var GameRoom = class _GameRoom {
         }
       }
       if (z.ttlMs <= 0) {
-        if (z.kind === "overworld_font") {
-          this.overworldFontChargeAcc = 0;
-          this.overworldFontCooldownMs = 4500;
-        }
         this.weaponZoneTickAccum.delete(z.id);
         this.zones.splice(i, 1);
         continue;
@@ -10892,7 +10880,6 @@ var GameRoom = class _GameRoom {
       }
     }
     this.stepDungeonSpikeTraps(dtMs);
-    this.stepOverworldEvents(dtMs);
   }
   detonateCinderKeg(prop, attacker = null, chainDepth = 0) {
     if (!prop || prop.opened || prop.kind !== "keg") return;
@@ -11142,136 +11129,6 @@ var GameRoom = class _GameRoom {
             prop.value = 0;
           }
         }
-      }
-    }
-  }
-  stepOverworldEvents(dtMs) {
-    if (!this.isOpenWorld || this.status !== "playing" || !this.map?.regions?.length) {
-      return;
-    }
-    const connectedAlive = [];
-    let anyConnected = false;
-    for (const pr of this.players.values()) {
-      if (!pr.state.connected) continue;
-      anyConnected = true;
-      if (!pr.state.downed && pr.state.hp > 0) {
-        connectedAlive.push(pr);
-      }
-    }
-    if (!anyConnected) return;
-    const dtSec = dtMs / 1e3;
-    const fontIdx = this.zones.findIndex((z) => z.kind === "overworld_font");
-    if (fontIdx === -1) {
-      this.overworldFontChargeAcc = 0;
-      this.overworldFontPulseAccumMs = 0;
-      this.overworldFontCooldownMs = Math.max(0, this.overworldFontCooldownMs - dtMs);
-      if (this.overworldFontCooldownMs <= 0) {
-        const regions = this.map.regions;
-        const region = regions[this.overworldFontRegionCursor % regions.length];
-        const fontKind2 = this.overworldFontTypeCursor % 3 + 1;
-        const fontTitle2 = fontKind2 === 1 ? "Blood Fury Font" : fontKind2 === 2 ? "Zephyr Wind Font" : "Bastion Vitality Font";
-        this.overworldFontRegionCursor = (this.overworldFontRegionCursor + 1 + this.overworldFontTypeCursor % 2) % regions.length;
-        this.overworldFontTypeCursor = (this.overworldFontTypeCursor + 1) % 3;
-        this.overworldFontChargeAcc = 0;
-        this.zones.push({
-          id: this.nextId("zone"),
-          kind: "overworld_font",
-          x: region.x,
-          y: region.y,
-          radius: 108,
-          quadrant: fontKind2,
-          stage: 0,
-          label: region.name,
-          ttlMs: 4e4,
-          maxTtlMs: 4e4,
-          ownerId: "neutral"
-        });
-        this.pushSystemChat(
-          `A ${fontTitle2} has awakened at ${region.name}! Stand inside to claim its bounty.`
-        );
-      }
-      return;
-    }
-    const font = this.zones[fontIdx];
-    const fontKind = font.quadrant || 1;
-    const fontTitle = fontKind === 1 ? "Blood Fury Font" : fontKind === 2 ? "Zephyr Wind Font" : "Bastion Vitality Font";
-    const occupants = [];
-    for (const pr of connectedAlive) {
-      if (Math.hypot(pr.state.x - font.x, pr.state.y - font.y) <= font.radius) {
-        occupants.push(pr);
-      }
-    }
-    this.overworldFontPulseAccumMs += dtMs;
-    const doAuraPulse = this.overworldFontPulseAccumMs >= 500;
-    if (doAuraPulse) {
-      this.overworldFontPulseAccumMs -= 500;
-    }
-    for (const pr of occupants) {
-      const st = pr.state;
-      if (fontKind === 1) {
-        if (st.skillCooldownMs > 0) {
-          st.skillCooldownMs = Math.max(0, st.skillCooldownMs - Math.round(dtMs * 0.35));
-        }
-        if (st.dashCooldownMs > 0) {
-          st.dashCooldownMs = Math.max(0, st.dashCooldownMs - Math.round(dtMs * 0.35));
-        }
-      } else if (fontKind === 2) {
-        st.hasteMs = Math.max(st.hasteMs, 650);
-      } else if (doAuraPulse) {
-        const healAmt = Math.min(Math.max(0, st.maxHp - st.hp), 6);
-        if (healAmt > 0) {
-          st.hp += healAmt;
-        }
-        this.grantShield(st, 6, "add");
-      }
-    }
-    if (occupants.length === 1) {
-      const capturer = occupants[0].state;
-      font.ownerId = capturer.id;
-      this.overworldFontChargeAcc = Math.min(100, this.overworldFontChargeAcc + dtSec * 20);
-      const stepStage = Math.min(100, Math.floor(this.overworldFontChargeAcc));
-      if (stepStage !== (font.stage ?? 0)) {
-        font.stage = stepStage;
-      }
-      if (this.overworldFontChargeAcc >= 100) {
-        this.zones.splice(fontIdx, 1);
-        this.overworldFontChargeAcc = 0;
-        this.overworldFontCooldownMs = 6e3;
-        capturer.gold += 50;
-        this.grantXp(capturer, 45);
-        const healAmt = Math.min(
-          Math.max(0, capturer.maxHp - capturer.hp),
-          Math.max(20, Math.round(capturer.maxHp * 0.3))
-        );
-        if (healAmt > 0) {
-          capturer.hp += healAmt;
-          this.emitEvent("heal", capturer.x, capturer.y - 18, `+${healAmt}`, "#34D399");
-        }
-        this.grantShield(capturer, 35, "add");
-        capturer.hasteMs = Math.max(capturer.hasteMs, 6e3);
-        this.emitEvent("gold", capturer.x, capturer.y - 28, "+50g", "#FACC15");
-        this.emitEvent("status", font.x, font.y - 36, "WAR FONT CLAIMED!", "#F59E0B");
-        for (const pr of connectedAlive) {
-          if (pr.state.id === capturer.id) continue;
-          const dx = pr.state.x - font.x;
-          const dy = pr.state.y - font.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= font.radius + 40 && dist > 1) {
-            this.moveWithCollision(pr.state, dx / dist * 48, dy / dist * 48, 9);
-          }
-        }
-        const regionName = font.label || "the Borderlands";
-        this.pushSystemChat(
-          `${capturer.username} conquered the ${fontTitle} at ${regionName} (+50g)!`
-        );
-      }
-    } else if (occupants.length >= 2) {
-      font.ownerId = "contested";
-    } else {
-      font.ownerId = "neutral";
-      if (this.overworldFontChargeAcc > 0) {
-        this.overworldFontChargeAcc = Math.max(0, this.overworldFontChargeAcc - dtSec * 5);
-        font.stage = Math.floor(this.overworldFontChargeAcc);
       }
     }
   }
@@ -14096,11 +13953,6 @@ var GameRoom = class _GameRoom {
     let isCrit = Boolean(opts?.isCrit);
     if (attacker && this.pvpEnabled) {
       effectiveRaw = Math.max(1, Math.round(rawDamage * 0.55));
-      if (this.zones.some(
-        (z) => z.kind === "overworld_font" && z.quadrant === 1 && Math.hypot(attacker.x - z.x, attacker.y - z.y) <= z.radius
-      )) {
-        effectiveRaw = Math.round(effectiveRaw * 1.22);
-      }
       if (attackerActivePassive === "eagle_keenness") {
         const distToTarget = Math.hypot(p.x - attacker.x, p.y - attacker.y);
         if (distToTarget >= 180) {
@@ -15563,7 +15415,7 @@ function projectOpenWorldSnapshotForClient(baseNetSnap, viewerId, tickIndex, pre
     const maxReach = OPEN_WORLD_ENTITY_INTEREST_RADIUS + (z.radius || 0);
     const dx = z.x - vxCenter;
     const dy = z.y - vyCenter;
-    if (dx * dx + dy * dy <= maxReach * maxReach || z.ownerId === viewerId || z.kind === "overworld_font") {
+    if (dx * dx + dy * dy <= maxReach * maxReach || z.ownerId === viewerId) {
       if (z.maxTtlMs >= 1500) {
         projectedZones.push({
           ...z,

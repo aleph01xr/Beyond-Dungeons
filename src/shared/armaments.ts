@@ -1587,8 +1587,8 @@ export function getWeaponSwingDurationMs(
   comboStep: number,
   swingKind: 'primary' | 'tactical' | 'ult'
 ): number {
-  if (swingKind === 'ult') return 330;
-  if (swingKind === 'tactical') return 285;
+  if (swingKind === 'ult') return 480;
+  if (swingKind === 'tactical') return 420;
   const resolved =
     equippedWeapon === null
       ? null
@@ -1598,31 +1598,31 @@ export function getWeaponSwingDurationMs(
   const step = ((comboStep % 3) + 3) % 3;
   switch (resolved) {
     case 'vanguard_sunforged_claymore':
-      return step === 2 ? 265 : 225;
+      return step === 2 ? 445 : 365;
     case 'vanguard_crimson_halberd':
-      return step === 2 ? 255 : 215;
+      return step === 2 ? 430 : 350;
     case 'vanguard_stormbreaker_flail':
-      return step === 2 ? 255 : 210;
+      return step === 2 ? 435 : 345;
     case 'ranger_ashwood_recurve':
-      return step === 2 ? 220 : 195;
+      return step === 2 ? 380 : 320;
     case 'ranger_galewind_twinbow':
-      return step === 2 ? 205 : 180;
+      return step === 2 ? 355 : 295;
     case 'ranger_eclipse_longbow':
-      return step === 2 ? 245 : 215;
+      return step === 2 ? 425 : 355;
     case 'arcanist_runebound_spire':
-      return step === 2 ? 235 : 205;
+      return step === 2 ? 405 : 335;
     case 'arcanist_cinderflare_rod':
-      return step === 2 ? 235 : 200;
+      return step === 2 ? 410 : 340;
     case 'arcanist_chronostar_scepter':
-      return step === 2 ? 230 : 195;
+      return step === 2 ? 395 : 325;
     case 'cleric_dawnstar_mace':
-      return step === 2 ? 250 : 215;
+      return step === 2 ? 425 : 350;
     case 'cleric_solaris_censer':
-      return step === 2 ? 240 : 210;
+      return step === 2 ? 415 : 340;
     case 'cleric_seraphim_crozier':
-      return step === 2 ? 255 : 220;
+      return step === 2 ? 435 : 355;
     default:
-      return step === 2 ? 225 : 195;
+      return step === 2 ? 385 : 320;
   }
 }
 

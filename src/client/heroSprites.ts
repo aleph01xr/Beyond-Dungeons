@@ -17,9 +17,16 @@ import {
   type HeroSwingKind,
 } from './heroCombatAnim.ts';
 import {
+  drawPixelArc,
+  drawPixelChevron,
+  drawPixelConeSector,
+  drawPixelDisc,
   drawPixelEllipse,
   drawPixelEllipseRing,
+  drawPixelLine,
+  drawPixelPolygonOutline,
   drawPixelPolyline,
+  drawPixelRing,
   drawSteppedPixelCrescent,
 } from './pixelSkillVfx.ts';
 
@@ -238,10 +245,11 @@ function computeWhippingArcBounds(
   reverse: boolean
 ): { a0: number; a1: number } {
   const clamped = Math.max(0, Math.min(1, progress));
-  const headT = 1 - Math.pow(1 - Math.min(1, clamped * 1.18), 3);
-  const tailT = Math.max(0, (clamped - 0.34) / 0.66);
-  const tailEase = tailT * tailT;
-  const s0 = -arcSpan * 0.5 + arcSpan * 0.84 * tailEase;
+  // Smooth S-whip head expansion followed by delayed tail catch-up so crescents unfold cleanly across frames
+  const headT = 1 - Math.pow(1 - Math.min(1, clamped * 1.32), 3);
+  const tailT = Math.max(0, (clamped - 0.28) / 0.72);
+  const tailEase = tailT * tailT * (0.45 + 0.55 * tailT);
+  const s0 = -arcSpan * 0.5 + arcSpan * 0.82 * tailEase;
   const s1 = -arcSpan * 0.5 + arcSpan * headT;
   return reverse ? { a0: -s1, a1: -s0 } : { a0: s0, a1: s1 };
 }
@@ -581,16 +589,34 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
-    // 3-step cascading blade motion-smear trail during active swing
-    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+    // 4-step contoured weapon silhouette motion-smear trail during active swing (pure fillRect)
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.92) {
       const smearSign = slash.reverse ? 1 : -1;
-      const smearAlphaBase = Math.max(0, 1 - slash.progress);
-      for (let g = 1; g <= 3; g++) {
+      const smearAlphaBase = Math.max(0, 1 - slash.progress * 0.95);
+      for (let g = 1; g <= 4; g++) {
         ctx.save();
-        ctx.rotate(smearSign * (0.16 * g));
-        ctx.globalAlpha = (0.34 / g) * smearAlphaBase;
-        ctx.fillStyle = isHalberd ? '#FCA5A5' : isFlail ? '#7DD3FC' : '#FEF08A';
-        ctx.fillRect(-1.8, -26, 3.6 - g * 0.4, 22);
+        ctx.rotate(smearSign * (0.14 * g));
+        ctx.globalAlpha = (0.36 / (g * 0.88)) * smearAlphaBase;
+        if (isHalberd) {
+          ctx.fillStyle = g === 1 ? '#FCA5A5' : g === 2 ? '#EF4444' : '#B91C1C';
+          ctx.fillRect(-1, -24, Math.max(1.2, 2.6 - g * 0.3), 24);
+          ctx.fillRect(1.5, -26, Math.max(3, 8.5 - g * 1.2), Math.max(6, 15 - g * 1.6));
+          ctx.fillStyle = '#FEE2E2';
+          ctx.fillRect(7 - g * 0.9, -26, 1.5, 13);
+        } else if (isFlail) {
+          ctx.fillStyle = g === 1 ? '#BAE6FD' : g === 2 ? '#38BDF8' : '#0284C7';
+          const ghostBallY = -16.5 * weapon.chainExtend;
+          ctx.fillRect(-0.8, -14, 1.6, 10);
+          ctx.fillRect(-4 + g * 0.4, ghostBallY - 4 + g * 0.4, Math.max(3, 8 - g), Math.max(3, 8 - g));
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(-1.5, ghostBallY - 1.5, 3, 3);
+        } else {
+          ctx.fillStyle = g === 1 ? '#FEF9C3' : g === 2 ? '#FDE047' : '#F59E0B';
+          ctx.fillRect(-0.8, -28 + g * 1.2, Math.max(1.5, 3.6 - g * 0.45), 6);
+          ctx.fillRect(-1.6, -23, Math.max(1.8, 4.4 - g * 0.5), 21);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(1.2, -25 + g, 1.2, 18);
+        }
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -705,16 +731,28 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
       const slamX = Math.round(slash.slamOffsetX / 2) * 2;
       const slamY = Math.round(slash.slamOffsetY / 2) * 2;
       const easeT = 1 - Math.pow(1 - t, 2);
-      const fadeEnv = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
-      const slamR = 16 + easeT * 26;
-      ctx.globalAlpha = 0.36 * fadeEnv;
+      const fadeEnv = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.3));
+      const slamR = 16 + easeT * 28;
+      ctx.globalAlpha = 0.34 * fadeEnv;
       ctx.fillStyle = '#0284C7';
       drawPixelEllipse(ctx, slamX, slamY, slamR, slamR * 0.62, 2);
 
+      // Inner expanding shockwave echo
+      ctx.globalAlpha = 0.62 * fadeEnv;
+      ctx.fillStyle = '#38BDF8';
+      drawPixelEllipseRing(ctx, slamX, slamY, slamR * 0.64, slamR * 0.4, 0, 2, 2);
+
+      // Outer primary lightning crater ring
       ctx.globalAlpha = 0.95 * fadeEnv;
       ctx.fillStyle = '#7DD3FC';
       drawPixelEllipseRing(ctx, slamX, slamY, slamR, slamR * 0.6, 0, easeT > 0.65 ? 2 : 4, 2);
 
+      // Secondary outer air-shock ripple
+      ctx.globalAlpha = 0.55 * fadeEnv;
+      ctx.fillStyle = '#BAE6FD';
+      drawPixelEllipseRing(ctx, slamX, slamY, slamR * 1.18, slamR * 0.72, 0, 2, 2);
+
+      ctx.globalAlpha = fadeEnv;
       ctx.fillStyle = '#FDE047';
       drawPixelPolyline(
         ctx,
@@ -727,11 +765,29 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
         2,
         2
       );
+      drawPixelPolyline(
+        ctx,
+        [
+          { x: slamX - 4, y: slamY - slamR * 0.52 },
+          { x: slamX + 2, y: slamY - slamR * 0.16 },
+          { x: slamX - 2, y: slamY + slamR * 0.22 },
+          { x: slamX + 4, y: slamY + slamR * 0.56 },
+        ],
+        2,
+        2
+      );
 
-      ctx.globalAlpha = fadeEnv;
+      // Stepped impact sparks radiating from crater
+      const sparkSpread = Math.round((8 + easeT * 18) / 2) * 2;
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(slamX - sparkSpread, slamY - Math.round((sparkSpread * 0.45) / 2) * 2, 2, 2);
+      ctx.fillRect(slamX + sparkSpread - 2, slamY - Math.round((sparkSpread * 0.45) / 2) * 2, 2, 2);
+      ctx.fillRect(slamX - sparkSpread + 4, slamY + Math.round((sparkSpread * 0.42) / 2) * 2, 2, 2);
+      ctx.fillRect(slamX + sparkSpread - 6, slamY + Math.round((sparkSpread * 0.42) / 2) * 2, 2, 2);
+
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(slamX - 4, slamY - 4, 4, 4);
-      ctx.fillRect(slamX, slamY - 2, 4, 4);
+      ctx.fillRect(slamX - 6, slamY - 2, 12, 4);
+      ctx.fillRect(slamX - 2, slamY - 4, 4, 8);
       ctx.restore();
       return;
     }
@@ -1264,23 +1320,19 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
         ctx.fillRect(arrowX + 10, -3.5, 3, 2.8);
         ctx.fillRect(arrowX + 10, 0.7, 3, 2.8);
         if (weapon.drawPull > 1.5) {
-          ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          ctx.arc(arrowX + 10, 0, 5, -0.7, 0.7);
-          ctx.stroke();
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+          const gx = Math.round(arrowX + 12);
+          ctx.fillRect(gx - 2, -6, 2, 2);
+          ctx.fillRect(gx, -4, 2, 2);
+          ctx.fillRect(gx + 2, -2, 2, 4);
+          ctx.fillRect(gx, 2, 2, 2);
+          ctx.fillRect(gx - 2, 4, 2, 2);
         }
       } else if (atkProgress < 0.52) {
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.95)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(5, -2);
-        ctx.lineTo(16, -3);
-        ctx.moveTo(5, 2);
-        ctx.lineTo(16, 3);
-        ctx.moveTo(7, 0);
-        ctx.lineTo(18, 0);
-        ctx.stroke();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.92)';
+        ctx.fillRect(6, -3, 10, 2);
+        ctx.fillRect(8, 0, 10, 2);
+        ctx.fillRect(6, 3, 10, 2);
       }
     } else if (isEclipse) {
       // Heavy siege limbs physically flex backward during live hold-to-charge
@@ -1610,57 +1662,114 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
   if (!offArmBehind) drawRangerOffArm();
   drawRangerMainHandAndBow(!bowBehind, !mainArmBehind);
 
-  // Unarmed punch/kick crescent feedback OR bow release sonic shockwave!
+  // Eclipse Siege Longbow charge-up sight halo on limbs before release
+  if (combatPose.isCharging && !isUnarmed) {
+    const chT = Math.max(0, Math.min(1, combatPose.chargeRatio));
+    const snapCharge = Math.round(chT * 4) / 4;
+    const sightX = Math.round((aimCos * 14) / 2) * 2;
+    const sightY = Math.round((aimSin * 12 + torso.y - 1) / 2) * 2;
+    const ringR = Math.max(6, Math.round((14 - snapCharge * 6) / 2) * 2);
+    ctx.save();
+    ctx.globalAlpha = 0.45 + chT * 0.48;
+    ctx.fillStyle = chT >= 0.85 ? '#FDE047' : '#C084FC';
+    drawPixelRing(ctx, sightX, sightY, ringR, 2, 2, 2, 2, Math.floor(s.now * 0.015));
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(sightX - 2, sightY - 2, 4, 4);
+    ctx.restore();
+  }
+
+  // Pre-release pixel windup draw-gather sparkle for both bows and unarmed wind-palm
+  if (slash.progress < 0 && !isCharging && isAttacking) {
+    const gx = Math.round((aimCos * 10 + torso.x * 0.35) / 2) * 2;
+    const gy = Math.round((aimSin * 8 + torso.y - 1) / 2) * 2;
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = isUnarmed
+      ? '#6EE7B7'
+      : s.weaponId === 'ranger_eclipse_longbow'
+        ? '#C084FC'
+        : s.weaponId === 'ranger_galewind_twinbow'
+          ? '#67E8F9'
+          : '#A7F3D0';
+    ctx.fillRect(gx - 4, gy - 2, 2, 2);
+    ctx.fillRect(gx + 2, gy - 2, 2, 2);
+    ctx.fillRect(gx - 2, gy - 4, 4, 2);
+    ctx.fillRect(gx - 2, gy + 2, 4, 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(gx - 2, gy - 2, 4, 2);
+    ctx.restore();
+  }
+
+  // Distinct pixel bow-release snap, twin-arrow gale chevrons, or unarmed wind-strike
   if (slash.progress >= 0) {
     const t = slash.progress;
+    const easeT = 1 - Math.pow(1 - t, 2);
+    const fade = Math.min(1, Math.min(1, t / 0.11) * Math.pow(Math.max(0, 1 - t), 1.25));
     ctx.save();
     if (isUnarmed) {
-      ctx.translate(Math.round((aimCos * 8 + torso.x * 0.5) / 2) * 2, Math.round((aimSin * 8 + torso.y) / 2) * 2);
-      const { a0, a1 } = computeWhippingArcBounds(t, 1.9, slash.reverse);
-      drawPixelCrescentRibbon(ctx, {
-        originX: aimCos * 3,
-        originY: aimSin * 3,
-        radius: 23 * slash.radiusScale,
-        a0: localAim + a0,
-        a1: localAim + a1,
-        reverse: slash.reverse,
-        progress: t,
-        thickness: 6.5,
-        glowColor: '#059669',
-        coreColor: '#6EE7B7',
-        edgeColor: '#FFFFFF',
-        sparkColor: '#A7F3D0',
-        isFinisher: slash.isFinisher,
-        hitStopActive: combatPose.hitStopActive,
-      });
+      const palmX = Math.round((aimCos * (12 + easeT * 12) + torso.x * 0.4) / 2) * 2;
+      const palmY = Math.round((aimSin * (10 + easeT * 10) + torso.y) / 2) * 2;
+      ctx.globalAlpha = 0.88 * fade;
+      ctx.fillStyle = '#34D399';
+      drawPixelChevron(ctx, palmX, palmY, localAim, 12 + easeT * 8, 2, 2);
+      ctx.fillStyle = '#A7F3D0';
+      drawPixelArc(ctx, palmX - aimCos * 4, palmY - aimSin * 4, 14 + easeT * 6, localAim - 0.85, localAim + 0.85, 2, 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(palmX - 2, palmY - 2, 4, 4);
     } else {
       const isTwin = s.weaponId === 'ranger_galewind_twinbow';
       const isEclipse = s.weaponId === 'ranger_eclipse_longbow';
-      const easeT = 1 - Math.pow(1 - t, 2);
-      const bowWaveX = aimCos * (14 + easeT * 12);
-      const bowWaveY = aimSin * (12 + easeT * 12) + torso.y;
-      ctx.translate(bowWaveX, bowWaveY);
-      ctx.rotate(localAim);
-      const fade = Math.min(1, Math.min(1, t / 0.12) * Math.pow(Math.max(0, 1 - t), 1.35));
-      const waveR = (isEclipse ? 16 : isTwin ? 13 : 14) * slash.radiusScale * (0.72 + easeT * 0.68);
-      ctx.globalAlpha = 0.88 * fade;
-      ctx.strokeStyle = isEclipse ? '#C084FC' : isTwin ? '#22D3EE' : '#34D399';
-      ctx.lineWidth = Math.max(0.8, (isEclipse ? 3.2 : 2.5) * (1 - t * 0.35));
-      ctx.beginPath();
-      ctx.arc(-4, 0, waveR, -0.78, 0.78);
-      ctx.stroke();
+      const originX = Math.round((aimCos * 11 + torso.x * 0.35) / 2) * 2;
+      const originY = Math.round((aimSin * 9 + torso.y - 1) / 2) * 2;
+      const waveX = Math.round((aimCos * (14 + easeT * 17) + torso.x * 0.35) / 2) * 2;
+      const waveY = Math.round((aimSin * (12 + easeT * 16) + torso.y - 1) / 2) * 2;
+      const chevSize = Math.round(((isEclipse ? 17 : isTwin ? 14 : 15) * slash.radiusScale * (0.72 + easeT * 0.55)) / 2) * 2;
+      const waveCol = isEclipse ? '#C084FC' : isTwin ? '#22D3EE' : '#34D399';
+      const accentCol = isEclipse ? '#FDE047' : isTwin ? '#BAE6FD' : '#A7F3D0';
 
-      ctx.strokeStyle = isEclipse ? '#FDE047' : '#FFFFFF';
-      ctx.lineWidth = Math.max(0.6, 1.6 * (1 - t * 0.3));
-      ctx.beginPath();
-      ctx.moveTo(waveR * 0.45, -waveR * 0.55);
-      ctx.lineTo(waveR * 0.95, 0);
-      ctx.lineTo(waveR * 0.45, waveR * 0.55);
-      ctx.stroke();
+      // Bowstring release twang diamond flash at riser origin
+      if (t < 0.52) {
+        const snapFade = Math.max(0, 1 - t / 0.52);
+        ctx.globalAlpha = 0.8 * snapFade;
+        ctx.fillStyle = accentCol;
+        ctx.fillRect(originX - 2, originY - 6, 4, 12);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(originX - 2, originY - 2, 4, 4);
+      }
 
+      // Stepped pixel sonic arrow-cone chevron & slipstream wake
+      ctx.globalAlpha = 0.58 * fade;
+      ctx.fillStyle = accentCol;
+      drawPixelChevron(ctx, waveX - Math.round((aimCos * 6) / 2) * 2, waveY - Math.round((aimSin * 6) / 2) * 2, localAim, Math.max(8, chevSize * 0.72), 2, 2);
+
+      ctx.globalAlpha = 0.94 * fade;
+      ctx.fillStyle = waveCol;
+      drawPixelChevron(ctx, waveX, waveY, localAim, chevSize, isEclipse ? 4 : 2, 2);
+
+      if (isTwin) {
+        // Galewind Twinbow: dual split-arrow gale chevrons flanking forward cone
+        const perpX = Math.round((-aimSin * 6) / 2) * 2;
+        const perpY = Math.round((aimCos * 6) / 2) * 2;
+        ctx.globalAlpha = 0.75 * fade;
+        ctx.fillStyle = '#67E8F9';
+        drawPixelChevron(ctx, waveX + perpX, waveY + perpY, localAim - 0.14, Math.max(8, chevSize * 0.65), 2, 2);
+        drawPixelChevron(ctx, waveX - perpX, waveY - perpY, localAim + 0.14, Math.max(8, chevSize * 0.65), 2, 2);
+      } else if (isEclipse) {
+        // Eclipse Longbow: stepping cosmic purple/gold sonic ring at bow launch
+        ctx.globalAlpha = 0.85 * fade;
+        ctx.fillStyle = '#FDE047';
+        drawPixelRing(ctx, originX, originY, 8 + easeT * 10, 2, 2, 3, 2);
+      }
+
+      // Leading slipstream sparks
+      const tipX = Math.round((waveX + aimCos * 6) / 2) * 2;
+      const tipY = Math.round((waveY + aimSin * 6) / 2) * 2;
+      ctx.globalAlpha = 0.9 * fade;
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(waveR * 0.85, -1.5, 3, 3);
-      ctx.globalAlpha = 1;
+      ctx.fillRect(tipX - 2, tipY - 2, 4, 4);
+      ctx.fillStyle = accentCol;
+      ctx.fillRect(originX - 2 + Math.round((aimCos * (8 + easeT * 14)) / 2) * 2, originY - 6, 2, 2);
+      ctx.fillRect(originX - 2 + Math.round((aimCos * (8 + easeT * 14)) / 2) * 2, originY + 4, 2, 2);
     }
     ctx.restore();
   }
@@ -1675,6 +1784,7 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     idleWave,
     now,
     isAttacking,
+    atkProgress,
     swingAmp,
     localAim,
     walkPhase,
@@ -1702,16 +1812,23 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
-    // Cascading arcane staff motion-smear trail during active cast swing
-    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+    // 3-step contoured arcane staff & catalyst motion-smear trail during active cast swing
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.92) {
       const smearSign = slash.reverse ? 1 : -1;
-      const smearAlphaBase = Math.max(0, 1 - slash.progress);
-      for (let g = 1; g <= 2; g++) {
+      const smearAlphaBase = Math.max(0, 1 - slash.progress * 0.95);
+      for (let g = 1; g <= 3; g++) {
         ctx.save();
-        ctx.rotate(smearSign * (0.18 * g));
-        ctx.globalAlpha = (0.3 / g) * smearAlphaBase;
+        ctx.rotate(smearSign * (0.15 * g));
+        ctx.globalAlpha = (0.34 / (g * 0.85)) * smearAlphaBase;
         ctx.fillStyle = isCinder ? '#FB923C' : isChrono ? '#FDE047' : '#38BDF8';
-        ctx.fillRect(-1.5, -24, 3, 20);
+        ctx.fillRect(-0.8, -19, 1.8, 17);
+        if (isCinder) {
+          ctx.fillRect(-3 + g * 0.4, -24 + g * 0.5, 6 - g * 0.8, 6);
+        } else if (isChrono) {
+          ctx.fillRect(-3.5 + g * 0.4, -24 + g * 0.4, 7 - g * 0.9, 5);
+        } else {
+          ctx.fillRect(-2.5 + g * 0.3, -24 + g * 0.4, 5 - g * 0.7, 6);
+        }
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -1737,11 +1854,11 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
       ctx.fillRect(3.5, -20, 2, 4.5);
       const flicker = Math.sin(now * 0.018) * 1.4;
       if (flareIntensity > 0.1) {
-        ctx.strokeStyle = `rgba(249, 115, 22, ${0.85 * flareIntensity})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0.5, -21 + flicker * 0.4, 6 + flareIntensity * 4.5, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.85 * flareIntensity);
+        ctx.fillStyle = '#F97316';
+        drawPixelRing(ctx, 0.5, -21 + flicker * 0.4, 6 + flareIntensity * 4.5, 2, 2, 2, 2);
+        ctx.restore();
       }
       ctx.fillStyle = '#EA580C';
       ctx.fillRect(-2.5, -22 + flicker * 0.5, 6, 6);
@@ -1778,11 +1895,11 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
       ctx.restore();
 
       if (flareIntensity > 0.1) {
-        ctx.strokeStyle = `rgba(253, 224, 71, ${0.85 * flareIntensity})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0.5, coreY, 7 + flareIntensity * 4, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.85 * flareIntensity);
+        ctx.fillStyle = '#FDE047';
+        drawPixelRing(ctx, 0.5, coreY, 7 + flareIntensity * 4, 2, 2, 2, 2);
+        ctx.restore();
       }
       ctx.fillStyle = flareIntensity > 0.5 ? '#FFFFFF' : '#38BDF8';
       ctx.fillRect(-1.5, coreY - 2, 4, 4);
@@ -1801,11 +1918,11 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
 
       const crystalBob = Math.sin(now * 0.01) * 1.4;
       if (flareIntensity > 0.1) {
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.85 * flareIntensity})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(0.5, -21 + crystalBob, 6 + flareIntensity * 4, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 0.85 * flareIntensity);
+        ctx.fillStyle = '#38BDF8';
+        drawPixelRing(ctx, 0.5, -21 + crystalBob, 6 + flareIntensity * 4, 2, 2, 2, 2);
+        ctx.restore();
       }
       ctx.fillStyle = flareIntensity > 0.5 ? '#E0F2FE' : '#38BDF8';
       ctx.fillRect(-2, -23 + crystalBob, 5, 5);
@@ -2062,53 +2179,100 @@ function drawArcanist(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
   if (!offArmBehind) drawArcanistOffArm();
   drawArcanistMainHandAndStaff(!staffBehind, !mainArmBehind);
 
-  // Directional spellcast burst wave & starburst sigil matching weapon + combo beat
+  // Early windup stepped pixel gathering circle converging into staff focus
+  if (isAttacking && slash.progress < 0 && atkProgress < 0.34) {
+    const chT = Math.min(1, atkProgress / 0.28);
+    const chRadius = Math.max(6, Math.round((13 - chT * 6) / 2) * 2);
+    const chX = Math.round((aimCos * 14) / 2) * 2;
+    const chY = Math.round((aimSin * 12 + floatBob - 2) / 2) * 2;
+    const runeCol = isCinder ? '#FB923C' : isChrono ? '#FDE047' : isUnarmed ? '#93C5FD' : '#38BDF8';
+    ctx.save();
+    ctx.globalAlpha = 0.4 + chT * 0.55;
+    ctx.fillStyle = runeCol;
+    drawPixelPolygonOutline(ctx, chX, chY, chRadius, isCinder ? 5 : 4, localAim + chT * 1.4, 2, 2);
+    ctx.fillStyle = '#FFFFFF';
+    for (let m = 0; m < 4; m++) {
+      const ma = chT * 4.5 + (m * Math.PI) / 2;
+      const mx = Math.round((chX + Math.cos(ma) * chRadius) / 2) * 2;
+      const my = Math.round((chY + Math.sin(ma) * chRadius) / 2) * 2;
+      ctx.fillRect(mx - 1, my - 1, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  // Stepped 16-bit Pixel Runic Conjuration Circle + Directional Spell Discharge (ZERO melee sword-slash ribbon!)
   if (slash.progress >= 0) {
     const t = slash.progress;
     const easeT = 1 - Math.pow(1 - t, 2);
-    const burstFade = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
-    const fx = aimCos * (19 + easeT * 14);
-    const fy = aimSin * (17 + easeT * 14) + floatBob;
-    const starColor = isCinder ? '#F97316' : isChrono ? '#FDE047' : '#38BDF8';
-    const glowColor = isCinder ? '#EA580C' : isChrono ? '#F59E0B' : '#6366F1';
-    const sparkColor = isCinder ? '#FDE047' : isChrono ? '#E0F2FE' : '#C084FC';
+    const burstFade = Math.min(1, Math.min(1, t / 0.13) * Math.pow(Math.max(0, 1 - t), 1.25));
+    const fx = Math.round((aimCos * (15 + easeT * 9)) / 2) * 2;
+    const fy = Math.round((aimSin * (13 + easeT * 8) + floatBob - 1) / 2) * 2;
+    const pulseX = Math.round((aimCos * (22 + easeT * 17)) / 2) * 2;
+    const pulseY = Math.round((aimSin * (19 + easeT * 15) + floatBob - 1) / 2) * 2;
+    const starColor = isCinder ? '#F97316' : isChrono ? '#FDE047' : isUnarmed ? '#60A5FA' : '#38BDF8';
+    const glowColor = isCinder ? '#EA580C' : isChrono ? '#F59E0B' : isUnarmed ? '#3B82F6' : '#6366F1';
+    const sparkColor = isCinder ? '#FDE047' : isChrono ? '#E0F2FE' : isUnarmed ? '#BFDBFE' : '#C084FC';
+    const sigilR = Math.max(8, Math.round((8.5 * swingAmp * slash.radiusScale * (0.8 + easeT * 0.48)) / 2) * 2);
+
     ctx.save();
-    ctx.globalAlpha = burstFade;
+    // 1. Expanding directional mana cone & spell shock-chevron launching forward along aim
+    ctx.globalAlpha = 0.34 * burstFade;
     ctx.fillStyle = glowColor;
-    const burstR = 6.2 * swingAmp * slash.radiusScale * (0.8 + easeT * 0.35) * (1 - t * 0.35);
-    ctx.beginPath();
-    ctx.arc(fx, fy, burstR, 0, Math.PI * 2);
-    ctx.fill();
+    drawPixelConeSector(ctx, fx, fy, sigilR * 1.9, localAim - 0.44, localAim + 0.44, 2);
 
-    // Crisp 4-point pixel spellburst star
-    const crossLen = burstR * 1.45;
+    ctx.globalAlpha = 0.9 * burstFade;
     ctx.fillStyle = starColor;
-    ctx.fillRect(fx - crossLen, fy - 1.5, crossLen * 2, 3);
-    ctx.fillRect(fx - 1.5, fy - crossLen, 3, crossLen * 2);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(fx - 2.5, fy - 2.5, 5, 5);
-    ctx.globalAlpha = 1;
+    drawPixelChevron(ctx, pulseX, pulseY, localAim, Math.round((sigilR * 1.1) / 2) * 2, slash.isFinisher ? 4 : 2, 2);
+    ctx.fillStyle = sparkColor;
+    drawPixelArc(ctx, fx, fy, sigilR * 1.45, localAim - 0.62, localAim + 0.62, 2, 2, 3, 2);
 
-    // Sweeping spell wave crescent ribbon with whipping head & tail catch-up
-    ctx.translate(Math.round((aimCos * 7 + torso.x * 0.55) / 2) * 2, Math.round((aimSin * 7 + floatBob) / 2) * 2);
-    const span = slash.isFinisher ? 2.45 : 1.95;
-    const { a0, a1 } = computeWhippingArcBounds(t, span, slash.reverse);
-    drawPixelCrescentRibbon(ctx, {
-      originX: aimCos * 4,
-      originY: aimSin * 4,
-      radius: 24 * slash.radiusScale,
-      a0: localAim + a0,
-      a1: localAim + a1,
-      reverse: slash.reverse,
-      progress: t,
-      thickness: 7.5,
-      glowColor,
-      coreColor: starColor,
-      edgeColor: '#FFFFFF',
-      sparkColor,
-      isFinisher: slash.isFinisher,
-      hitStopActive: combatPose.hitStopActive,
-    });
+    // 2. Rotating stepped-pixel Magic Casting Circle at catalyst muzzle
+    ctx.globalAlpha = 0.92 * burstFade;
+    if (isChrono) {
+      // Twin counter-rotating astrolabe dial + cardinal time-needles
+      ctx.fillStyle = '#FBBF24';
+      drawPixelRing(ctx, fx, fy, sigilR * 1.12, 2, 2, 3, 2, Math.floor(t * 10));
+      ctx.fillStyle = '#38BDF8';
+      drawPixelPolygonOutline(ctx, fx, fy, sigilR * 0.72, 4, localAim - t * 2.2, 2, 2);
+      ctx.fillStyle = '#FEF08A';
+      drawPixelLine(ctx, fx - sigilR, fy, fx + sigilR, fy, 2, 2);
+      drawPixelLine(ctx, fx, fy - sigilR, fx, fy + sigilR, 2, 2);
+    } else if (isCinder) {
+      // Pyromancy brazier pentagram & ember crown sparks
+      ctx.fillStyle = '#FB923C';
+      drawPixelRing(ctx, fx, fy, sigilR * 1.15, 2, 2, 2, 2, Math.floor(t * 8));
+      ctx.fillStyle = '#FDE047';
+      drawPixelPolygonOutline(ctx, fx, fy, sigilR * 0.85, 5, localAim + t * 2.1, 2, 2);
+      ctx.fillStyle = '#EF4444';
+      ctx.fillRect(fx - 4, fy - sigilR - 2, 2, 4);
+      ctx.fillRect(fx + 2, fy + sigilR - 2, 2, 4);
+    } else if (isUnarmed) {
+      // Compact hand-conjured astral seal
+      ctx.fillStyle = '#93C5FD';
+      drawPixelRing(ctx, fx, fy, Math.max(6, sigilR * 0.82), 2, 2);
+      ctx.fillStyle = '#E0E7FF';
+      drawPixelPolygonOutline(ctx, fx, fy, Math.max(4, sigilR * 0.56), 4, localAim + t * 2.0, 2, 2);
+    } else {
+      // Runebound Spire: Hexagonal astral rune gate + diamond inner lattice
+      ctx.fillStyle = '#C084FC';
+      drawPixelRing(ctx, fx, fy, sigilR * 1.12, 2, 2, 4, 2, Math.floor(t * 8));
+      ctx.fillStyle = '#38BDF8';
+      drawPixelPolygonOutline(ctx, fx, fy, sigilR * 0.86, 6, localAim + t * 2.2, 2, 2);
+      ctx.fillStyle = '#818CF8';
+      drawPixelPolygonOutline(ctx, fx, fy, sigilR * 0.54, 4, localAim - t * 2.5, 2, 2);
+    }
+
+    // 3. Hot spell core starburst + trailing conjuration glyph sparks
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(fx - 2, fy - 2, 4, 4);
+    ctx.fillStyle = sparkColor;
+    for (let k = 0; k < 4; k++) {
+      const ka = localAim + (k - 1.5) * 0.36;
+      const dist = sigilR * (0.95 + easeT * 0.75);
+      const sx = Math.round((fx + Math.cos(ka) * dist) / 2) * 2;
+      const sy = Math.round((fy + Math.sin(ka) * dist) / 2) * 2;
+      ctx.fillRect(sx - 2, sy - 2, 4, 4);
+    }
     ctx.restore();
   }
 
@@ -2224,16 +2388,23 @@ function drawCleric(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
     ctx.save();
     ctx.translate(weapon.offX, weapon.offY);
     ctx.rotate(weapon.angle);
-    // Cascading mace/crozier motion-smear trail during active swing
-    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.88) {
+    // 3-step contoured mace/censer/crozier silhouette motion-smear trail during active swing
+    if (!isUnarmed && slash.progress >= 0 && slash.progress < 0.92) {
       const smearSign = slash.reverse ? 1 : -1;
-      const smearAlphaBase = Math.max(0, 1 - slash.progress);
-      for (let g = 1; g <= 2; g++) {
+      const smearAlphaBase = Math.max(0, 1 - slash.progress * 0.95);
+      for (let g = 1; g <= 3; g++) {
         ctx.save();
-        ctx.rotate(smearSign * (0.17 * g));
-        ctx.globalAlpha = (0.3 / g) * smearAlphaBase;
+        ctx.rotate(smearSign * (0.15 * g));
+        ctx.globalAlpha = (0.34 / (g * 0.85)) * smearAlphaBase;
         ctx.fillStyle = isCenser ? '#34D399' : '#FEF08A';
-        ctx.fillRect(-1.5, -23, 3, 19);
+        ctx.fillRect(-0.8, -19, 1.8, 17);
+        if (isCenser) {
+          ctx.fillRect(1.5, -20 + g, Math.max(3, 6 - g * 0.8), 6);
+        } else if (isCrozier) {
+          ctx.fillRect(-1, -26 + g * 0.6, Math.max(4, 7.5 - g), 5);
+        } else {
+          ctx.fillRect(-3.5 + g * 0.5, -23 + g * 0.5, Math.max(4, 8 - g * 1.1), Math.max(4, 8 - g * 1.1));
+        }
         ctx.restore();
       }
       ctx.globalAlpha = 1;
@@ -2311,72 +2482,176 @@ function drawCleric(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
   };
 
   const drawSweepArc = () => {
-    if (slash.progress < 0) return;
-    const t = slash.progress;
-    ctx.save();
-    if (slash.style === 'crook_plant') {
-      // Seraphim Crozier Beat 2 finisher: sunlit judgment ground-burst halo & pillar
-      const gx = aimCos * 20;
-      const gy = aimSin * 16 + 2 + torso.y;
-      const easeT = 1 - Math.pow(1 - t, 2);
-      const fadeEnv = Math.min(1, Math.min(1, t / 0.14) * Math.pow(Math.max(0, 1 - t), 1.35));
-      const r = 14 + easeT * 24;
-      ctx.globalAlpha = 0.36 * fadeEnv;
-      ctx.fillStyle = '#FACC15';
-      ctx.beginPath();
-      ctx.ellipse(gx, gy, r, r * 0.58, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.96 * fadeEnv).toFixed(2)})`;
-      ctx.lineWidth = Math.max(0.8, 3.6 * (1 - easeT * 0.5));
-      ctx.beginPath();
-      ctx.ellipse(gx, gy, r, r * 0.56, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = `rgba(254, 249, 195, ${(0.65 * fadeEnv).toFixed(2)})`;
-      ctx.fillRect(gx - 3.5, gy - 26 * (1 - easeT * 0.25), 7, 26 * (1 - easeT * 0.25));
-      ctx.globalAlpha = fadeEnv;
+    if (slash.progress < 0) {
+      if (!isAttacking) return;
+      const wx = Math.round((weapon.offX + Math.sin(weapon.angle) * 6) / 2) * 2;
+      const wy = Math.round((weapon.offY - Math.cos(weapon.angle) * 6) / 2) * 2;
+      ctx.save();
+      ctx.globalAlpha = 0.78;
+      ctx.fillStyle = s.weaponId === 'cleric_solaris_censer' ? '#34D399' : s.weaponId ? '#FDE047' : '#FEF9C3';
+      ctx.fillRect(wx - 2, wy - 6, 4, 2);
+      ctx.fillRect(wx - 2, wy + 4, 4, 2);
+      ctx.fillRect(wx - 6, wy - 2, 2, 4);
+      ctx.fillRect(wx + 4, wy - 2, 2, 4);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(gx - 2, gy - 2, 4, 4);
+      ctx.fillRect(wx - 2, wy - 2, 4, 4);
+      ctx.restore();
+      return;
+    }
+    const t = slash.progress;
+    const easeT = 1 - Math.pow(1 - t, 2);
+    const fadeEnv = Math.min(1, Math.min(1, t / 0.13) * Math.pow(Math.max(0, 1 - t), 1.25));
+    ctx.save();
+
+    if (slash.style === 'crook_plant') {
+      // Seraphim Crozier Beat 2 finisher: pure 2px pixel consecrated floor rings & sunlit judgment pillar
+      const gx = Math.round((aimCos * 20) / 2) * 2;
+      const gy = Math.round((aimSin * 16 + 2 + torso.y) / 2) * 2;
+      const r = 14 + easeT * 24;
+      ctx.globalAlpha = 0.34 * fadeEnv;
+      ctx.fillStyle = '#FACC15';
+      drawPixelEllipse(ctx, gx, gy, r, r * 0.56, 2);
+
+      ctx.globalAlpha = 0.68 * fadeEnv;
+      ctx.fillStyle = '#FEF08A';
+      drawPixelEllipseRing(ctx, gx, gy, r * 0.62, r * 0.35, 0, 2, 2);
+
+      ctx.globalAlpha = 0.94 * fadeEnv;
+      ctx.fillStyle = '#FDE047';
+      drawPixelEllipseRing(ctx, gx, gy, r, r * 0.56, 0, easeT > 0.6 ? 2 : 4, 2);
+
+      const pillarH = Math.round((28 * (1 - easeT * 0.2)) / 2) * 2;
+      ctx.globalAlpha = 0.42 * fadeEnv;
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(gx - 6, gy - pillarH, 12, pillarH);
+      ctx.globalAlpha = 0.85 * fadeEnv;
+      ctx.fillStyle = '#FEF9C3';
+      ctx.fillRect(gx - 2, gy - pillarH - 2, 4, pillarH + 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(gx - 4, gy - 2, 8, 4);
+      ctx.fillRect(gx - 2, gy - 4, 4, 8);
+      // Rising consecrated motes
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(gx - 6, gy - 8 - Math.round((easeT * 18) / 2) * 2, 2, 2);
+      ctx.fillRect(gx + 4, gy - 6 - Math.round((easeT * 20) / 2) * 2, 2, 2);
       ctx.restore();
       return;
     }
 
-    ctx.translate(Math.round((aimCos * 7.5 + torso.x * 0.55) / 2) * 2, Math.round((aimSin * 8 + torso.y) / 2) * 2);
-    const radiusBase = (isUnarmed ? 23 : 31) * slash.radiusScale;
-    const { a0, a1 } = computeWhippingArcBounds(t, slash.arcSpan, slash.reverse);
+    if (slash.style === 'censer_arc') {
+      // Solaris War-Censer: billowing emerald/gold sacred incense ribbon + floating '+' sanctuary crosses
+      const ox = Math.round((aimCos * 8 + torso.x * 0.55) / 2) * 2;
+      const oy = Math.round((aimSin * 8 + torso.y) / 2) * 2;
+      const radiusBase = 28 * slash.radiusScale;
+      const { a0, a1 } = computeWhippingArcBounds(t, slash.arcSpan, slash.reverse);
+      const startA = localAim + a0;
+      const endA = localAim + a1;
+      const phase = Math.floor(t * 7);
 
-    const glowColor = isUnarmed
-      ? '#D97706'
-      : isCenser
-        ? '#059669'
-        : isCrozier
-          ? '#F59E0B'
-          : '#D97706';
-    const coreColor = isUnarmed
-      ? '#FEF08A'
-      : isCenser
-        ? '#34D399'
-        : isCrozier
-          ? '#FEF08A'
-          : '#FDE047';
-    const sparkColor = isCenser ? '#A7F3D0' : '#FACC15';
+      ctx.globalAlpha = 0.84 * fadeEnv;
+      ctx.fillStyle = '#059669';
+      drawPixelArc(ctx, ox, oy, radiusBase * 0.86, startA, endA, 4, 2, 2, 3, phase);
+      ctx.fillStyle = '#34D399';
+      drawPixelArc(ctx, ox, oy, radiusBase, startA, endA, 4, 2, 3, 2, phase + 1);
+      ctx.fillStyle = '#FEF08A';
+      drawPixelArc(ctx, ox, oy, radiusBase + 4, startA, endA, 2, 2, 2, 4, phase);
 
-    drawPixelCrescentRibbon(ctx, {
-      originX: aimCos * 3,
-      originY: aimSin * 3,
-      radius: radiusBase * (1 + (swingAmp - 1) * 0.32),
-      a0: localAim + a0,
-      a1: localAim + a1,
-      reverse: slash.reverse,
-      progress: t,
-      thickness: isUnarmed ? 6.5 : 9.0,
-      glowColor,
-      coreColor,
-      edgeColor: '#FFFFFF',
-      sparkColor,
-      isFinisher: slash.isFinisher || swingAmp > 1.05,
-      hitStopActive: combatPose.hitStopActive,
-    });
+      // 3 billowing sanctuary incense puffs + healing cross sparks along the thurible swing path
+      for (let i = 0; i < 3; i++) {
+        const frac = (i + 0.5) / 3;
+        const pa = startA + (endA - startA) * frac;
+        const px = Math.round((ox + Math.cos(pa) * (radiusBase - 2 + i * 2)) / 2) * 2;
+        const py = Math.round((oy + Math.sin(pa) * (radiusBase - 2 + i * 2) - easeT * 4) / 2) * 2;
+        ctx.fillStyle = i % 2 === 0 ? '#A7F3D0' : '#FEF08A';
+        ctx.fillRect(px - 2, py - 4, 4, 8);
+        ctx.fillRect(px - 4, py - 2, 8, 4);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(px - 1, py - 1, 2, 2);
+      }
+      ctx.restore();
+      return;
+    }
+
+    if (slash.style === 'crook_halo') {
+      // Seraphim Crozier Beats 0 & 1: winged golden halo arc + feather ray streaks (zero melee sword ribbon!)
+      const hx = Math.round((aimCos * (15 + easeT * 9) + torso.x * 0.4) / 2) * 2;
+      const hy = Math.round((aimSin * (13 + easeT * 8) + torso.y - 2) / 2) * 2;
+      const haloR = Math.round((13 * slash.radiusScale * (0.75 + easeT * 0.45)) / 2) * 2;
+
+      ctx.globalAlpha = 0.88 * fadeEnv;
+      ctx.fillStyle = '#FACC15';
+      drawPixelRing(ctx, hx, hy, haloR, 2, 2, 4, 2, Math.floor(t * 8));
+      ctx.fillStyle = '#FEF9C3';
+      drawPixelArc(ctx, hx, hy, haloR + 4, localAim - 0.95, localAim + 0.95, 2, 2);
+
+      // Twin swept seraph wing-rays flanking the halo
+      const wDir = slash.reverse ? -1 : 1;
+      const pX = -aimSin;
+      const pY = aimCos;
+      ctx.fillStyle = '#F59E0B';
+      drawPixelPolyline(
+        ctx,
+        [
+          { x: hx, y: hy },
+          { x: hx - aimCos * 6 + pX * 12 * wDir, y: hy - aimSin * 6 + pY * 12 * wDir },
+          { x: hx - aimCos * 12 + pX * 16 * wDir, y: hy - aimSin * 12 + pY * 16 * wDir },
+        ],
+        2,
+        2
+      );
+      drawPixelPolyline(
+        ctx,
+        [
+          { x: hx, y: hy },
+          { x: hx - aimCos * 6 - pX * 12 * wDir, y: hy - aimSin * 6 - pY * 12 * wDir },
+          { x: hx - aimCos * 12 - pX * 16 * wDir, y: hy - aimSin * 12 - pY * 16 * wDir },
+        ],
+        2,
+        2
+      );
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(hx - 2, hy - 4, 4, 8);
+      ctx.fillRect(hx - 4, hy - 2, 8, 4);
+      ctx.restore();
+      return;
+    }
+
+    // Dawnstar Mace ('dawn_smite') OR Unarmed Cleric ('holy_palm'): Focused Holy Smite Cross + Ground Sanctuary Shock-Ring!
+    const isPalm = slash.style === 'holy_palm';
+    const sx = Math.round((aimCos * ((isPalm ? 14 : 18) + easeT * 10) + torso.x * 0.45) / 2) * 2;
+    const sy = Math.round((aimSin * ((isPalm ? 12 : 16) + easeT * 9) + torso.y) / 2) * 2;
+    const smiteR = Math.round(((isPalm ? 12 : 17) * slash.radiusScale * (0.65 + easeT * 0.52)) / 2) * 2;
+
+    // Grounded sanctuary consecration shock-ellipse at strike point
+    ctx.globalAlpha = 0.28 * fadeEnv;
+    ctx.fillStyle = '#F59E0B';
+    drawPixelEllipse(ctx, sx, sy, smiteR, smiteR * 0.62, 2);
+    ctx.globalAlpha = 0.88 * fadeEnv;
+    ctx.fillStyle = '#FDE047';
+    drawPixelEllipseRing(ctx, sx, sy, smiteR, smiteR * 0.62, 0, slash.isFinisher ? 4 : 2, 2);
+
+    // Beat 2 Dawnstar Mace finisher calls down a sunlit golden hammer-pillar onto strike location
+    if (!isPalm && slash.isFinisher) {
+      const pH = Math.round((24 * (1 - easeT * 0.2)) / 2) * 2;
+      ctx.globalAlpha = 0.36 * fadeEnv;
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(sx - 6, sy - pH, 12, pH);
+      ctx.globalAlpha = 0.85 * fadeEnv;
+      ctx.fillStyle = '#FEF9C3';
+      ctx.fillRect(sx - 2, sy - pH, 4, pH);
+    }
+
+    // Forward 4-way Holy Sunburst Cross & directional chevron wave
+    ctx.globalAlpha = 0.94 * fadeEnv;
+    const armLen = Math.max(6, Math.round((smiteR * 0.85) / 2) * 2);
+    ctx.fillStyle = '#FDE047';
+    ctx.fillRect(sx - armLen, sy - 2, armLen * 2, 4);
+    ctx.fillRect(sx - 2, sy - armLen, 4, armLen * 2);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(sx - 4, sy - 2, 8, 4);
+    ctx.fillRect(sx - 2, sy - 4, 4, 8);
+    ctx.fillStyle = '#FEF08A';
+    drawPixelChevron(ctx, sx + Math.round((aimCos * 4) / 2) * 2, sy + Math.round((aimSin * 4) / 2) * 2, localAim, Math.max(8, Math.round((smiteR * 0.72) / 2) * 2), 2, 2);
     ctx.restore();
   };
 

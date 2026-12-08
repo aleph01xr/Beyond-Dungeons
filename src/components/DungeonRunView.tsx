@@ -72,6 +72,16 @@ import {
 } from '../shared/armaments.ts';
 import { isShieldGainLocked } from '../shared/combatMechanics.ts';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
+import { ArcanistScrollFrame, ArcanistScrollIcon } from './ArcanistScrollIcon.tsx';
+import {
+  AttackActionIcon,
+  CancelActionIcon,
+  DashActionIcon,
+  FlaskActionIcon,
+  InteractActionIcon,
+  SilencedLockPixelIcon,
+  UltimateSkillIcon,
+} from './ActionPixelIcons.tsx';
 import { StatIcon } from './StatIcon.tsx';
 import {
   applyKeyboardToUnifiedInput,
@@ -311,9 +321,6 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       }
     }
   }, [isOpenWorld, currentOverworldRegion]);
-  const activeOverworldFont = isOpenWorld
-    ? snapshot.zones.find((z) => z.kind === 'overworld_font') ?? null
-    : null;
   const voiceMyPos = useMemo(
     () => ({ x: meXQuantized, y: meYQuantized }),
     [meXQuantized, meYQuantized]
@@ -549,6 +556,8 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           snapshot.bossDefeated &&
           Math.hypot(map.portalPos.x - me.x, map.portalPos.y - me.y) <= 68))
   );
+  // Reserved for future dangerous/cursed interactions (renders red '?' icon & pad)
+  const nearDangerousInteractable = false;
 
   const isTavernRef = useRef(isTavern);
   isTavernRef.current = isTavern;
@@ -859,23 +868,6 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               <span className="hidden md:inline text-[#FB7185] font-bold text-xs whitespace-nowrap">
                 PvP Kills {me?.kills || 0}
               </span>
-              {activeOverworldFont && (
-                <>
-                  <span aria-hidden="true" className="hidden lg:inline text-[#78768A]">·</span>
-                  <span
-                    className={`hidden lg:inline tabular-nums text-xs font-bold whitespace-nowrap ${
-                      activeOverworldFont.ownerId === 'contested'
-                        ? 'text-rose-400'
-                        : 'text-amber-300'
-                    }`}
-                  >
-                    Font: {activeOverworldFont.label || 'Borderlands'}{' '}
-                    {activeOverworldFont.ownerId === 'contested'
-                      ? '(CONTESTED)'
-                      : `(${activeOverworldFont.stage ?? 0}%)`}
-                  </span>
-                </>
-              )}
             </>
           ) : (
             <>
@@ -1497,14 +1489,15 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 {equippedScroll && (
                   <div
                     title={`${equippedScroll.name}: ${equippedScroll.summary}`}
-                    className="px-1.5 py-0.5 border text-[9px] font-bold tracking-wide"
+                    className="px-1.5 py-0.5 border text-[9px] font-bold tracking-wide inline-flex items-center gap-1"
                     style={{
                       borderColor: `${equippedScroll.accentColor}88`,
                       backgroundColor: `${equippedScroll.accentColor}22`,
                       color: equippedScroll.accentColor,
                     }}
                   >
-                    Scroll: {equippedScroll.tacticalTitle}
+                    <ArcanistScrollIcon scrollId={equippedScroll.id} size={13} />
+                    <span>Scroll: {equippedScroll.tacticalTitle}</span>
                   </div>
                 )}
               </div>
@@ -1732,6 +1725,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           map={map}
           latestSnapshotRef={latestSnapshotRef}
           nearInteractable={nearInteractable}
+          interactDanger={nearDangerousInteractable}
           abilityAimRef={abilityAimRef}
           onAbilityAimUiChange={setActiveAimUi}
           onStickMove={handleStickMove}
@@ -1748,181 +1742,24 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       {me && !(isTouchDevice || forceTouchGamepad) && activeAimUi && activeAimUi.source !== 'touch' && (
         <div
           ref={desktopCancelZoneRef}
-          className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-20 hidden sm:flex items-center gap-2.5 px-4 py-2 border-2 transition-all shadow-xl pointer-events-auto ${
+          title="Release here or press [ESC] to cancel cast"
+          aria-label="Cancel cast drop zone"
+          className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-20 hidden sm:flex items-center justify-center w-14 h-14 border-2 transition-transform pointer-events-auto shadow-[4px_4px_0_#050508] ${
             activeAimUi.cancelled
-              ? 'bg-[#7F1D1D]/95 border-[#FCA5A5] text-white scale-105'
-              : 'bg-[#1B1B26]/92 border-[#EF4444]/70 text-[#FCA5A5]'
+              ? 'bg-[#7F1D1D] border-[#FECACA] scale-110'
+              : 'bg-[#1B1B26]/95 border-[#EF4444]/85'
           }`}
         >
-          <span className="font-mono text-xs font-bold">✕</span>
-          <span className="font-display text-xs tracking-wide whitespace-nowrap">
-            {activeAimUi.cancelled
-              ? 'Release to Cancel Cast'
-              : `Aiming ${getAbilityTargetSpec(me.heroClass, activeAimUi.action, me.equippedScrollId, me.equippedWeapon).label} · Drag Here or [ESC] to Cancel`}
-          </span>
+          <CancelActionIcon size={24} />
         </div>
       )}
 
-      {/* DESKTOP KEYBOARD / MOUSE ACTION BAR (Visible when touch gamepad is not active or on wide screens) */}
+      {/* DESKTOP PIXEL-ART ICON HOTBAR (Visible when touch gamepad is not active) */}
       {me && !(isTouchDevice || forceTouchGamepad) && (
-        <div className="pixel-banner-plaque fixed bottom-4 left-1/2 -translate-x-1/2 z-10 hidden sm:flex items-center justify-center gap-2 px-4 py-2">
-          <PixelCornerRivets />
-          <div className="pixel-plaque px-3 py-1.5 text-left min-w-[100px]">
-            <div className="text-[10px] font-mono text-[#9E9CAE]">[LMB / Space]</div>
-            <div className="font-display text-sm text-white whitespace-nowrap">
-              Attack
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              if (e.button !== 0 || controlsBlocked || !me || me.downed) return;
-              e.preventDefault();
-              if (me.heroClass === 'arcanist' && me.equippedScrollId === 'disintegration') {
-                if (isSilenced || isChronoSuspended || tacSec > 0 || me.spellCastState) return;
-                const spec = getAbilityTargetSpec('arcanist', 'tactical', 'disintegration');
-                const liveSnap = latestSnapshotRef.current;
-                const liveMe = liveSnap?.players.find((p) => p.id === playerId) || me;
-                const pvpPlayers = liveSnap?.pvpEnabled
-                  ? liveSnap.players
-                      .filter(
-                        (p) =>
-                          p.id !== liveMe.id &&
-                          p.connected &&
-                          !p.downed &&
-                          (p.spawnProtectionMs || 0) <= 0
-                      )
-                      .map((p) => ({ id: p.id, x: p.x, y: p.y, radius: 14 }))
-                  : undefined;
-                const smart = resolveSkillSmartTarget({
-                  spec,
-                  playerX: liveMe.x,
-                  playerY: liveMe.y,
-                  fallbackAngle: unifiedInputRef.current.aimAngle ?? liveMe.aimAngle ?? 0,
-                  fallbackDistance: spec.defaultDist,
-                  preferCursorCone: false,
-                  allowFullRangeFallback: true,
-                  map,
-                  props: liveSnap?.props,
-                  enemies: liveSnap?.enemies ?? [],
-                  pvpPlayers,
-                  trainingDummies: liveSnap?.trainingDummies,
-                });
-                sfx.playArcanistSpell('disintegration');
-                onSendAdminCommand?.({
-                  type: 'player:channel_start',
-                  spellId: 'disintegration',
-                  aimAngle: smart.aimAngle,
-                });
-                return;
-              }
-              startDesktopButtonAim('tactical', e.clientX, e.clientY);
-            }}
-            onMouseUp={() => {
-              if (isChannelingDisintegration) {
-                onSendAdminCommand?.({ type: 'player:channel_stop' });
-              }
-            }}
-            onMouseLeave={() => {
-              if (isChannelingDisintegration) {
-                onSendAdminCommand?.({ type: 'player:channel_stop' });
-              }
-            }}
-            title={
-              isSilenced
-                ? 'Silenced: Tactical sealed'
-                : `${activeTactical.name}: ${activeTactical.description} (${(activeTactical.cooldownMs / 1000).toFixed(1)}s CD)`
-            }
-            style={
-              !isSilenced && tacSec === 0 && activeTactical.source !== 'class'
-                ? { borderColor: `${activeTactical.accentColor}99` }
-                : undefined
-            }
-            className={`stone-button stone-button-dark flex-col items-start min-w-[146px] h-auto py-1.5 ${
-              isChannelingDisintegration
-                ? 'ring-2 ring-[#A855F7] border-[#A855F7] bg-[#2D1A47]'
-                : activeAimUi?.action === 'tactical'
-                ? 'ring-2 ring-[#38BDF8] border-[#38BDF8]'
-                : isSilenced
-                ? 'border-[#C084FC] opacity-60 bg-[#241a33]'
-                : tacSec > 0
-                ? 'opacity-50 grayscale'
-                : ''
-            }`}
-          >
-            <div className="flex justify-between w-full text-[10px] font-mono tabular-nums opacity-80">
-              <span>{equippedScroll?.isChannel ? '[HOLD 1/RMB]' : '[1 / RMB]'}</span>
-              <span className={isSilenced ? 'text-[#C084FC] font-bold' : isChannelingDisintegration ? 'text-[#E9D5FF] font-bold' : ''}>
-                {isSilenced ? '[SILENCED]' : isChannelingDisintegration ? 'CHAN' : tacSec > 0 ? `${tacSec}s` : activeAimUi?.action === 'tactical' ? 'AIM' : 'READY'}
-              </span>
-            </div>
-            <div
-              className="font-display text-sm whitespace-nowrap flex items-center gap-1.5"
-              style={
-                activeTactical.source !== 'class'
-                  ? { color: activeTactical.accentColor }
-                  : undefined
-              }
-            >
-              <TacticalSkillIcon tacticalId={activeTactical.id} color={activeTactical.accentColor} size={15} />
-              <span>{activeTactical.shortTitle}</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              if (e.button === 0) {
-                e.preventDefault();
-                startDesktopButtonAim('ult', e.clientX, e.clientY);
-              }
-            }}
-            title={isSilenced ? 'Silenced: Ultimate sealed' : `${myDef.ultName}: ${myDef.ultDesc}`}
-            className={`stone-button flex-col items-start min-w-[120px] h-auto py-1.5 ${
-              activeAimUi?.action === 'ult'
-                ? 'stone-button-gold ring-2 ring-[#FEF08A]'
-                : isSilenced
-                ? 'stone-button-dark border-[#C084FC] opacity-60 bg-[#241a33]'
-                : ultSec > 0
-                ? 'stone-button-dark opacity-50 grayscale'
-                : 'stone-button-gold'
-            }`}
-          >
-            <div className="flex justify-between w-full text-[10px] font-mono tabular-nums opacity-80">
-              <span>[2]</span>
-              <span className={isSilenced ? 'text-[#C084FC] font-bold' : ''}>
-                {isSilenced ? '[SILENCED]' : ultSec > 0 ? `${ultSec}s` : activeAimUi?.action === 'ult' ? 'AIM' : 'READY'}
-              </span>
-            </div>
-            <div className="font-display text-sm whitespace-nowrap">
-              {myDef.ultName}
-            </div>
-          </button>
-
-          <div className="flex flex-col items-center gap-1">
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                if (!me.downed && me.potions > 0 && me.hp < me.maxHp) {
-                  sfx.playHeal();
-                }
-                onTriggerAction('potion', unifiedInputRef.current.aimAngle);
-              }}
-              className="stone-button stone-button-red flex-col items-start h-auto py-1.5 min-w-[100px]"
-            >
-              <div className="text-[10px] font-mono tabular-nums opacity-80">
-                [3] Flasks: {me.potions}
-              </div>
-              <div className="font-display text-sm whitespace-nowrap">
-                Heal
-              </div>
-            </button>
-            {/* Status Indicators Bar */}
-            <div className="flex gap-1.5 h-6 items-center justify-center">
-              {me.statuses && me.statuses.map((s) => {
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 hidden sm:flex flex-col items-center gap-1.5">
+          {me.statuses && me.statuses.length > 0 && (
+            <div className="flex gap-1.5 items-center justify-center">
+              {me.statuses.map((s) => {
                 const meta = getStatusEffectMeta(s.type);
                 const remainSec = (s.durationMs / 1000).toFixed(1);
                 const pct = Math.max(0, Math.min(100, (s.durationMs / s.maxDurationMs) * 100));
@@ -1958,68 +1795,264 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 );
               })}
             </div>
-          </div>
+          )}
 
-          <button
-            type="button"
-            onMouseDown={(e) => {
-              if (e.button === 0) {
+          <div className="pixel-banner-plaque flex items-center justify-center gap-2 px-3 py-2">
+            <PixelCornerRivets />
+
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                if (e.button !== 0 || controlsBlocked || !me || me.downed) return;
                 e.preventDefault();
-                startDesktopButtonAim('dash', e.clientX, e.clientY);
+                handleAttackPress(true, unifiedInputRef.current.aimAngle);
+              }}
+              onMouseUp={() => handleAttackPress(false)}
+              onMouseLeave={() => {
+                if (unifiedInputRef.current.attack) handleAttackPress(false);
+              }}
+              title="[LMB / Space] Basic Attack"
+              aria-label="[LMB / Space] Basic Attack"
+              className="stone-button stone-button-red pixel-slot-btn"
+            >
+              <AttackActionIcon heroClass={me.heroClass} size={30} />
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                if (e.button !== 0 || controlsBlocked || !me || me.downed) return;
+                e.preventDefault();
+                if (me.heroClass === 'arcanist' && me.equippedScrollId === 'disintegration') {
+                  if (isSilenced || isChronoSuspended || tacSec > 0 || me.spellCastState) return;
+                  const spec = getAbilityTargetSpec('arcanist', 'tactical', 'disintegration');
+                  const liveSnap = latestSnapshotRef.current;
+                  const liveMe = liveSnap?.players.find((p) => p.id === playerId) || me;
+                  const pvpPlayers = liveSnap?.pvpEnabled
+                    ? liveSnap.players
+                        .filter(
+                          (p) =>
+                            p.id !== liveMe.id &&
+                            p.connected &&
+                            !p.downed &&
+                            (p.spawnProtectionMs || 0) <= 0
+                        )
+                        .map((p) => ({ id: p.id, x: p.x, y: p.y, radius: 14 }))
+                    : undefined;
+                  const smart = resolveSkillSmartTarget({
+                    spec,
+                    playerX: liveMe.x,
+                    playerY: liveMe.y,
+                    fallbackAngle: unifiedInputRef.current.aimAngle ?? liveMe.aimAngle ?? 0,
+                    fallbackDistance: spec.defaultDist,
+                    preferCursorCone: false,
+                    allowFullRangeFallback: true,
+                    map,
+                    props: liveSnap?.props,
+                    enemies: liveSnap?.enemies ?? [],
+                    pvpPlayers,
+                    trainingDummies: liveSnap?.trainingDummies,
+                  });
+                  sfx.playArcanistSpell('disintegration');
+                  onSendAdminCommand?.({
+                    type: 'player:channel_start',
+                    spellId: 'disintegration',
+                    aimAngle: smart.aimAngle,
+                  });
+                  return;
+                }
+                startDesktopButtonAim('tactical', e.clientX, e.clientY);
+              }}
+              onMouseUp={() => {
+                if (isChannelingDisintegration) {
+                  onSendAdminCommand?.({ type: 'player:channel_stop' });
+                }
+              }}
+              onMouseLeave={() => {
+                if (isChannelingDisintegration) {
+                  onSendAdminCommand?.({ type: 'player:channel_stop' });
+                }
+              }}
+              title={
+                isSilenced
+                  ? `${equippedScroll?.isChannel ? '[HOLD 1/RMB]' : '[1 / RMB]'} Silenced: Tactical sealed`
+                  : `${equippedScroll?.isChannel ? '[HOLD 1/RMB]' : '[1 / RMB]'} ${activeTactical.name}: ${activeTactical.description} (${(activeTactical.cooldownMs / 1000).toFixed(1)}s CD)`
               }
-            }}
-            title="Dash (hold Shift to aim, release to dash)"
-            className={`stone-button flex-col items-start min-w-[110px] h-auto py-1.5 ${
-              activeAimUi?.action === 'dash'
-                ? 'stone-button-gold ring-2 ring-[#FDE68A]'
-                : dashSec > 0
-                ? 'stone-button-dark opacity-50 grayscale'
-                : 'stone-button-gold border-[#F59E0B]'
-            }`}
-          >
-            <div className="flex justify-between w-full text-[10px] font-mono tabular-nums opacity-80">
-              <span>[SHIFT]</span>
-              <span>{dashSec > 0 ? `${dashSec}s` : activeAimUi?.action === 'dash' ? 'AIM' : 'READY'}</span>
-            </div>
-            <div className="font-display text-sm whitespace-nowrap text-[#FDE68A]">
-              Dash
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              sfx.playUiClick();
-              handleTriggerActionWithPortal('interact', unifiedInputRef.current.aimAngle);
-            }}
-            className={`stone-button flex-col h-auto py-2 ${
-              isTavern && nearPortal ? 'stone-button-gold' : 'stone-button-dark'
-            }`}
-          >
-            <div className="text-[10px] font-mono opacity-80">
-              {isTavern && nearPortal ? 'Portal' : '[E] Action'}
-            </div>
-            <div className="font-display text-sm whitespace-nowrap">
-              {isTavern && nearPortal ? 'Expedition Gate' : 'Interact'}
-            </div>
-          </button>
-
-          <div className="px-3 py-1 font-mono text-xs tabular-nums text-[#E5E3F0] space-y-1">
-            <div className="text-[#F4D378]">{me.gold} Gold</div>
-            <div className="text-[#A5A3B8]">{me.relics.length} Relics</div>
-            <div className="pixel-meter w-24 h-2 relative">
-              {me.level >= MAX_LEVEL ? (
-                <div className="pixel-meter-fill bg-[#FCD34D] text-[#181820] text-[7px] font-bold flex items-center justify-center w-full">
-                  MAX LEVEL
-                </div>
+              aria-label={`${equippedScroll?.isChannel ? '[HOLD 1/RMB]' : '[1 / RMB]'} ${activeTactical.name}`}
+              style={
+                !isSilenced && tacSec === 0 && activeTactical.source !== 'class'
+                  ? { borderColor: activeTactical.accentColor }
+                  : undefined
+              }
+              className={`stone-button stone-button-dark pixel-slot-btn ${
+                isChannelingDisintegration
+                  ? 'ring-2 ring-[#A855F7] border-[#A855F7] bg-[#2D1A47]'
+                  : activeAimUi?.action === 'tactical'
+                  ? 'ring-2 ring-[#38BDF8] border-[#38BDF8]'
+                  : isSilenced
+                  ? 'border-[#C084FC] bg-[#241A33]'
+                  : tacSec > 0
+                  ? 'bg-[#161520]'
+                  : ''
+              }`}
+            >
+              {activeTactical.source === 'scroll' ? (
+                <ArcanistScrollIcon
+                  scrollId={activeTactical.id}
+                  size={32}
+                  className={isSilenced || tacSec > 0 ? 'opacity-35 grayscale' : ''}
+                />
               ) : (
-                <div
-                  className="pixel-meter-fill bg-[#D9AA52]"
-                  style={{ width: `${Math.min(100, (me.xp / Math.max(1, me.nextXp)) * 100)}%` }}
+                <TacticalSkillIcon
+                  tacticalId={activeTactical.id}
+                  color={activeTactical.accentColor}
+                  size={30}
+                  className={isSilenced || tacSec > 0 ? 'opacity-35 grayscale' : ''}
                 />
               )}
+              {isSilenced ? (
+                <SilencedLockPixelIcon size={20} className="absolute z-20" />
+              ) : tacSec > 0 && !isChannelingDisintegration ? (
+                <span className="absolute z-20 font-mono text-base font-bold leading-none tabular-nums text-white pixel-num-outline">
+                  {tacSec}
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                if (e.button === 0) {
+                  e.preventDefault();
+                  startDesktopButtonAim('ult', e.clientX, e.clientY);
+                }
+              }}
+              title={
+                isSilenced
+                  ? '[2] Silenced: Ultimate sealed'
+                  : `[2] ${myDef.ultName}: ${myDef.ultDesc}`
+              }
+              aria-label={`[2] ${myDef.ultName}`}
+              className={`stone-button pixel-slot-btn ${
+                activeAimUi?.action === 'ult'
+                  ? 'stone-button-gold ring-2 ring-[#FEF08A]'
+                  : isSilenced
+                  ? 'stone-button-dark border-[#C084FC] bg-[#241A33]'
+                  : ultSec > 0
+                  ? 'stone-button-dark bg-[#161520]'
+                  : 'stone-button-gold'
+              }`}
+            >
+              <UltimateSkillIcon
+                heroClass={me.heroClass}
+                size={30}
+                className={isSilenced || ultSec > 0 ? 'opacity-35 grayscale' : ''}
+              />
+              {isSilenced ? (
+                <SilencedLockPixelIcon size={20} className="absolute z-20" />
+              ) : ultSec > 0 ? (
+                <span className="absolute z-20 font-mono text-base font-bold leading-none tabular-nums text-white pixel-num-outline">
+                  {ultSec}
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                if (!me.downed && me.potions > 0 && me.hp < me.maxHp) {
+                  sfx.playHeal();
+                }
+                onTriggerAction('potion', unifiedInputRef.current.aimAngle);
+              }}
+              title={`[3] Flasks: ${me.potions}`}
+              aria-label={`[3] Flasks: ${me.potions}`}
+              className={`stone-button pixel-slot-btn ${
+                me.potions > 0 ? 'stone-button-red' : 'stone-button-dark opacity-70'
+              }`}
+            >
+              <FlaskActionIcon empty={me.potions <= 0} size={28} />
+              <span className="absolute bottom-1 right-1.5 z-20 font-mono text-xs font-bold leading-none tabular-nums text-white pixel-num-outline">
+                {me.potions}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                if (e.button === 0) {
+                  e.preventDefault();
+                  startDesktopButtonAim('dash', e.clientX, e.clientY);
+                }
+              }}
+              title="[SHIFT] Dash (hold Shift to aim, release to dash)"
+              aria-label="[SHIFT] Dash"
+              className={`stone-button pixel-slot-btn ${
+                activeAimUi?.action === 'dash'
+                  ? 'stone-button-gold ring-2 ring-[#FDE68A]'
+                  : dashSec > 0
+                  ? 'stone-button-dark bg-[#161520]'
+                  : 'stone-button-gold border-[#F59E0B]'
+              }`}
+            >
+              <DashActionIcon
+                size={28}
+                className={dashSec > 0 ? 'opacity-35 grayscale' : ''}
+              />
+              {dashSec > 0 && (
+                <span className="absolute z-20 font-mono text-base font-bold leading-none tabular-nums text-white pixel-num-outline">
+                  {dashSec}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                sfx.playUiClick();
+                handleTriggerActionWithPortal('interact', unifiedInputRef.current.aimAngle);
+              }}
+              title={isTavern && nearPortal ? '[E] Expedition Gate' : '[E] Interact'}
+              aria-label={isTavern && nearPortal ? '[E] Expedition Gate' : '[E] Interact'}
+              className={`stone-button pixel-slot-btn ${
+                nearDangerousInteractable
+                  ? 'stone-button-red'
+                  : (isTavern && nearPortal) || nearInteractable
+                  ? 'stone-button-blue'
+                  : 'stone-button-dark'
+              }`}
+            >
+              <InteractActionIcon
+                tone={
+                  nearDangerousInteractable
+                    ? 'danger'
+                    : (isTavern && nearPortal) || nearInteractable
+                    ? 'normal'
+                    : 'idle'
+                }
+                size={28}
+              />
+            </button>
+
+            <div className="px-2.5 py-0.5 font-mono text-xs tabular-nums text-[#E5E3F0] space-y-1">
+              <div className="text-[#F4D378]">{me.gold} Gold</div>
+              <div className="text-[#A5A3B8]">{me.relics.length} Relics</div>
+              <div className="pixel-meter w-24 h-2 relative">
+                {me.level >= MAX_LEVEL ? (
+                  <div className="pixel-meter-fill bg-[#FCD34D] text-[#181820] text-[7px] font-bold flex items-center justify-center w-full">
+                    MAX LEVEL
+                  </div>
+                ) : (
+                  <div
+                    className="pixel-meter-fill bg-[#D9AA52]"
+                    style={{ width: `${Math.min(100, (me.xp / Math.max(1, me.nextXp)) * 100)}%` }}
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -2213,14 +2246,26 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                           <span>Replaces Astral Nova [1]</span>
                           <span className="shrink-0">CD {(scroll.cooldownMs / 1000).toFixed(1)}s</span>
                         </div>
-                        <div
-                          style={{ color: scroll.accentColor }}
-                          className="font-display text-base font-semibold leading-snug break-words"
-                        >
-                          {scroll.scrollName}
+                        <div className="flex items-center gap-3">
+                          <ArcanistScrollFrame
+                            scrollId={scroll.id}
+                            accent={scroll.accentColor}
+                            size={34}
+                            boxSize={46}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div
+                              style={{ color: scroll.accentColor }}
+                              className="font-display text-base font-semibold leading-snug break-words"
+                            >
+                              {scroll.scrollName}
+                            </div>
+                            <div className="text-[11px] font-mono text-[#E2E8F0]">
+                              {scroll.role}
+                            </div>
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between gap-2 text-xs font-mono text-[#E2E8F0]">
-                          <span>{scroll.role}</span>
+                        <div className="flex items-center justify-end gap-2 text-xs font-mono text-[#E2E8F0]">
                           <span className="text-emerald-300 shrink-0">
                             Est. {estDmg}{scroll.isChannel ? '/tick' : ''} (+{(scroll.intCoeff * 100).toFixed(2).replace(/\.?0+$/, '')}%/INT)
                           </span>

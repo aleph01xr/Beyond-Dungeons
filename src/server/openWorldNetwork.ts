@@ -170,8 +170,7 @@ export function projectOpenWorldSnapshotForClient(
     const dy = z.y - vyCenter;
     if (
       dx * dx + dy * dy <= maxReach * maxReach ||
-      z.ownerId === viewerId ||
-      z.kind === 'overworld_font'
+      z.ownerId === viewerId
     ) {
       if (z.maxTtlMs >= 1500) {
         projectedZones.push({

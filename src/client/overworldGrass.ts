@@ -32,6 +32,7 @@ export interface GrassStepperActor {
   vx?: number;
   vy?: number;
   radius?: number;
+  isLocal?: boolean;
 }
 
 interface GrassRustleFleck {
@@ -85,6 +86,7 @@ export class OverworldGrassField {
   private readonly disturbed = new Set<GrassTuft>();
   private readonly flecks: GrassRustleFleck[] = [];
   private tallGrassCount = 0;
+  private pendingLocalRustle: { x: number; y: number; speed: number; isTallGrass: boolean } | null = null;
 
   constructor(map: DungeonMap) {
     this.width = map.width;
@@ -229,6 +231,12 @@ export class OverworldGrassField {
     return this.disturbed.size;
   }
 
+  public consumeLocalRustle(): { x: number; y: number; speed: number; isTallGrass: boolean } | null {
+    const res = this.pendingLocalRustle;
+    this.pendingLocalRustle = null;
+    return res;
+  }
+
   /**
    * Applies step impulses from all active actors and integrates damped springs
    * for disturbed tufts. Off-screen resting grass uses zero CPU.
@@ -312,6 +320,17 @@ export class OverworldGrassField {
 
             if (wasQuiet && speed > 45 && now - tuft.lastRustleAt > 220) {
               tuft.lastRustleAt = now;
+              if (actor.isLocal) {
+                const isTall = tuft.variant === 'tall_grass' || tuft.variant === 'tall_reed';
+                if (!this.pendingLocalRustle || (isTall && !this.pendingLocalRustle.isTallGrass)) {
+                  this.pendingLocalRustle = {
+                    x: tuft.x,
+                    y: tuft.y,
+                    speed,
+                    isTallGrass: isTall,
+                  };
+                }
+              }
               if (this.flecks.length < MAX_FLECKS) {
                 const fleckStartY = tuft.variant === 'tall_grass' ? tuft.y - 10 : tuft.y - 4;
                 this.flecks.push({
@@ -322,12 +341,12 @@ export class OverworldGrassField {
                   bornAt: now,
                   lifeMs: 320 + (tuft.id % 3) * 60,
                   color: tuft.blossomTone === 1
-                    ? '#FDE047'
+                    ? '#E4C978'
                     : tuft.blossomTone === 2
-                      ? '#F472B6'
+                      ? '#DF9EA5'
                       : (tuft.id & 1) === 0
-                        ? '#4ADE80'
-                        : '#86EFAC',
+                        ? '#6B9958'
+                        : '#90BA72',
                 });
               }
             }
@@ -465,11 +484,11 @@ export class OverworldGrassField {
     const effectiveHeight = Math.max(4, tuft.height - squashPx);
 
     if (tuft.variant === 'tall_grass') {
-      // Rich deep thicket base shadow & lower stems anchored behind characters
-      ctx.fillStyle = '#0F2E1A';
+      // Soft translucent thicket ambient occlusion & shaded lower stems
+      ctx.fillStyle = 'rgba(20, 38, 22, 0.32)';
       ctx.fillRect(bx - 6, by, 12, 2);
 
-      ctx.fillStyle = '#184A28';
+      ctx.fillStyle = '#2E4F2B';
       ctx.fillRect(bx - 6, by - 2, 2, 2);
       ctx.fillRect(bx - 2, by - 4, 2, 4);
       ctx.fillRect(bx + 2, by - 4, 2, 4);
@@ -477,54 +496,54 @@ export class OverworldGrassField {
       return;
     }
 
-    // Root shadow anchor
-    ctx.fillStyle = '#153B22';
+    // Soft translucent ground shadow anchor (blends naturally onto meadow macro turf)
+    ctx.fillStyle = 'rgba(22, 42, 24, 0.26)';
     ctx.fillRect(bx - 4, by, 8, 2);
 
     if (tuft.variant === 'tall_reed') {
       // Lower blade cluster
-      ctx.fillStyle = '#225933';
+      ctx.fillStyle = '#32562E';
       ctx.fillRect(bx - 4, by - 2, 2, 2);
       ctx.fillRect(bx, by - 2, 2, 2);
       ctx.fillRect(bx + 2, by - 2, 2, 2);
 
       // Mid blades shifting with lean
-      ctx.fillStyle = '#367D4A';
+      ctx.fillStyle = '#4B7943';
       ctx.fillRect(bx - 4 + midStepOffset, by - 4, 2, 2);
       ctx.fillRect(bx + midStepOffset, by - Math.min(6, effectiveHeight - 2), 2, Math.min(4, Math.max(2, effectiveHeight - 4)));
       ctx.fillRect(bx + 2 + midStepOffset, by - 4, 2, 2);
 
-      // Sunlit upper tips
-      ctx.fillStyle = '#4ADE80';
+      // Sunlit olive-meadow upper tips
+      ctx.fillStyle = '#6A9857';
       ctx.fillRect(bx - 4 + tipStepOffset, by - Math.max(4, effectiveHeight - 2), 2, 2);
       ctx.fillRect(bx + tipStepOffset, by - effectiveHeight, 2, 2);
       if (effectiveHeight >= 8) {
-        ctx.fillStyle = '#86EFAC';
+        ctx.fillStyle = '#84AF69';
         ctx.fillRect(bx + 2 + tipStepOffset, by - (effectiveHeight - 2), 2, 2);
       }
     } else if (tuft.variant === 'clover_tuft') {
       // Compact parting clump
-      ctx.fillStyle = '#225933';
+      ctx.fillStyle = '#345830';
       ctx.fillRect(bx - 2, by - 2, 6, 2);
 
-      ctx.fillStyle = '#34D399';
+      ctx.fillStyle = '#4D7B44';
       ctx.fillRect(bx - 4 + midStepOffset, by - 4, 2, 2);
       ctx.fillRect(bx + 2 + tipStepOffset, by - 4, 2, 2);
 
-      ctx.fillStyle = '#4ADE80';
+      ctx.fillStyle = '#6C9A58';
       ctx.fillRect(bx + tipStepOffset, by - Math.max(4, effectiveHeight), 2, 2);
     } else {
-      // Standard 3-blade emerald meadow tuft
-      ctx.fillStyle = '#225933';
+      // Standard 3-blade warm-meadow tuft
+      ctx.fillStyle = '#32562E';
       ctx.fillRect(bx - 2, by - 2, 2, 2);
       ctx.fillRect(bx + 2, by - 2, 2, 2);
 
-      ctx.fillStyle = '#367D4A';
+      ctx.fillStyle = '#4A7842';
       ctx.fillRect(bx - 4 + midStepOffset, by - 4, 2, 2);
       ctx.fillRect(bx + midStepOffset, by - Math.max(4, effectiveHeight - 2), 2, 2);
       ctx.fillRect(bx + 2 + midStepOffset, by - 4, 2, 2);
 
-      ctx.fillStyle = '#4ADE80';
+      ctx.fillStyle = '#699756';
       ctx.fillRect(bx + tipStepOffset, by - effectiveHeight, 2, 2);
       if (squashPx === 0) {
         ctx.fillRect(bx - 4 + tipStepOffset, by - 6, 2, 2);
@@ -535,10 +554,10 @@ export class OverworldGrassField {
     if (tuft.blossomTone !== 0) {
       ctx.fillStyle =
         tuft.blossomTone === 1
-          ? '#FDE047'
+          ? '#E4C978'
           : tuft.blossomTone === 2
-            ? '#F472B6'
-            : '#E0F2FE';
+            ? '#DF9EA5'
+            : '#E3EAE0';
       ctx.fillRect(bx + tipStepOffset, by - effectiveHeight, 2, 2);
     }
   }
@@ -563,26 +582,26 @@ export class OverworldGrassField {
     const squashPx = tuft.squash > 0.65 ? 6 : tuft.squash > 0.3 ? 4 : tuft.squash > 0.12 ? 2 : 0;
     const effectiveHeight = Math.max(8, tuft.height - squashPx);
 
-    // Mid-height swaying stalks (shaded lush emerald)
-    ctx.fillStyle = '#256B3B';
+    // Mid-height swaying stalks (shaded woodland sage)
+    ctx.fillStyle = '#385E33';
     ctx.fillRect(bx - 6 + midStepOffset, by - 8, 2, 4);
     ctx.fillRect(bx + 4 + midStepOffset, by - 8, 2, 4);
     ctx.fillRect(bx - 2 + midStepOffset, by - 10, 2, 6);
     ctx.fillRect(bx + 2 + midStepOffset, by - 10, 2, 6);
 
     // Upper blade bodies
-    ctx.fillStyle = '#349152';
+    ctx.fillStyle = '#517E46';
     ctx.fillRect(bx - 4 + midStepOffset, by - Math.max(8, effectiveHeight - 4), 2, Math.max(2, effectiveHeight - 10));
     ctx.fillRect(bx + tipStepOffset, by - Math.max(10, effectiveHeight - 2), 2, Math.max(4, effectiveHeight - 10));
     ctx.fillRect(bx + 4 + tipStepOffset, by - Math.max(8, effectiveHeight - 4), 2, 4);
 
-    // Sunlit swaying tips (distinct light-emerald crown)
-    ctx.fillStyle = '#4ADE80';
+    // Sunlit swaying tips (warm golden-hour olive highlights)
+    ctx.fillStyle = '#6D9B59';
     ctx.fillRect(bx - 6 + tipStepOffset, by - Math.max(8, effectiveHeight - 6), 2, 2);
     ctx.fillRect(bx - 2 + tipStepOffset, by - (effectiveHeight - 2), 2, 2);
     ctx.fillRect(bx + 2 + tipStepOffset, by - (effectiveHeight - 2), 2, 2);
 
-    ctx.fillStyle = '#86EFAC';
+    ctx.fillStyle = '#8DB770';
     ctx.fillRect(bx + tipStepOffset, by - effectiveHeight, 2, 2);
     if (squashPx <= 2) {
       ctx.fillRect(bx + 4 + tipStepOffset, by - (effectiveHeight - 4), 2, 2);
@@ -592,10 +611,10 @@ export class OverworldGrassField {
     if (tuft.blossomTone !== 0) {
       ctx.fillStyle =
         tuft.blossomTone === 1
-          ? '#FDE047'
+          ? '#E4C978'
           : tuft.blossomTone === 2
-            ? '#F472B6'
-            : '#E0F2FE';
+            ? '#DF9EA5'
+            : '#E3EAE0';
       ctx.fillRect(bx + tipStepOffset, by - effectiveHeight, 2, 2);
     }
   }

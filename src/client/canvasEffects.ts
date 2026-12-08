@@ -2936,12 +2936,12 @@ export class ParticleManager {
         vy: Math.sin(aimAngle) * 32,
         color: isHalberd ? '#FCA5A5' : isFlail ? '#7DD3FC' : isSunforged ? '#FDE047' : '#FFFFFF',
         secondaryColor: isHalberd ? '#EF4444' : isFlail ? '#FDE047' : '#F59E0B',
-        size: isFinisher ? 5.4 : 4.2,
+        size: isFinisher ? 5.8 : 4.5,
         bornAt: now,
-        maxAgeMs: isFinisher ? 195 : 160,
+        maxAgeMs: isFinisher ? 265 : 220,
         rotation: aimAngle,
-        trailLength: 5,
-        trailWidth: 2.0,
+        trailLength: 6,
+        trailWidth: 2.2,
         fadeInRatio: 0.12,
         alphaCurve: 'easeOut',
         scaleCurve: 'easeOut',
@@ -2966,7 +2966,7 @@ export class ParticleManager {
           colorEnd: isHalberd ? '#7F1D1D' : isFlail ? '#1D4ED8' : '#64748B',
           size: isFinisher ? 3.2 : 2.5,
           bornAt: now,
-          maxAgeMs: isFinisher ? 260 : 205,
+          maxAgeMs: isFinisher ? 320 : 260,
           friction: 0.91,
           curveDrift: stepDir * (58 + Math.random() * 44),
           rotation: a + stepDir * 0.85,
@@ -3014,7 +3014,7 @@ export class ParticleManager {
         ringMaxRadius: isFinisher ? 22 : 16,
         ringLineWidth: 1.8,
         bornAt: now,
-        maxAgeMs: 140,
+        maxAgeMs: 185,
         shape: 'ring',
         blendMode: 'lighter',
         glow: true,
@@ -3032,7 +3032,7 @@ export class ParticleManager {
           secondaryColor: isEclipse ? '#FDE047' : '#FFFFFF',
           size: isFinisher ? 2.8 : 2.2,
           bornAt: now,
-          maxAgeMs: 240,
+          maxAgeMs: 285,
           friction: 0.91,
           curveDrift: (Math.random() - 0.5) * 36,
           rotation: a,
@@ -3070,7 +3070,7 @@ export class ParticleManager {
           colorEnd: '#475569',
           size: d === 0 ? 2.4 : 2.8,
           bornAt: now,
-          maxAgeMs: 210 + Math.random() * 90,
+          maxAgeMs: 250 + Math.random() * 90,
           friction: 0.9,
           trailLength: d % 2 === 0 ? 4 : 0,
           trailWidth: 1.2,
@@ -3101,7 +3101,7 @@ export class ParticleManager {
           secondaryColor: '#FFFFFF',
           size: isFinisher ? 5.2 : 3.6,
           bornAt: now,
-          maxAgeMs: isFinisher ? 235 : 185,
+          maxAgeMs: isFinisher ? 285 : 230,
           rotation: aimAngle,
           angularVelocity: 8,
           fadeInRatio: 0.12,
@@ -3125,7 +3125,7 @@ export class ParticleManager {
           secondaryColor: '#FFFFFF',
           size: isFinisher ? 2.6 : 2.2,
           bornAt: now,
-          maxAgeMs: 265,
+          maxAgeMs: 315,
           turbulence: 36,
           curveDrift: stepDir * (38 + Math.random() * 28),
           rotation: a,
@@ -3163,7 +3163,7 @@ export class ParticleManager {
         ringMaxRadius: 24,
         ringLineWidth: 2,
         bornAt: now,
-        maxAgeMs: 205,
+        maxAgeMs: 255,
         fadeInRatio: 0.1,
         alphaCurve: 'easeOut',
         shape: 'ring',
@@ -3184,7 +3184,7 @@ export class ParticleManager {
         secondaryColor: '#FFFFFF',
         size: isFinisher ? 2.9 : 2.3,
         bornAt: now,
-        maxAgeMs: 280,
+        maxAgeMs: 325,
         flutterAmplitude: 3.5,
         flutterFrequency: 2.2,
         curveDrift: stepDir * (40 + Math.random() * 28),
@@ -3351,98 +3351,98 @@ export class ParticleManager {
         priority: 'low',
       });
     } else if (biome === 'overworld') {
-      // Verdant Borderlands open world: region-flavored atmospheric motes
+      // Verdant Borderlands open world: subtle sunlit leaves, meadow pollen, lake mist & quarry dust
       const roll = Math.random();
       const inWoods = rx < 1650 && ry < 1350;
       const inQuarry = rx >= 1980 && ry < 1350;
       const inLake = rx < 1700 && ry >= 1450;
       const inSanctum = rx >= 1980 && ry >= 1450;
 
-      if (inSanctum && roll > 0.4) {
+      if (inSanctum && roll > 0.48) {
         this.acquireParticle({
           x: rx,
           y: ry,
-          vx: (Math.random() - 0.5) * 10,
-          vy: -10 - Math.random() * 10,
-          color: roll > 0.72 ? '#C4B5FD' : '#A78BFA',
-          secondaryColor: '#FFFFFF',
-          size: 1.9 + Math.random() * 0.9,
+          vx: (Math.random() - 0.5) * 8,
+          vy: -8 - Math.random() * 8,
+          color: roll > 0.74 ? '#B8A9E0' : '#9B8AC7',
+          secondaryColor: '#EAE4F8',
+          size: 1.5 + Math.random() * 0.7,
           bornAt: now,
           maxAgeMs: 1700 + Math.random() * 500,
-          fadeInRatio: 0.28,
-          turbulence: 22,
-          flutterAmplitude: 4,
-          flutterFrequency: 1.9,
-          alphaStart: 0.68,
+          fadeInRatio: 0.3,
+          turbulence: 18,
+          flutterAmplitude: 3.5,
+          flutterFrequency: 1.7,
+          alphaStart: 0.44,
           alphaEnd: 0,
           shape: 'rune',
-          glow: true,
+          glow: false,
           priority: 'low',
         });
-      } else if (inLake && roll > 0.45) {
+      } else if (inLake && roll > 0.5) {
         this.acquireParticle({
           x: rx,
           y: ry,
-          vx: 14 + Math.random() * 12,
-          vy: (Math.random() - 0.5) * 9,
-          color: roll > 0.75 ? '#7DD3FC' : '#38BDF8',
-          secondaryColor: '#E0F2FE',
-          size: 1.8 + Math.random() * 0.8,
-          bornAt: now,
-          maxAgeMs: 1500 + Math.random() * 500,
-          fadeInRatio: 0.25,
-          turbulence: 26,
-          flutterAmplitude: 5,
-          flutterFrequency: 2.2,
-          alphaStart: 0.62,
-          alphaEnd: 0,
-          shape: 'dust',
-          glow: true,
-          priority: 'low',
-        });
-      } else if (inQuarry && roll > 0.42) {
-        this.acquireParticle({
-          x: rx,
-          y: ry,
-          vx: 10 + Math.random() * 12,
-          vy: -6 - Math.random() * 8,
-          color: roll > 0.72 ? '#FDE047' : '#F59E0B',
-          secondaryColor: '#FEF3C7',
-          size: 1.7 + Math.random() * 0.9,
+          vx: 11 + Math.random() * 9,
+          vy: (Math.random() - 0.5) * 6,
+          color: roll > 0.78 ? '#BCE0E6' : '#96C7D1',
+          secondaryColor: '#E4F3F6',
+          size: 1.4 + Math.random() * 0.7,
           bornAt: now,
           maxAgeMs: 1550 + Math.random() * 500,
-          fadeInRatio: 0.25,
-          turbulence: 18,
-          flutterAmplitude: 3,
-          flutterFrequency: 1.5,
-          alphaStart: 0.62,
+          fadeInRatio: 0.28,
+          turbulence: 20,
+          flutterAmplitude: 4,
+          flutterFrequency: 1.9,
+          alphaStart: 0.38,
           alphaEnd: 0,
           shape: 'dust',
-          glow: true,
+          glow: false,
+          priority: 'low',
+        });
+      } else if (inQuarry && roll > 0.48) {
+        this.acquireParticle({
+          x: rx,
+          y: ry,
+          vx: 9 + Math.random() * 10,
+          vy: -5 - Math.random() * 6,
+          color: roll > 0.75 ? '#D6B274' : '#B89459',
+          secondaryColor: '#EFE0BE',
+          size: 1.4 + Math.random() * 0.7,
+          bornAt: now,
+          maxAgeMs: 1550 + Math.random() * 500,
+          fadeInRatio: 0.28,
+          turbulence: 16,
+          flutterAmplitude: 2.5,
+          flutterFrequency: 1.4,
+          alphaStart: 0.4,
+          alphaEnd: 0,
+          shape: 'dust',
+          glow: false,
           priority: 'low',
         });
       } else {
-        const isFirefly = inWoods && roll > 0.68;
+        const isFirefly = inWoods && roll > 0.76;
         const isLeaf = !isFirefly && roll > 0.62;
-        const isPetal = !isFirefly && !isLeaf && roll > 0.42;
+        const isPetal = !isFirefly && !isLeaf && roll > 0.44;
         this.acquireParticle({
           x: rx,
           y: ry,
-          vx: isLeaf || isPetal ? 16 + Math.random() * 14 : (Math.random() - 0.35) * 12,
-          vy: isLeaf || isPetal ? 8 + Math.random() * 9 : -8 - Math.random() * 10,
-          color: isFirefly ? '#86EFAC' : isLeaf ? '#34D399' : isPetal ? '#FDE047' : '#FEF08A',
-          secondaryColor: isFirefly ? '#FEF08A' : isLeaf ? '#A7F3D0' : '#FFFFFF',
-          size: isFirefly ? 2.4 : isLeaf ? 2.2 : isPetal ? 1.8 : 1.5 + Math.random() * 0.9,
+          vx: isLeaf || isPetal ? 13 + Math.random() * 11 : (Math.random() - 0.35) * 9,
+          vy: isLeaf || isPetal ? 7 + Math.random() * 7 : -6 - Math.random() * 8,
+          color: isFirefly ? '#D9EA8C' : isLeaf ? '#679954' : isPetal ? '#EAD68A' : '#E8DCAC',
+          secondaryColor: isFirefly ? '#F3F7C6' : isLeaf ? '#8AB46B' : '#F6E8B8',
+          size: isFirefly ? 2.0 : isLeaf ? 1.9 : isPetal ? 1.6 : 1.3 + Math.random() * 0.7,
           bornAt: now,
           maxAgeMs: 1650 + Math.random() * 550,
-          fadeInRatio: 0.25,
-          turbulence: isFirefly ? 28 : 20,
-          flutterAmplitude: isLeaf || isPetal ? 7 : 4,
-          flutterFrequency: 1.8,
-          alphaStart: isFirefly ? 0.82 : isLeaf || isPetal ? 0.65 : 0.52,
+          fadeInRatio: 0.28,
+          turbulence: isFirefly ? 22 : 16,
+          flutterAmplitude: isLeaf || isPetal ? 6 : 3,
+          flutterFrequency: 1.6,
+          alphaStart: isFirefly ? 0.52 : isLeaf || isPetal ? 0.48 : 0.36,
           alphaEnd: 0,
           shape: isLeaf ? 'leaf' : isPetal ? 'petal' : 'dust',
-          glow: isFirefly || (!isLeaf && !isPetal),
+          glow: isFirefly,
           priority: 'low',
         });
       }
@@ -10590,8 +10590,9 @@ export function drawEnhancedProjectile(
       y: Math.round((sinA * lx + perpY * ly) / 2) * 2,
     });
     const fillLocalPixel = (lx: number, ly: number, size = 2) => {
+      const s = Math.max(2, Math.round(size / 2) * 2);
       const pt = snapPt(lx, ly);
-      ctx.fillRect(pt.x - Math.floor(size / 2), pt.y - Math.floor(size / 2), size, size);
+      ctx.fillRect(pt.x - s / 2, pt.y - s / 2, s, s);
     };
 
     const isCrit = Boolean(proj.crit);
@@ -10602,38 +10603,44 @@ export function drawEnhancedProjectile(
     const isSunforged = !isEnemySlash && wId === 'vanguard_sunforged_claymore';
     const lifeProgress = Math.max(0, Math.min(1, 1 - proj.ttlMs / 160));
     const easeOut = 1 - Math.pow(1 - lifeProgress, 2);
+    // Progressive angular whip opening & radial surge so the wave unfolds rather than sliding like static paper
+    const openScale = 0.62 + 0.44 * Math.min(1, lifeProgress * 1.45);
+    const phaseStep = Math.floor(lifeProgress * 6);
 
     if (isEnemySlash) {
-      // Malakor & enemy heavy cleave wave: stepped obsidian-crimson pixel crescent + checkerboard echo
-      const rOuter = Math.max(24, proj.radius * 0.92) * (0.86 + easeOut * 0.22);
+      // Malakor & enemy heavy cleave wave: stepped obsidian-crimson pixel crescent + racing outer shockwave
+      const rOuter = Math.max(24, proj.radius * 0.92) * (0.78 + easeOut * 0.3);
+      const span = 1.02 * openScale;
       drawSteppedPixelCrescent(ctx, {
         originX: 0,
         originY: 0,
         radius: rOuter,
-        a0: ang - 1.02,
-        a1: ang + 1.02,
+        a0: ang - span,
+        a1: ang + span,
         progress: lifeProgress,
         thickness: Math.max(7, rOuter * 0.28),
         glowColor: '#7F1D1D',
         coreColor: '#DC2626',
         edgeColor: '#FCA5A5',
         sparkColor: '#FECACA',
-        echoShiftX: -cosA * (6 + easeOut * 4),
-        echoShiftY: -sinA * (6 + easeOut * 4),
+        echoShiftX: -cosA * (7 + easeOut * 7),
+        echoShiftY: -sinA * (7 + easeOut * 7),
         step: 2,
       });
       ctx.fillStyle = '#FECACA';
+      drawPixelArc(ctx, 0, 0, rOuter + 4, ang - span * 0.85, ang + span * 0.85, 2, 2, 2, 2, phaseStep);
       fillLocalPixel(rOuter, -7, 2);
       fillLocalPixel(rOuter + 2, 5, 2);
     } else if (isHalberd) {
-      // Crimson War Axe: Oversized blood-crimson pixel crescent + razor edge + notched gleam
-      const rOuter = Math.max(34, proj.radius * 0.96) * (0.85 + easeOut * 0.24);
+      // Crimson War Axe: Expanding blood-crimson cleave wave + secondary shockwave crest + swept wing streaks
+      const rOuter = Math.max(34, proj.radius * 0.96) * (0.78 + easeOut * 0.32);
+      const span = 1.18 * openScale;
       drawSteppedPixelCrescent(ctx, {
         originX: 0,
         originY: 0,
         radius: rOuter,
-        a0: ang - 1.18,
-        a1: ang + 1.18,
+        a0: ang - span,
+        a1: ang + span,
         progress: lifeProgress,
         thickness: Math.max(10, rOuter * 0.34),
         glowColor: '#B91C1C',
@@ -10642,11 +10649,14 @@ export function drawEnhancedProjectile(
         edgeColor: '#FFFFFF',
         sparkColor: '#FEE2E2',
         isFinisher: true,
-        echoShiftX: -cosA * (6 + easeOut * 5),
-        echoShiftY: -sinA * (6 + easeOut * 5),
+        echoShiftX: -cosA * (7 + easeOut * 8),
+        echoShiftY: -sinA * (7 + easeOut * 8),
         step: 2,
       });
       ctx.fillStyle = '#FCA5A5';
+      drawPixelArc(ctx, 0, 0, rOuter + 4, ang - span * 0.9, ang + span * 0.9, 2, 2, 3, 2, phaseStep);
+      drawPixelPolyline(ctx, [snapPt(rOuter * 0.55, -rOuter * 0.72), snapPt(rOuter * 0.25, -rOuter * 0.84)], 2, 2);
+      drawPixelPolyline(ctx, [snapPt(rOuter * 0.55, rOuter * 0.72), snapPt(rOuter * 0.25, rOuter * 0.84)], 2, 2);
       fillLocalPixel(rOuter + 2, -10, 4);
       fillLocalPixel(rOuter + 4, 0, 4);
       fillLocalPixel(rOuter + 2, 8, 4);
@@ -10654,15 +10664,16 @@ export function drawEnhancedProjectile(
       fillLocalPixel(rOuter - 2, -18, 2);
       fillLocalPixel(rOuter - 2, 16, 2);
     } else if (isFlail) {
-      // Stormbreaker Flail: Sweeping sky-lightning pixel whip arc + front thunder slam ring + stepped bolt
-      const rOuter = Math.max(32, proj.radius * 0.95) * (0.85 + easeOut * 0.24);
-      const rSlam = Math.max(22, rOuter * 0.62);
+      // Stormbreaker Flail: Sweeping sky-lightning whip arc + expanding thunder crater ring + stepped bolt
+      const rOuter = Math.max(32, proj.radius * 0.95) * (0.78 + easeOut * 0.32);
+      const rSlam = Math.max(22, rOuter * (0.58 + easeOut * 0.14));
+      const span = 1.05 * openScale;
       drawSteppedPixelCrescent(ctx, {
         originX: 0,
         originY: 0,
         radius: rOuter,
-        a0: ang - 1.05,
-        a1: ang + 1.05,
+        a0: ang - span,
+        a1: ang + span,
         progress: lifeProgress,
         thickness: Math.max(8, rOuter * 0.28),
         glowColor: '#0284C7',
@@ -10670,14 +10681,16 @@ export function drawEnhancedProjectile(
         innerColor: '#BAE6FD',
         edgeColor: '#FEF08A',
         sparkColor: '#FDE047',
-        echoShiftX: -cosA * (5 + easeOut * 4),
-        echoShiftY: -sinA * (5 + easeOut * 4),
+        echoShiftX: -cosA * (6 + easeOut * 7),
+        echoShiftY: -sinA * (6 + easeOut * 7),
         step: 2,
       });
 
       const slamCenter = snapPt(rOuter * 0.38, 0);
       ctx.fillStyle = '#7DD3FC';
       drawPixelEllipseRing(ctx, slamCenter.x, slamCenter.y, rSlam * 0.68, rSlam * 0.9, ang, 4, 2);
+      ctx.fillStyle = '#38BDF8';
+      drawPixelArc(ctx, 0, 0, rOuter + 4, ang - span * 0.82, ang + span * 0.82, 2, 2, 2, 2, phaseStep);
 
       ctx.fillStyle = '#FDE047';
       drawPixelPolyline(
@@ -10698,14 +10711,15 @@ export function drawEnhancedProjectile(
       fillLocalPixel(rOuter * 0.55, -18, 2);
       fillLocalPixel(rOuter * 0.55, 16, 2);
     } else if (isSunforged) {
-      // Sunforged Claymore: Wide sweeping golden-white 16-bit pixel crescent ribbon + checkerboard smear
-      const rOuter = Math.max(30, proj.radius * 0.95) * (0.85 + easeOut * 0.24);
+      // Sunforged Claymore: Unfolding golden-white wave crescent + advancing shockwave crest + wingtip trails
+      const rOuter = Math.max(30, proj.radius * 0.95) * (0.78 + easeOut * 0.32);
+      const span = 1.09 * openScale;
       drawSteppedPixelCrescent(ctx, {
         originX: 0,
         originY: 0,
         radius: rOuter,
-        a0: ang - 1.09,
-        a1: ang + 1.09,
+        a0: ang - span,
+        a1: ang + span,
         progress: lifeProgress,
         thickness: Math.max(9, rOuter * 0.31),
         glowColor: '#F59E0B',
@@ -10714,11 +10728,15 @@ export function drawEnhancedProjectile(
         edgeColor: '#FFFFFF',
         sparkColor: '#FBBF24',
         isFinisher: isCrit,
-        echoShiftX: -cosA * (6 + easeOut * 5),
-        echoShiftY: -sinA * (6 + easeOut * 5),
+        echoShiftX: -cosA * (7 + easeOut * 8),
+        echoShiftY: -sinA * (7 + easeOut * 8),
         step: 2,
       });
+      ctx.fillStyle = '#FEF9C3';
+      drawPixelArc(ctx, 0, 0, rOuter + 4, ang - span * 0.86, ang + span * 0.86, 2, 2, 3, 2, phaseStep);
       ctx.fillStyle = '#F59E0B';
+      drawPixelPolyline(ctx, [snapPt(rOuter * 0.48, -rOuter * 0.72), snapPt(rOuter * 0.16, -rOuter * 0.84)], 2, 2);
+      drawPixelPolyline(ctx, [snapPt(rOuter * 0.48, rOuter * 0.68), snapPt(rOuter * 0.16, rOuter * 0.80)], 2, 2);
       fillLocalPixel(rOuter * 0.45, -rOuter * 0.72, 4);
       fillLocalPixel(rOuter * 0.45, rOuter * 0.68, 4);
       ctx.fillStyle = '#FFFFFF';
@@ -10726,23 +10744,27 @@ export function drawEnhancedProjectile(
       fillLocalPixel(rOuter * 0.85, -13, 2);
       fillLocalPixel(rOuter * 0.85, 11, 2);
     } else {
-      // Unarmed Vanguard: Compact steel-slate pixel gauntlet shock crescent
-      const rOuter = Math.max(24, proj.radius * 0.86) * (0.86 + easeOut * 0.2);
+      // Unarmed Vanguard: Compact steel-slate gauntlet shock crescent + leading sonic ripple
+      const rOuter = Math.max(24, proj.radius * 0.86) * (0.8 + easeOut * 0.28);
+      const span = 0.86 * openScale;
       drawSteppedPixelCrescent(ctx, {
         originX: 0,
         originY: 0,
         radius: rOuter,
-        a0: ang - 0.86,
-        a1: ang + 0.86,
+        a0: ang - span,
+        a1: ang + span,
         progress: lifeProgress,
         thickness: Math.max(6, rOuter * 0.24),
         glowColor: '#64748B',
         coreColor: '#CBD5E1',
         edgeColor: '#FFFFFF',
         sparkColor: '#E2E8F0',
+        echoShiftX: -cosA * (5 + easeOut * 5),
+        echoShiftY: -sinA * (5 + easeOut * 5),
         step: 2,
       });
       ctx.fillStyle = '#E2E8F0';
+      drawPixelArc(ctx, 0, 0, rOuter + 3, ang - span * 0.8, ang + span * 0.8, 2, 2, 2, 2, phaseStep);
       fillLocalPixel(rOuter + 1, 0, 4);
     }
 
@@ -10768,102 +10790,212 @@ export function drawEnhancedProjectile(
   ctx.rotate(proj.angle);
 
   if (proj.style === 'arrow') {
+    const pulse = Math.sin(now * 0.025 + proj.x * 0.05) * 1.2;
     if (proj.slowOnHit) {
-      // Ranger Frost Volley: Crystalline frosted great-bolt with icy slipstream wake
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
-      ctx.fillRect(-17, -4.5, 38, 9);
+      // Ranger Frost Volley: Sculpted crystalline frosted spear-bolt with icy slipstream wake
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, 19, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#0284C7';
-      ctx.fillRect(-13, -2, 23, 4);
+      ctx.fillRect(-13, -1.6, 22, 3.2);
       ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(10, -5, 8, 10);
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(8, -5.5);
+      ctx.lineTo(11, 0);
+      ctx.lineTo(8, 5.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#E0F2FE';
-      ctx.fillRect(13, -3, 5, 6);
+      ctx.beginPath();
+      ctx.moveTo(21, 0);
+      ctx.lineTo(12, -2.8);
+      ctx.lineTo(13.5, 0);
+      ctx.lineTo(12, 2.8);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(18, -1.5, 4, 3);
+      ctx.fillRect(16, -1, 5, 2);
       ctx.fillStyle = '#BAE6FD';
-      ctx.fillRect(-15, -4.5, 6, 2.5);
-      ctx.fillRect(-15, 2, 6, 2.5);
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.78)';
-      ctx.fillRect(-24, -1, 8, 2);
-      ctx.fillRect(-30, -0.5, 5, 1);
+      ctx.beginPath();
+      ctx.moveTo(-9, -1.5);
+      ctx.lineTo(-16, -5.2);
+      ctx.lineTo(-18, -5.2);
+      ctx.lineTo(-12, -1.5);
+      ctx.moveTo(-9, 1.5);
+      ctx.lineTo(-16, 5.2);
+      ctx.lineTo(-18, 5.2);
+      ctx.lineTo(-12, 1.5);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.80)';
+      ctx.fillRect(-25, -1 + pulse * 0.3, 8, 2);
+      ctx.fillRect(-31, -0.5, 5, 1);
     } else if (proj.weaponId === 'ranger_galewind_twinbow') {
-      // Galewind Twinbow: Cyan wind-charged arrow with wide aqua slipstream cone
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.32)';
-      ctx.fillRect(-18, -4, 39, 8);
-      ctx.strokeStyle = 'rgba(186, 230, 253, 0.82)';
+      // Galewind Twinbow: Streamlined cyan gale-arrow with dynamic slipstream cone & dual wind ribbons
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, 20, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(8, 0, 9.5, -0.92, 0.92);
       ctx.stroke();
       ctx.fillStyle = '#0E7490';
-      ctx.fillRect(-13, -2, 23, 4);
+      ctx.fillRect(-13, -1.6, 23, 3.2);
       ctx.fillStyle = '#22D3EE';
-      ctx.fillRect(10, -4.5, 8, 9);
+      ctx.beginPath();
+      ctx.moveTo(23, 0);
+      ctx.lineTo(9, -5.2);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(9, 5.2);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#E0F2FE';
-      ctx.fillRect(14, -2.5, 5, 5);
+      ctx.beginPath();
+      ctx.moveTo(21.5, 0);
+      ctx.lineTo(13, -2.4);
+      ctx.lineTo(14.5, 0);
+      ctx.lineTo(13, 2.4);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(18, -1, 4, 2);
+      ctx.fillRect(17, -0.9, 5, 1.8);
       ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-16, -4.5, 6, 2.5);
-      ctx.fillRect(-16, 2, 6, 2.5);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.82)';
-      ctx.fillRect(-26, -3.5, 10, 1.5);
-      ctx.fillRect(-26, 2, 10, 1.5);
+      ctx.beginPath();
+      ctx.moveTo(-10, -1.4);
+      ctx.lineTo(-17, -5.4);
+      ctx.lineTo(-19, -5.4);
+      ctx.lineTo(-13, -1.4);
+      ctx.moveTo(-10, 1.4);
+      ctx.lineTo(-17, 5.4);
+      ctx.lineTo(-19, 5.4);
+      ctx.lineTo(-13, 1.4);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-15, -3.5);
+      ctx.quadraticCurveTo(-22, -4.5 + pulse, -29, -2.5);
+      ctx.moveTo(-15, 3.5);
+      ctx.quadraticCurveTo(-22, 4.5 - pulse, -29, 2.5);
+      ctx.stroke();
     } else if (proj.weaponId === 'ranger_eclipse_longbow') {
-      // Eclipse Siege Longbow: Heavy obsidian-violet armor-piercing bodkin with golden eclipse ring
-      ctx.fillStyle = 'rgba(168, 85, 247, 0.38)';
-      ctx.fillRect(-19, -4.5, 43, 9);
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.88)';
+      // Eclipse Siege Longbow: Sculpted obsidian-violet armor-piercing bodkin lance with golden eclipse ring
+      ctx.fillStyle = 'rgba(168, 85, 247, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 22, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.90)';
       ctx.lineWidth = 1.7;
       ctx.beginPath();
       ctx.arc(7, 0, 7.5, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = '#4C1D95';
-      ctx.fillRect(-15, -2, 27, 4);
+      ctx.fillRect(-15, -1.8, 27, 3.6);
       ctx.fillStyle = '#FBBF24';
-      ctx.fillRect(12, -5, 9, 10);
+      ctx.beginPath();
+      ctx.moveTo(25, 0);
+      ctx.lineTo(10, -5.6);
+      ctx.lineTo(13.5, 0);
+      ctx.lineTo(10, 5.6);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FEF08A';
-      ctx.fillRect(16, -2.5, 6, 5);
+      ctx.beginPath();
+      ctx.moveTo(23.5, 0);
+      ctx.lineTo(14.5, -2.6);
+      ctx.lineTo(16, 0);
+      ctx.lineTo(14.5, 2.6);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(21, -1, 4, 2);
+      ctx.fillRect(19, -0.9, 5, 1.8);
       ctx.fillStyle = '#C084FC';
-      ctx.fillRect(-17, -5, 6, 2.5);
-      ctx.fillRect(-17, 2.5, 6, 2.5);
-      ctx.fillStyle = 'rgba(216, 180, 254, 0.85)';
-      ctx.fillRect(-28, -1, 10, 2);
+      ctx.beginPath();
+      ctx.moveTo(-11, -1.6);
+      ctx.lineTo(-18, -5.8);
+      ctx.lineTo(-20, -5.8);
+      ctx.lineTo(-14, -1.6);
+      ctx.moveTo(-11, 1.6);
+      ctx.lineTo(-18, 5.8);
+      ctx.lineTo(-20, 5.8);
+      ctx.lineTo(-14, 1.6);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.90)';
+      ctx.fillRect(-29, -1 + pulse * 0.25, 11, 2);
     } else if (proj.weaponId === 'ranger_ashwood_recurve') {
-      // Ashwood Recurve: Crisp oversized ironwood broadhead arrow with bright emerald wind wake
-      ctx.fillStyle = 'rgba(52, 211, 153, 0.22)';
-      ctx.fillRect(-16, -4, 36, 8);
+      // Ashwood Recurve: Tapered ironwood broadhead arrow with feathered emerald vanes & sleek air-wake
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(-2, 0, 18, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#92400E';
-      ctx.fillRect(-13, -2, 23, 4);
+      ctx.fillRect(-13, -1.6, 23, 3.2);
       ctx.fillStyle = '#E2E8F0';
-      ctx.fillRect(10, -4.5, 8, 9);
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(9, -5.2);
+      ctx.lineTo(12, 0);
+      ctx.lineTo(9, 5.2);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(13, -2.5, 5, 5);
-      ctx.fillRect(18, -1, 3, 2);
+      ctx.beginPath();
+      ctx.moveTo(20.5, 0);
+      ctx.lineTo(13, -2.3);
+      ctx.lineTo(14.5, 0);
+      ctx.lineTo(13, 2.3);
+      ctx.closePath();
+      ctx.fill();
+      // Tapered angled emerald feather fletching
       ctx.fillStyle = '#34D399';
-      ctx.fillRect(-15, -4.5, 6, 2.5);
-      ctx.fillRect(-15, 2, 6, 2.5);
+      ctx.beginPath();
+      ctx.moveTo(-9, -1.4);
+      ctx.lineTo(-16, -5.0);
+      ctx.lineTo(-18.5, -5.0);
+      ctx.lineTo(-12.5, -1.4);
+      ctx.moveTo(-9, 1.4);
+      ctx.lineTo(-16, 5.0);
+      ctx.lineTo(-18.5, 5.0);
+      ctx.lineTo(-12.5, 1.4);
+      ctx.fill();
       ctx.fillStyle = '#059669';
-      ctx.fillRect(-16, -5, 3, 1.5);
-      ctx.fillRect(-16, 3.5, 3, 1.5);
-      ctx.fillStyle = 'rgba(110, 231, 183, 0.72)';
-      ctx.fillRect(-23, -1, 8, 2);
-      ctx.fillRect(-28, -0.5, 4, 1);
+      ctx.fillRect(-17, -5.2, 3, 1.4);
+      ctx.fillRect(-17, 3.8, 3, 1.4);
+      ctx.fillStyle = 'rgba(110, 231, 183, 0.78)';
+      ctx.fillRect(-25, -1 + pulse * 0.25, 9, 2);
+      ctx.fillRect(-30, -0.5, 5, 1);
     } else {
-      // Unarmed Ranger: Compact slate-iron throwing dart without Ashwood emerald fletching
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
-      ctx.fillRect(-12, -3, 26, 6);
+      // Unarmed Ranger: Compact streamlined slate-iron throwing dart without Ashwood emerald fletching
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 14, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#475569';
-      ctx.fillRect(-10, -1.5, 18, 3);
+      ctx.fillRect(-10, -1.2, 18, 2.4);
       ctx.fillStyle = '#CBD5E1';
-      ctx.fillRect(8, -3, 6, 6);
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.lineTo(7, -3.8);
+      ctx.lineTo(9, 0);
+      ctx.lineTo(7, 3.8);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(11, -1.5, 4, 3);
+      ctx.fillRect(10, -1, 4.5, 2);
       ctx.fillStyle = '#94A3B8';
-      ctx.fillRect(-12, -3, 4, 1.5);
-      ctx.fillRect(-12, 1.5, 4, 1.5);
+      ctx.beginPath();
+      ctx.moveTo(-7, -1);
+      ctx.lineTo(-12, -3.5);
+      ctx.lineTo(-13.5, -3.5);
+      ctx.lineTo(-9.5, -1);
+      ctx.moveTo(-7, 1);
+      ctx.lineTo(-12, 3.5);
+      ctx.lineTo(-13.5, 3.5);
+      ctx.lineTo(-9.5, 1);
+      ctx.fill();
     }
 
   } else if (proj.style === 'cyclone_arrow') {
@@ -10935,6 +11067,7 @@ export function drawEnhancedProjectile(
 
   } else if (proj.style === 'arcane') {
     const spin = now * 0.009;
+    const waveOffset = Math.sin(now * 0.022 + proj.x * 0.05) * 2.2;
     if (proj.ownerType === 'enemy') {
       // Hostile Enemy / Boss Arcane Prism Bolt: Jagged crimson-magenta diamond orb
       ctx.fillStyle = 'rgba(244, 63, 94, 0.34)';
@@ -10963,38 +11096,55 @@ export function drawEnhancedProjectile(
       ctx.fillStyle = '#FFE4E6';
       ctx.fillRect(-1.5, -1.5, 3, 3);
     } else if (proj.weaponId === 'arcanist_cinderflare_rod') {
-      // Cinderflare Catalyst: Blazing orange-amber pyromancy star-bolt with molten ring & flame wake
-      ctx.fillStyle = 'rgba(249, 115, 22, 0.38)';
+      // Cinderflare Catalyst: Blazing orange-amber pyromancy comet with faceted star core & fiery wake
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.36)';
       ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.ellipse(-2, 0, 15, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.rotate(-spin * 0.9);
       ctx.strokeStyle = 'rgba(251, 146, 60, 0.92)';
-      ctx.lineWidth = 1.8;
-      ctx.strokeRect(-7, -7, 14, 14);
+      ctx.lineWidth = 1.7;
+      ctx.strokeRect(-6.5, -6.5, 13, 13);
       ctx.restore();
 
       ctx.save();
       ctx.rotate(spin);
       ctx.fillStyle = '#EA580C';
-      ctx.fillRect(-5.5, -5.5, 11, 11);
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(2.5, -2.5);
+      ctx.lineTo(0, -9.5);
+      ctx.lineTo(-2.5, -2.5);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-2.5, 2.5);
+      ctx.lineTo(0, 9.5);
+      ctx.lineTo(2.5, 2.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FDE047';
-      ctx.fillRect(-8, -1.5, 16, 3);
-      ctx.fillRect(-1.5, -8, 3, 16);
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(0, -5);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(0, 5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.fillRect(-2, -2, 4, 4);
       ctx.restore();
 
-      ctx.fillStyle = '#FDE047';
-      ctx.fillRect(-13, -2.5, 5, 5);
-      ctx.fillStyle = '#F97316';
-      ctx.fillRect(-19, -2, 7, 4);
+      ctx.strokeStyle = '#F97316';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.quadraticCurveTo(-15, waveOffset, -24, -waveOffset * 0.5);
+      ctx.stroke();
       ctx.fillStyle = '#EF4444';
-      ctx.fillRect(-25, -1, 6, 2);
+      ctx.fillRect(-26, -1, 4, 2);
     } else if (proj.weaponId === 'arcanist_chronostar_scepter') {
-      // Chronostar Scepter: Seeking golden astrolabe star-orb with orbiting clockwork ticks
+      // Chronostar Scepter: Seeking golden astrolabe star-lance with orbiting clockwork ticks
       ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
       ctx.beginPath();
       ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
@@ -11015,63 +11165,103 @@ export function drawEnhancedProjectile(
       ctx.save();
       ctx.rotate(-spin);
       ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-5, -5, 10, 10);
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(2.4, -2.4);
+      ctx.lineTo(0, -9);
+      ctx.lineTo(-2.4, -2.4);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-2.4, 2.4);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(2.4, 2.4);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FDE047';
-      ctx.fillRect(-8, -1.5, 16, 3);
-      ctx.fillRect(-1.5, -8, 3, 16);
+      ctx.beginPath();
+      ctx.moveTo(7.5, 0);
+      ctx.lineTo(0, -4.5);
+      ctx.lineTo(-6.5, 0);
+      ctx.lineTo(0, 4.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.fillRect(-2, -2, 4, 4);
       ctx.restore();
 
-      ctx.fillStyle = '#FDE047';
-      ctx.fillRect(-15, -2, 6, 4);
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-22, -1, 6, 2);
-    } else if (proj.weaponId === 'arcanist_runebound_spire') {
-      // Runebound Spire: Pulsating astral star with counter-rotating diamond rings & pixel comet tail
-      ctx.fillStyle = 'rgba(129, 140, 248, 0.3)';
+      ctx.strokeStyle = '#FDE047';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-16, -waveOffset, -24, waveOffset * 0.5);
+      ctx.stroke();
+    } else if (proj.weaponId === 'arcanist_runebound_spire') {
+      // Runebound Spire: Faceted astral spear-star with rotating diamond rune frame & comet ribbon
+      ctx.fillStyle = 'rgba(129, 140, 248, 0.30)';
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 14, 9.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.save();
       ctx.rotate(-spin * 0.7);
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.9)';
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.90)';
       ctx.lineWidth = 1.6;
       ctx.strokeRect(-7, -7, 14, 14);
       ctx.restore();
 
       ctx.save();
       ctx.rotate(spin);
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-5.5, -5.5, 11, 11);
       ctx.fillStyle = '#818CF8';
-      ctx.fillRect(-8, -1.5, 16, 3);
-      ctx.fillRect(-1.5, -8, 3, 16);
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(2.2, -2.2);
+      ctx.lineTo(0, -9);
+      ctx.lineTo(-2.2, -2.2);
+      ctx.lineTo(-9.5, 0);
+      ctx.lineTo(-2.2, 2.2);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(2.2, 2.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#38BDF8';
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(0, -4.5);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(0, 4.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.fillRect(-2, -2, 4, 4);
       ctx.restore();
 
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(-14, -2, 6, 4);
-      ctx.fillStyle = '#C084FC';
-      ctx.fillRect(-21, -1.5, 6, 3);
+      ctx.strokeStyle = '#C084FC';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-16, waveOffset, -25, 0);
+      ctx.stroke();
       ctx.fillStyle = '#E0E7FF';
-      ctx.fillRect(-26, -0.5, 4, 1);
+      ctx.fillRect(-27, -0.8, 4, 1.6);
     } else {
-      // Unarmed Arcanist: Compact raw blue-lavender hand-spark without Runebound diamond rune frame
+      // Unarmed Arcanist: Compact tapered blue-lavender hand-spark without Runebound diamond rune frame
       ctx.fillStyle = 'rgba(96, 165, 250, 0.28)';
       ctx.beginPath();
       ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#60A5FA';
-      ctx.fillRect(-4, -4, 8, 8);
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(0, -5);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(0, 5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#A5B4FC';
-      ctx.fillRect(-6, -1, 12, 2);
-      ctx.fillRect(-1, -6, 2, 12);
+      ctx.fillRect(-5, -1, 10, 2);
+      ctx.fillRect(-1, -5, 2, 10);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
       ctx.fillStyle = 'rgba(147, 197, 253, 0.75)';
       ctx.fillRect(-12, -1, 5, 2);
     }
@@ -11130,7 +11320,7 @@ export function drawEnhancedProjectile(
       ctx.fillStyle = '#FEF08A';
       ctx.fillRect(-2.5, -2.5, 5, 5);
     } else if (proj.weaponId === 'cleric_solaris_censer') {
-      // Solaris War-Censer: Emerald-jade & gold mending sunburst cross + orbiting emerald motes
+      // Solaris War-Censer: Sculpted emerald-jade & gold mending sunburst lance + orbiting emerald motes
       ctx.fillStyle = 'rgba(52, 211, 153, 0.36)';
       ctx.beginPath();
       ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
@@ -11139,24 +11329,42 @@ export function drawEnhancedProjectile(
       ctx.save();
       ctx.rotate(spin);
       ctx.fillStyle = '#34D399';
-      ctx.fillRect(-8, -1.5, 16, 3);
-      ctx.fillRect(-1.5, -8, 3, 16);
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(2, -2);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(-2, -2);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-2, 2);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(2, 2);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#A7F3D0';
       ctx.fillRect(7.5, -1.5, 3, 3);
       ctx.fillRect(-10.5, -1.5, 3, 3);
       ctx.restore();
 
       ctx.fillStyle = '#FACC15';
-      ctx.fillRect(-9.5, -2.5, 19, 5);
-      ctx.fillRect(-2.5, -9.5, 5, 19);
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(2.4, -2.4);
+      ctx.lineTo(0, -9);
+      ctx.lineTo(-2.4, -2.4);
+      ctx.lineTo(-11, 0);
+      ctx.lineTo(-2.4, 2.4);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(2.4, 2.4);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#A7F3D0';
-      ctx.fillRect(-3.5, -3.5, 7, 7);
+      ctx.fillRect(-3, -3, 6, 6);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
       ctx.fillStyle = 'rgba(110, 231, 183, 0.72)';
-      ctx.fillRect(-16, -1.5, 6, 3);
+      ctx.fillRect(-17, -1.2, 6, 2.4);
     } else if (proj.weaponId === 'cleric_seraphim_crozier') {
-      // Seraphim Judgment Crozier: Elongated sunlit lance-cross with radiant golden wings
+      // Seraphim Judgment Crozier: Tapered sunlit lance-cross with swept golden seraph wings
       ctx.fillStyle = 'rgba(254, 240, 138, 0.38)';
       ctx.beginPath();
       ctx.arc(0, 0, 14, 0, Math.PI * 2);
@@ -11171,19 +11379,43 @@ export function drawEnhancedProjectile(
       ctx.stroke();
       ctx.restore();
 
-      // Winged golden silhouette
+      // Swept sculpted golden wings
       ctx.fillStyle = '#FDE047';
-      ctx.fillRect(-6, -13, 4, 4);
-      ctx.fillRect(-6, 9, 4, 4);
+      ctx.beginPath();
+      ctx.moveTo(-2, -3);
+      ctx.lineTo(-10, -13);
+      ctx.lineTo(-13, -8);
+      ctx.lineTo(-5, -2);
+      ctx.moveTo(-2, 3);
+      ctx.lineTo(-10, 13);
+      ctx.lineTo(-13, 8);
+      ctx.lineTo(-5, 2);
+      ctx.fill();
+
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(-11, -3, 23, 6);
-      ctx.fillRect(-3, -10.5, 6, 21);
+      ctx.beginPath();
+      ctx.moveTo(15, 0);
+      ctx.lineTo(2.6, -2.8);
+      ctx.lineTo(0, -10.5);
+      ctx.lineTo(-2.6, -2.8);
+      ctx.lineTo(-13, 0);
+      ctx.lineTo(-2.6, 2.8);
+      ctx.lineTo(0, 10.5);
+      ctx.lineTo(2.6, 2.8);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FEF9C3';
-      ctx.fillRect(-9, -1.8, 20, 3.6);
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(0, -4);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(0, 4);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2.5, -2.5, 5, 5);
+      ctx.fillRect(-2, -2, 4, 4);
     } else if (proj.weaponId === 'cleric_dawnstar_mace') {
-      // Dawnstar Flanged Mace: Bold solar sunburst cross projectile with warm trailing motes
+      // Dawnstar Flanged Mace: Bold sculpted solar sunburst star-lance with warm trailing wake
       ctx.fillStyle = 'rgba(250, 204, 21, 0.34)';
       ctx.beginPath();
       ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
@@ -11192,31 +11424,58 @@ export function drawEnhancedProjectile(
       ctx.save();
       ctx.rotate(spin);
       ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(-8, -1.5, 16, 3);
-      ctx.fillRect(-1.5, -8, 3, 16);
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(2, -2);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(-2, -2);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-2, 2);
+      ctx.lineTo(0, 10);
+      ctx.lineTo(2, 2);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
 
       ctx.fillStyle = '#FACC15';
-      ctx.fillRect(-9.5, -2.5, 19, 5);
-      ctx.fillRect(-2.5, -9.5, 5, 19);
+      ctx.beginPath();
+      ctx.moveTo(12.5, 0);
+      ctx.lineTo(2.4, -2.4);
+      ctx.lineTo(0, -9);
+      ctx.lineTo(-2.4, -2.4);
+      ctx.lineTo(-10.5, 0);
+      ctx.lineTo(-2.4, 2.4);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(2.4, 2.4);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FEF9C3';
-      ctx.fillRect(-3.5, -3.5, 7, 7);
+      ctx.fillRect(-3, -3, 6, 6);
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
       ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
-      ctx.fillRect(-16, -1.5, 6, 3);
+      ctx.fillRect(-17, -1.2, 6, 2.4);
     } else {
-      // Unarmed Cleric: Compact pale-ivory prayer spark without Dawnstar's heavy sunburst cross
+      // Unarmed Cleric: Compact tapered pale-ivory prayer spark without Dawnstar's heavy sunburst cross
       ctx.fillStyle = 'rgba(254, 249, 195, 0.30)';
       ctx.beginPath();
       ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#FDE68A';
-      ctx.fillRect(-6, -1.5, 12, 3);
-      ctx.fillRect(-1.5, -6, 3, 12);
+      ctx.beginPath();
+      ctx.moveTo(8, 0);
+      ctx.lineTo(1.5, -1.5);
+      ctx.lineTo(0, -6.5);
+      ctx.lineTo(-1.5, -1.5);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-1.5, 1.5);
+      ctx.lineTo(0, 6.5);
+      ctx.lineTo(1.5, 1.5);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(-2, -2, 4, 4);
+      ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
     }
 
   } else if (proj.style === 'bone') {

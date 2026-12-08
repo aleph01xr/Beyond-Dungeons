@@ -292,29 +292,6 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
                 </div>
               )}
 
-              {/* Open World Active War Font Beacon */}
-              {isOpenWorld &&
-                (() => {
-                  const activeFont = snapshot.zones.find((z) => z.kind === 'overworld_font');
-                  if (!activeFont) return null;
-                  const fx = Math.floor(activeFont.x / TILE_SIZE) * scale;
-                  const fy = Math.floor(activeFont.y / TILE_SIZE) * scale;
-                  const isContested = activeFont.ownerId === 'contested';
-                  return (
-                    <div
-                      className={`absolute w-5 h-5 -ml-2.5 -mt-2.5 rotate-45 border-2 flex items-center justify-center font-mono text-[9px] font-bold shadow-lg ${
-                        isContested
-                          ? 'bg-[#EF4444] border-[#FEF08A] text-white'
-                          : 'bg-[#F59E0B] border-[#FEF08A] text-black'
-                      }`}
-                      style={{ left: fx, top: fy }}
-                      title={`War Font at ${activeFont.label || 'Borderlands'} · ${activeFont.stage ?? 0}%${isContested ? ' (CONTESTED)' : ''}`}
-                    >
-                      <span className="-rotate-45">W</span>
-                    </div>
-                  );
-                })()}
-
               {/* Unclaimed Relics, Shrines & Unlocked Loot (Dungeon only) */}
               {!isOpenWorld &&
                 snapshot.props &&
@@ -449,10 +426,6 @@ export const ExpandedMapModal: React.FC<ExpandedMapModalProps> = ({
                 <div className="flex items-center gap-2">
                   <span className="w-3 h-3 bg-[#143820] border border-[#353442]" />
                   <span>Forest Ridge</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rotate-45 bg-[#F59E0B] border border-[#FEF08A]" />
-                  <span>War Font Objective</span>
                 </div>
               </>
             ) : (

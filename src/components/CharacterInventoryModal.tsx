@@ -21,6 +21,7 @@ import { sfx } from '../client/sound.ts';
 import { PixelHeroPreview } from './PixelHeroPreview.tsx';
 import { ArmamentFrame } from './ArmamentIcon.tsx';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
+import { ArcanistScrollIcon } from './ArcanistScrollIcon.tsx';
 import { StatIcon } from './StatIcon.tsx';
 import { COMBAT_STAT_COLORS, PRIMARY_STAT_ORDER, PRIMARY_STAT_THEME, getPrimaryStatColor } from '../shared/statTheme.ts';
 import { PixelCornerRivets } from './PixelUiChrome.tsx';
@@ -452,7 +453,11 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                       className="w-10 h-10 bg-[#1B1A26] border flex items-center justify-center shrink-0"
                       style={{ borderColor: activeTactical.accentColor }}
                     >
-                      <TacticalSkillIcon tacticalId={activeTactical.id} color={activeTactical.accentColor} size={20} />
+                      {activeTactical.source === 'scroll' ? (
+                        <ArcanistScrollIcon scrollId={activeTactical.id} size={28} />
+                      ) : (
+                        <TacticalSkillIcon tacticalId={activeTactical.id} color={activeTactical.accentColor} size={20} />
+                      )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">

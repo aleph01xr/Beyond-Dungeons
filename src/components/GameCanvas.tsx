@@ -14,7 +14,6 @@ import { drawEnhancedProjectile, ParticleManager } from '../client/canvasEffects
 import {
   createQuantizedRadialZoneSprite,
   createSteppedTorchGlowCanvas,
-  drawOverworldFontZonePixel,
   drawOverworldPixelLandmarks,
   drawOverworldTreeCanopyForeground,
   renderDungeonTileMap,
@@ -599,13 +598,22 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const isTwin = activeWeaponDef?.id === 'ranger_galewind_twinbow';
         pendingPredictedBackstepRef.current = {
           angle: aimAngleRef.current,
-          distancePx: isTwin ? 6 : 8,
+          distancePx: (isTwin ? 6 : 8) + (comboStep === 2 ? 2 : 0),
           durationMs: isTwin ? 65 : 80,
         };
       }
     }
     const durationMs = getWeaponSwingDurationMs(heroClass, equippedWeapon, comboStep, kind);
     localSwingTriggerRef.current = { bornAt: now, durationMs, kind, comboStep };
+    if (kind === 'primary' && !sfx.wasRecentAttackForActor(playerId, 95)) {
+      sfx.playAttack(heroClass, {
+        comboStep,
+        weaponId: equippedWeapon,
+        playerId,
+        worldPos: me ? { x: me.x, y: me.y } : undefined,
+        isLocal: true,
+      });
+    }
   };
 
   // Pre-render dungeon floor & walls
@@ -632,13 +640,13 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         }
       : isOverworld
         ? {
-            voidBg: '#0E1418',
-            floorA: '#2D6A3E',
-            floorB: '#275E36',
-            moss: '#3E8E4E',
-            wallTop: '#166534',
-            wallFace: '#0F3D22',
-            pillar: '#64748B',
+            voidBg: '#0E1518',
+            floorA: '#426D3B',
+            floorB: '#385E33',
+            moss: '#5E8E50',
+            wallTop: '#3F6A38',
+            wallFace: '#223B21',
+            pillar: '#6D7784',
           }
       : map.biome === 'courtyard'
         ? {
@@ -1338,6 +1346,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     let lastPlayerHp: number | null = null;
     let lastPlayerShield: number | null = null;
     let lastPlayerDowned = false;
+    let lastEnvAudioUpdateAt = 0;
     let lastRenderTime = performance.now();
     let lastAutoSnap: GameSnapshot | null = null;
     let lastAutoX = -99999;
@@ -1635,16 +1644,19 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
                 now
               );
             } else {
+              const hitAttacker = ev.attackerId ? snap.players.find((pl) => pl.id === ev.attackerId) : undefined;
+              const hitSwing = hitAttacker ? playerWeaponSwings.get(hitAttacker.id) : undefined;
+              const hitStep = hitSwing?.comboStep ?? hitAttacker?.attackComboStep ?? 0;
               sfx.playEnemyHit(false, {
                 damageCategory: ev.damageCategory,
+                weaponId: hitAttacker?.equippedWeapon,
+                heroClass: hitAttacker?.heroClass,
+                comboStep: hitStep,
                 worldPos: { x: ev.x, y: ev.y },
               });
               if (hitSparkBurstsThisTick < 4) {
                 hitSparkBurstsThisTick++;
-                const hitAttacker = ev.attackerId ? snap.players.find((pl) => pl.id === ev.attackerId) : undefined;
                 if (hitAttacker || ev.damageCategory) {
-                  const hitSwing = hitAttacker ? playerWeaponSwings.get(hitAttacker.id) : undefined;
-                  const hitStep = hitSwing?.comboStep ?? hitAttacker?.attackComboStep ?? 0;
                   const hitAngle = hitAttacker ? Math.atan2(ev.y - hitAttacker.y, ev.x - hitAttacker.x) : Math.random() * Math.PI * 2;
                   particleManager.spawnCategorizedHitImpact(
                     ev.x,
@@ -1670,15 +1682,18 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             const critSparkColor = ev.damageCategory
               ? getDamageTypeColor(ev.damageCategory, true)
               : ev.color || '#FBBF24';
+            const critAttacker = ev.attackerId ? snap.players.find((pl) => pl.id === ev.attackerId) : undefined;
+            const critSwing = critAttacker ? playerWeaponSwings.get(critAttacker.id) : undefined;
+            const critStep = critSwing?.comboStep ?? critAttacker?.attackComboStep ?? 0;
             sfx.playEnemyHit(true, {
               damageCategory: ev.damageCategory,
+              weaponId: critAttacker?.equippedWeapon,
+              heroClass: critAttacker?.heroClass,
+              comboStep: critStep,
               worldPos: { x: ev.x, y: ev.y },
             });
             if (hitSparkBurstsThisTick < 5) {
               hitSparkBurstsThisTick++;
-              const critAttacker = ev.attackerId ? snap.players.find((pl) => pl.id === ev.attackerId) : undefined;
-              const critSwing = critAttacker ? playerWeaponSwings.get(critAttacker.id) : undefined;
-              const critStep = critSwing?.comboStep ?? critAttacker?.attackComboStep ?? 0;
               const critAngle = critAttacker ? Math.atan2(ev.y - critAttacker.y, ev.x - critAttacker.x) : Math.random() * Math.PI * 2;
               particleManager.spawnCategorizedHitImpact(
                 ev.x,
@@ -1973,6 +1988,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const prev = prevEnemiesMap.get(en.id);
         if (prev && prev.hp > 0 && en.hp <= 0) {
           particleManager.spawnEnemyDeathBurst(en.x, en.y, en.kind, now);
+          sfx.playEnemyDeath(en.kind, { worldPos: { x: en.x, y: en.y } });
           pushDyingBossIfApplicable(en, en.x, en.y);
         }
         if (en.markedMs > 0 && !prevMarkedEnemyIds.has(en.id)) {
@@ -1982,6 +1998,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       for (const [id, prev] of prevEnemiesMap.entries()) {
         if (!snap.enemies.some((e) => e.id === id) && prev.hp > 0) {
           particleManager.spawnEnemyDeathBurst(prev.x, prev.y, prev.kind, now);
+          sfx.playEnemyDeath(prev.kind, { worldPos: { x: prev.x, y: prev.y } });
           pushDyingBossIfApplicable(prev.enemy, prev.x, prev.y);
         }
       }
@@ -2201,8 +2218,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           const serverStep = p.attackComboStep ?? 0;
           const existingSwing = playerWeaponSwings.get(p.id);
           const localProtectionMs = existingSwing
-            ? Math.min(220, Math.max(130, existingSwing.durationMs * 0.92))
-            : 130;
+            ? Math.min(340, Math.max(150, existingSwing.durationMs * 0.85))
+            : 150;
           const triggeredLocally =
             p.id === playerId &&
             existingSwing &&
@@ -2320,6 +2337,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               particleManager.spawnClericSeraphicJudgmentBurst(z.x, z.y, z.radius || 110, now);
               sfx.playExplosion('holy', z.radius || 110, { worldPos: { x: z.x, y: z.y } });
               screenShake = Math.min(8, Math.max(screenShake, 4.5));
+            } else if (z.kind === 'cleric_smite_pulse') {
+              particleManager.spawnClericSmiteHit(z.x, z.y, false, now, 'cleric_dawnstar_mace');
+              sfx.playExplosion('holy', z.radius || 62, { worldPos: { x: z.x, y: z.y } });
+              screenShake = Math.min(6, Math.max(screenShake, 1.8));
             } else if (z.kind === 'cinderflare_blast') {
               newWandBlastPositions.push({ x: z.x, y: z.y });
               particleManager.spawnArcanistBoltHit(
@@ -2756,10 +2777,13 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       const me = snap.players.find((p) => p.id === playerId) || snap.players[0];
       if (me) {
         if (isNewSnapshot) {
-          // Attack SFX when animation starts or resets
+          // Attack SFX when animation starts or resets (skip if already triggered locally for zero-latency swing)
+          const meWeaponDef = resolveEquippedWeaponForClass(me.heroClass, me.equippedWeapon);
+          const atkSfxCooldownMs = meWeaponDef?.modifiers.chargeToFire ? 130 : 420;
           if (
-            (me.attackAnimMs > 0 && lastMyAttackAnim === 0) ||
-            me.attackAnimMs > lastMyAttackAnim + 40
+            ((me.attackAnimMs > 0 && lastMyAttackAnim === 0) ||
+              me.attackAnimMs > lastMyAttackAnim + 40) &&
+            !sfx.wasRecentAttackForActor(me.id, atkSfxCooldownMs)
           ) {
             sfx.playAttack(me.heroClass, {
               comboStep: me.attackComboStep ?? localComboStepRef.current.step,
@@ -2998,6 +3022,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             vx: actorVx,
             vy: actorVy,
             radius: 14,
+            isLocal: pl.id === playerId,
           });
         }
         for (let i = 0; i < snap.enemies.length; i++) {
@@ -3013,6 +3038,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         }
         overworldGrassField.update(grassActors, dtSec, now, worldView);
         overworldGrassField.drawVisible(ctx, worldView, now);
+        const rustleEvt = overworldGrassField.consumeLocalRustle();
+        if (rustleEvt && rustleEvt.isTallGrass) {
+          sfx.playGrassRustle({
+            speed: rustleEvt.speed,
+            isTallGrass: true,
+            isLocal: true,
+          });
+        }
       } else {
         const portalSealText =
           snap.bossRoomCleared && (snap.guardiansRemaining ?? 0) > 0
@@ -3023,8 +3056,62 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       }
       particleManager.spawnBiomeAmbientMotes(map.biome, worldView, now);
 
+      if (now - lastEnvAudioUpdateAt >= 280) {
+        lastEnvAudioUpdateAt = now;
+        const envX = localPlayerPosRef.current?.x ?? cameraRef.current.x;
+        const envY = localPlayerPosRef.current?.y ?? cameraRef.current.y;
+        let regionId: string | null = null;
+        if (isOverworldMap && map.regions && map.regions.length > 0) {
+          let bestDist = Infinity;
+          for (let rIdx = 0; rIdx < map.regions.length; rIdx++) {
+            const reg = map.regions[rIdx];
+            const d = Math.hypot(envX - reg.x, envY - reg.y);
+            if (d <= reg.radius * 1.15 && d < bestDist) {
+              bestDist = d;
+              regionId = reg.id;
+            }
+          }
+        }
+        let nearWaterDist = 9999;
+        if (isOverworldMap && map.tiles) {
+          const ptx = Math.floor(envX / TILE_SIZE);
+          const pty = Math.floor(envY / TILE_SIZE);
+          for (let dy = -7; dy <= 7; dy++) {
+            const ty = pty + dy;
+            if (ty < 0 || ty >= map.height) continue;
+            for (let dx = -7; dx <= 7; dx++) {
+              const tx = ptx + dx;
+              if (tx < 0 || tx >= map.width) continue;
+              if (map.tiles[ty * map.width + tx] === 0) {
+                const distPx = Math.hypot(
+                  (tx + 0.5) * TILE_SIZE - envX,
+                  (ty + 0.5) * TILE_SIZE - envY
+                );
+                if (distPx < nearWaterDist) nearWaterDist = distPx;
+              }
+            }
+          }
+        }
+        let nearTorchDist = 9999;
+        for (let tIdx = 0; tIdx < map.torches.length; tIdx++) {
+          const tr = map.torches[tIdx];
+          const d = Math.hypot(tr.x - envX, tr.y - envY);
+          if (d < nearTorchDist) nearTorchDist = d;
+        }
+        sfx.updateEnvironmentContext({
+          biome: map.biome,
+          floor: snap.floor ?? map.floor,
+          x: envX,
+          y: envY,
+          regionId,
+          nearWaterDist,
+          nearTorchDist,
+        });
+      }
+
       // Torches (Pass A: crisp 1:1 additive warm light pools; Pass B: solid pixel sconces & flames)
       const glowHalf = torchGlowCanvas.width / 2;
+      const isOverworldTorches = map.biome === 'overworld';
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (const t of map.torches) {
@@ -3042,6 +3129,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           Math.sin(now * 0.011 + phase) * 0.09 +
           Math.cos(now * 0.023 + phase * 1.7) * 0.05;
         ctx.globalAlpha = Math.max(0.7, Math.min(1, flickerAlpha));
+        if (isOverworldTorches) ctx.globalAlpha *= 0.56;
         ctx.drawImage(
           torchGlowCanvas,
           Math.round(t.x - glowHalf),
@@ -4353,8 +4441,6 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           z.kind === 'void_sigil'
         ) {
           drawTacticalSkillZonePixel(ctx, z, now, map, tacticalSprites);
-        } else if (z.kind === 'overworld_font') {
-          drawOverworldFontZonePixel(ctx, z, now);
         }
       }
 
@@ -5522,6 +5608,22 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             fState.lastStepIndex = stepIndex;
             fState.wasMoving = true;
             const surface = resolveFootstepSurface(map, pos.x, pos.y);
+            let nearWater = false;
+            if (isOverworldMap && map.tiles) {
+              const ftx = Math.floor(pos.x / TILE_SIZE);
+              const fty = Math.floor(pos.y / TILE_SIZE);
+              for (let wdy = -1; wdy <= 1 && !nearWater; wdy++) {
+                const wy = fty + wdy;
+                if (wy < 0 || wy >= map.height) continue;
+                for (let wdx = -1; wdx <= 1; wdx++) {
+                  const wx = ftx + wdx;
+                  if (wx >= 0 && wx < map.width && map.tiles[wy * map.width + wx] === 0) {
+                    nearWater = true;
+                    break;
+                  }
+                }
+              }
+            }
             sfx.playFootstep({
               playerId: p.id,
               surface,
@@ -5529,6 +5631,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               speed: velMag,
               isRunning: isPlayerRunning,
               strideIndex: stepIndex,
+              nearWater,
+              inDungeon: map.floor > 0 && !isOverworldMap,
               worldPos: { x: pos.x, y: pos.y },
               isLocal: isLocalPlayer,
             });
@@ -5655,10 +5759,10 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               ctx,
               hx,
               hy + 2,
-              40,
-              isOverworldMap ? 'rgba(254, 243, 199, 0.35)' : 'rgba(253, 210, 125, 0.55)',
-              isOverworldMap ? 'rgba(134, 239, 172, 0.12)' : 'rgba(245, 158, 11, 0.16)',
-              isOverworldMap ? 0.14 : 0.22
+              isOverworldMap ? 32 : 40,
+              isOverworldMap ? 'rgba(255, 244, 210, 0.28)' : 'rgba(253, 210, 125, 0.55)',
+              isOverworldMap ? 'rgba(218, 236, 174, 0.06)' : 'rgba(245, 158, 11, 0.16)',
+              isOverworldMap ? 0.055 : 0.22
             );
           }
         }
@@ -5882,42 +5986,6 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const ctx = mainCtx;
         const toScreenX = (wx: number) => Math.round(cw / 2 + (wx - snappedCamX) * zoom);
         const toScreenY = (wy: number) => Math.round(ch / 2 + (wy - snappedCamY) * zoom);
-
-        // Pass 2A: War Font crisp pixel-typography caption in Open World
-        if (isOverworldMap) {
-          for (const z of snap.zones) {
-            if (z.kind !== 'overworld_font') continue;
-            const zMargin = (z.radius || 0) + 120;
-            if (
-              z.x < worldView.left - zMargin ||
-              z.x > worldView.right + zMargin ||
-              z.y < worldView.top - zMargin ||
-              z.y > worldView.bottom + zMargin
-            ) {
-              continue;
-            }
-            const fontKind = z.quadrant || 1;
-            const fontName =
-              fontKind === 1 ? 'FURY FONT' : fontKind === 2 ? 'ZEPHYR FONT' : 'BASTION FONT';
-            const pct = Math.max(0, Math.min(100, z.stage ?? 0));
-            const isContested = z.ownerId === 'contested';
-            const statusCaption = isContested
-              ? `${fontName} · CONTESTED`
-              : pct > 0
-                ? `${fontName} · ${pct}%`
-                : fontName;
-            const bobCrystal = Math.round(Math.sin(now * 0.004) * 3);
-            const fx = toScreenX(z.x);
-            const fy = toScreenY(z.y - 26 + bobCrystal);
-            ctx.font = '700 12px "Pixelify Sans", "JetBrains Mono", monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillStyle = '#0B0A10';
-            ctx.fillText(statusCaption, fx + 1, fy + 1);
-            ctx.fillStyle = isContested ? '#FBBF24' : '#FEF08A';
-            ctx.fillText(statusCaption, fx, fy);
-          }
-        }
 
         // Pass 2B: Crisp Screen-Space Enemy HP Bars, Predator Stacks, Status Badges & Boss Names
         for (const en of snap.enemies) {
@@ -6286,7 +6354,6 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
                 upper.includes('CHARM BROKEN') ||
                 upper.includes('COOLDOWNS') ||
                 upper.includes('SKILLS READY') ||
-                upper.includes('WAR FONT') ||
                 upper.includes('RESET');
 
               ctx.translate(sx, sy);
@@ -6351,22 +6418,11 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         ctx.restore();
       }
 
-      // ——— OFF-SCREEN OBJECTIVE COMPASS (DUNGEON & OPEN WORLD WAR FONT) ———
+      // ——— OFF-SCREEN OBJECTIVE COMPASS (DUNGEON ONLY) ———
       const isOverworldCanvas = map.biome === 'overworld' || snap.roomMode === 'open_world';
       if (me && !me.downed) {
         let objTarget: { x: number; y: number; label: string; color: string } | null = null;
-        if (isOverworldCanvas) {
-          const activeFont = snap.zones.find((z) => z.kind === 'overworld_font');
-          if (activeFont) {
-            const isContested = activeFont.ownerId === 'contested';
-            objTarget = {
-              x: activeFont.x,
-              y: activeFont.y,
-              label: isContested ? 'CONTESTED' : 'WAR FONT',
-              color: isContested ? '#EF4444' : '#F59E0B',
-            };
-          }
-        } else if (map.floor > 0) {
+        if (!isOverworldCanvas && map.floor > 0) {
           if (snap.bossDefeated && map.portalPos) {
             objTarget = { x: map.portalPos.x, y: map.portalPos.y, label: 'EXIT', color: '#34D399' };
           } else if (snap.bossRoomCleared && (snap.guardiansRemaining ?? 0) > 0) {
@@ -6684,7 +6740,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         offscreen.height = Math.max(1, Math.ceil(mmH));
         const offCtx = offscreen.getContext('2d');
         if (offCtx) {
-          offCtx.fillStyle = isOverworldMinimap ? '#0E1418' : '#111018';
+          offCtx.fillStyle = isOverworldMinimap ? '#0E1518' : '#111018';
           offCtx.fillRect(0, 0, mmW, mmH);
           for (let ty = 0; ty < map.height; ty++) {
             for (let tx = 0; tx < map.width; tx++) {
@@ -6693,27 +6749,27 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
                 const isOuter = tx < 2 || tx >= map.width - 2 || ty < 2 || ty >= map.height - 2;
                 if (code === 0) {
                   if (isOuter) {
-                    offCtx.fillStyle = '#0A1014';
+                    offCtx.fillStyle = '#0E1518';
                   } else {
                     const isShallow =
                       map.tiles[(ty - 1) * map.width + tx] !== 0 ||
                       map.tiles[(ty + 1) * map.width + tx] !== 0 ||
                       map.tiles[ty * map.width + (tx - 1)] !== 0 ||
                       map.tiles[ty * map.width + (tx + 1)] !== 0;
-                    offCtx.fillStyle = isShallow ? '#2563EB' : '#163D6E';
+                    offCtx.fillStyle = isShallow ? '#428499' : '#28586E';
                   }
                 } else if (code === 1) {
-                  offCtx.fillStyle = '#255B34';
+                  offCtx.fillStyle = '#426D3B';
                 } else if (code === 2) {
-                  offCtx.fillStyle = '#143820';
+                  offCtx.fillStyle = '#2A4E28';
                 } else if (code === 3) {
-                  offCtx.fillStyle = tx >= 64 && ty < 45 ? '#7C654F' : '#64748B';
+                  offCtx.fillStyle = tx >= 64 && ty < 45 ? '#846B50' : '#636A73';
                 } else if (code === 4) {
-                  offCtx.fillStyle = '#7C5A3C';
+                  offCtx.fillStyle = '#7E6346';
                 } else if (code === 5) {
-                  offCtx.fillStyle = '#585D6E';
+                  offCtx.fillStyle = '#686A70';
                 } else {
-                  offCtx.fillStyle = '#B5935A';
+                  offCtx.fillStyle = '#B59D73';
                 }
                 offCtx.fillRect(tx * mmScale, ty * mmScale, mmScale + 0.4, mmScale + 0.4);
                 if (tx === 60 && ty === 45) {
@@ -6821,28 +6877,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         }
       }
 
-      // 6. Dungeon Portal Indicator OR Open World Active War Font Beacon
-      if (isOverworldMinimap) {
-        const activeFont = snap.zones.find((z) => z.kind === 'overworld_font');
-        if (activeFont) {
-          const fx = mmX + Math.floor(activeFont.x / TILE_SIZE) * mmScale;
-          const fy = mmY + Math.floor(activeFont.y / TILE_SIZE) * mmScale;
-          const fPulse = Math.sin(now / 180) * 1.4 + 4.2;
-          ctx.strokeStyle = activeFont.ownerId === 'contested' ? '#EF4444' : '#F59E0B';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(fx, fy, fPulse, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = '#FEF08A';
-          ctx.beginPath();
-          ctx.moveTo(fx, fy - 3);
-          ctx.lineTo(fx + 3, fy);
-          ctx.lineTo(fx, fy + 3);
-          ctx.lineTo(fx - 3, fy);
-          ctx.closePath();
-          ctx.fill();
-        }
-      } else if (map.portalPos) {
+      // 6. Dungeon Portal Indicator (hidden in Open World)
+      if (!isOverworldMinimap && map.portalPos) {
         const px = mmX + Math.floor(map.portalPos.x / TILE_SIZE) * mmScale;
         const py = mmY + Math.floor(map.portalPos.y / TILE_SIZE) * mmScale;
         const portalPulse = Math.sin(now / 200) * 1.5 + 3.5;

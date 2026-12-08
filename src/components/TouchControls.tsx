@@ -19,6 +19,22 @@ import { HERO_CLASSES, MAX_LEVEL } from '../shared/types.ts';
 import { getArcanistScrollDef } from '../shared/arcanist.ts';
 import { resolveActiveTacticalDef } from '../shared/armaments.ts';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
+import { ArcanistScrollIcon } from './ArcanistScrollIcon.tsx';
+import {
+  AttackActionIcon,
+  CancelActionIcon,
+  DashActionIcon,
+  FlaskActionIcon,
+  InteractActionIcon,
+  JoystickDpadPixelIcon,
+  PingBeaconPixelIcon,
+  PixelJoystickKnobSvg,
+  PixelJoystickSocketSvg,
+  PixelPadBackdrop,
+  SettingsGearPixelIcon,
+  SilencedLockPixelIcon,
+  UltimateSkillIcon,
+} from './ActionPixelIcons.tsx';
 
 export type JoystickSizeOption = 'small' | 'medium' | 'large' | 'huge';
 export type JoystickModeOption = 'fixed' | 'floating';
@@ -65,6 +81,7 @@ interface TouchControlsProps {
   map?: DungeonMap;
   latestSnapshotRef?: React.MutableRefObject<GameSnapshot | null>;
   nearInteractable: boolean;
+  interactDanger?: boolean;
   abilityAimRef?: React.MutableRefObject<AbilityAimState | null>;
   onAbilityAimUiChange?: (
     ui: {
@@ -113,6 +130,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   map,
   latestSnapshotRef,
   nearInteractable,
+  interactDanger = false,
   abilityAimRef,
   onAbilityAimUiChange,
   onStickMove,
@@ -779,22 +797,21 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               height: `${joySpec.basePx}px`,
               marginLeft: `-${joySpec.basePx / 2}px`,
               marginTop: `-${joySpec.basePx / 2}px`,
+              filter: 'drop-shadow(4px 4px 0 #050508)',
             }}
-            className="rounded-full bg-[#181822]/85 border-3 border-[#5B5872] shadow-2xl flex items-center justify-center pointer-events-none"
+            className="flex items-center justify-center pointer-events-none"
           >
-            <div className="absolute inset-0 flex items-center justify-center opacity-40">
-              <div className="w-full h-0.5 bg-[#A19EB3]" />
-              <div className="h-full w-0.5 bg-[#A19EB3] absolute" />
-            </div>
+            <PixelJoystickSocketSvg active={isStickActive} />
             <div
               style={{
                 width: `${joySpec.knobPx}px`,
                 height: `${joySpec.knobPx}px`,
                 transform: `translate3d(${knobPos.x}px, ${knobPos.y}px, 0)`,
+                filter: 'drop-shadow(2px 3px 0 #050508)',
               }}
-              className="rounded-full bg-[#7D7B91] border-3 border-[#343243] shadow-[0_4px_16px_rgba(0,0,0,0.6)] flex items-center justify-center"
+              className="relative flex items-center justify-center"
             >
-              <div className="w-4 h-4 rounded-full bg-[#E5E3F2]" />
+              <PixelJoystickKnobSvg active={isStickActive} />
             </div>
           </div>
         )}
@@ -806,30 +823,32 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             style={{
               width: `${joySpec.basePx}px`,
               height: `${joySpec.basePx}px`,
+              filter: 'drop-shadow(4px 4px 0 #050508)',
             }}
-            className="relative rounded-full bg-[#181822]/85 border-3 border-[#5B5872] shadow-2xl flex items-center justify-center pointer-events-none"
+            className="relative flex items-center justify-center pointer-events-none"
           >
-            <div className="absolute inset-0 flex items-center justify-center opacity-35">
-              <div className="w-full h-0.5 bg-[#A19EB3]" />
-              <div className="h-full w-0.5 bg-[#A19EB3] absolute" />
-            </div>
+            <PixelJoystickSocketSvg active={isStickActive} />
             <div
               style={{
                 width: `${joySpec.knobPx}px`,
                 height: `${joySpec.knobPx}px`,
                 transform: `translate3d(${knobPos.x}px, ${knobPos.y}px, 0)`,
-                transition: isStickActive ? 'none' : 'transform 120ms cubic-bezier(0.16, 1, 0.3, 1)',
+                transition: isStickActive ? 'none' : 'transform 120ms steps(4, end)',
+                filter: 'drop-shadow(2px 3px 0 #050508)',
               }}
-              className="rounded-full bg-[#7D7B91] border-3 border-[#343243] shadow-[0_4px_16px_rgba(0,0,0,0.6)] flex items-center justify-center"
+              className="relative flex items-center justify-center"
             >
-              <div className="w-4 h-4 rounded-full bg-[#E5E3F2]" />
+              <PixelJoystickKnobSvg active={isStickActive} />
             </div>
           </div>
         )}
 
         {settings.joystickMode === 'floating' && !isStickActive && (
-          <div className="pixel-plaque flex items-center gap-1.5 text-xs font-mono text-[#D1CFDC] px-3 py-1.5 pointer-events-none">
-            <span>Touch to Move</span>
+          <div
+            className="pixel-plaque p-2 pointer-events-none flex items-center justify-center opacity-85"
+            aria-hidden="true"
+          >
+            <JoystickDpadPixelIcon size={24} />
           </div>
         )}
       </div>
@@ -867,14 +886,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               onOpenSettings();
             }}
             style={{ width: `${Math.max(44, btnSpec.util - 4)}px`, height: `${Math.max(44, btnSpec.util - 4)}px` }}
-            className="rounded-full bg-[#242332]/92 border-2 border-[#525066] text-white flex items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer"
+            className="pixel-pad-btn"
             aria-label="Touch Controls Settings"
             title="Touch Controls Settings"
           >
-            <svg width={btnSpec.icon} height={btnSpec.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <circle cx="12" cy="12" r="3" />
-              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
-            </svg>
+            <PixelPadBackdrop theme="stone" />
+            <SettingsGearPixelIcon size={btnSpec.icon} className="relative z-10" />
           </button>
 
           <button
@@ -886,12 +903,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               onSendPing('Rally Here', player.x, player.y - 18);
             }}
             style={{ width: `${Math.max(44, btnSpec.util - 4)}px`, height: `${Math.max(44, btnSpec.util - 4)}px` }}
-            className="rounded-full bg-[#242332]/92 border-2 border-[#525066] text-white flex items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer"
+            className="pixel-pad-btn"
             aria-label="Rally Ping"
+            title="Rally Ping"
           >
-            <svg width={btnSpec.icon} height={btnSpec.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <path d="M12 2v20M2 12h20" />
-            </svg>
+            <PixelPadBackdrop theme="stone" />
+            <PingBeaconPixelIcon size={btnSpec.icon} className="relative z-10" />
           </button>
         </div>
       )}
@@ -902,7 +919,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
           isLandscapeMobile ? 'flex-row items-end gap-4' : 'flex-col items-end gap-3'
         }`}
       >
-        {/* Portrait Top Utility Row (Split cleanly into 2 spacious rows instead of 1 jammed 5-button strip) */}
+        {/* Portrait Top Utility Row */}
         {!isLandscapeMobile && (
           <div className="flex flex-col items-end gap-2.5">
             {/* Micro Utility + Level Row */}
@@ -937,14 +954,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                   onOpenSettings();
                 }}
                 style={{ width: `${Math.max(44, btnSpec.util - 4)}px`, height: `${Math.max(44, btnSpec.util - 4)}px` }}
-                className="rounded-full bg-[#242332]/92 border-2 border-[#525066] text-white flex items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer"
+                className="pixel-pad-btn"
                 aria-label="Touch Controls Settings"
                 title="Touch Controls Settings"
               >
-                <svg width={btnSpec.icon} height={btnSpec.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
-                </svg>
+                <PixelPadBackdrop theme="stone" />
+                <SettingsGearPixelIcon size={btnSpec.icon} className="relative z-10" />
               </button>
 
               <button
@@ -956,12 +971,12 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                   onSendPing('Rally Here', player.x, player.y - 18);
                 }}
                 style={{ width: `${Math.max(44, btnSpec.util - 4)}px`, height: `${Math.max(44, btnSpec.util - 4)}px` }}
-                className="rounded-full bg-[#242332]/92 border-2 border-[#525066] text-white flex items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer"
+                className="pixel-pad-btn"
                 aria-label="Rally Ping"
+                title="Rally Ping"
               >
-                <svg width={btnSpec.icon} height={btnSpec.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M12 2v20M2 12h20" />
-                </svg>
+                <PixelPadBackdrop theme="stone" />
+                <PingBeaconPixelIcon size={btnSpec.icon} className="relative z-10" />
               </button>
             </div>
 
@@ -978,17 +993,19 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                   }
                 }}
                 style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-                className={`rounded-full border-2 flex flex-col items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer ${
-                  player.potions > 0
-                    ? 'bg-[#3D1A22]/95 border-[#E11D48] text-[#FDA4AF]'
-                    : 'bg-[#1E1E28]/85 border-[#38364C] text-[#6E6C7D]'
-                }`}
-                aria-label="Healing Flask"
+                className="pixel-pad-btn"
+                aria-label={`Healing Flask (${player.potions})`}
+                title={`Healing Flask (${player.potions})`}
               >
-                <span className="text-[13px] font-mono font-bold leading-none tabular-nums">
+                <PixelPadBackdrop theme={player.potions > 0 ? 'crimson' : 'cooldown'} />
+                <FlaskActionIcon
+                  empty={player.potions <= 0}
+                  size={Math.round(btnSpec.icon * 1.05)}
+                  className="relative z-10"
+                />
+                <span className="absolute bottom-1 right-1.5 z-20 font-mono text-[11px] font-bold leading-none tabular-nums text-white pixel-num-outline">
                   {player.potions}
                 </span>
-                <span className="text-[9.5px] font-mono font-bold leading-none mt-0.5">HEAL</span>
               </button>
 
               <button
@@ -1000,14 +1017,19 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                   onTriggerAction('interact', player.aimAngle);
                 }}
                 style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-                className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 shadow-[2px_2px_0_#050508] cursor-pointer ${
-                  nearInteractable
-                    ? 'bg-[#1E3A8A]/95 border-[#FCD34D] text-[#FEF08A]'
-                    : 'bg-[#222332]/90 border-[#47455E] text-[#D1CFDC]'
-                }`}
+                className="pixel-pad-btn"
                 aria-label="Interact"
+                title="Interact"
               >
-                <span className="text-[12px] font-mono font-bold leading-none">USE</span>
+                <PixelPadBackdrop
+                  theme={interactDanger ? 'crimson' : nearInteractable ? 'azure' : 'stone'}
+                  active={interactDanger || nearInteractable}
+                />
+                <InteractActionIcon
+                  tone={interactDanger ? 'danger' : nearInteractable ? 'normal' : 'idle'}
+                  size={Math.round(btnSpec.icon * 1.05)}
+                  className="relative z-10"
+                />
               </button>
             </div>
           </div>
@@ -1027,17 +1049,19 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                 }
               }}
               style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-              className={`rounded-full border-2 flex flex-col items-center justify-center active:scale-95 transition-transform shadow-md cursor-pointer ${
-                player.potions > 0
-                  ? 'bg-[#3D1A22]/95 border-[#E11D48] text-[#FDA4AF]'
-                  : 'bg-[#1E1E28]/85 border-[#38364C] text-[#6E6C7D]'
-              }`}
-              aria-label="Healing Flask"
+              className="pixel-pad-btn"
+              aria-label={`Healing Flask (${player.potions})`}
+              title={`Healing Flask (${player.potions})`}
             >
-              <span className="text-[13px] font-mono font-bold leading-none tabular-nums">
+              <PixelPadBackdrop theme={player.potions > 0 ? 'crimson' : 'cooldown'} />
+              <FlaskActionIcon
+                empty={player.potions <= 0}
+                size={Math.round(btnSpec.icon * 1.05)}
+                className="relative z-10"
+              />
+              <span className="absolute bottom-1 right-1.5 z-20 font-mono text-[11px] font-bold leading-none tabular-nums text-white pixel-num-outline">
                 {player.potions}
               </span>
-              <span className="text-[9.5px] font-mono font-bold leading-none mt-0.5">HEAL</span>
             </button>
 
             <button
@@ -1049,14 +1073,19 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
                 onTriggerAction('interact', player.aimAngle);
               }}
               style={{ width: `${btnSpec.util + 4}px`, height: `${btnSpec.util + 4}px` }}
-              className={`rounded-full border-2 flex flex-col items-center justify-center font-display text-xs font-bold active:scale-95 shadow-[2px_2px_0_#050508] cursor-pointer ${
-                nearInteractable
-                  ? 'bg-[#1E3A8A]/95 border-[#FCD34D] text-[#FEF08A]'
-                  : 'bg-[#222332]/90 border-[#47455E] text-[#D1CFDC]'
-              }`}
+              className="pixel-pad-btn"
               aria-label="Interact"
+              title="Interact"
             >
-              <span className="text-[12px] font-mono font-bold leading-none">USE</span>
+              <PixelPadBackdrop
+                theme={interactDanger ? 'crimson' : nearInteractable ? 'azure' : 'stone'}
+                active={interactDanger || nearInteractable}
+              />
+              <InteractActionIcon
+                tone={interactDanger ? 'danger' : nearInteractable ? 'normal' : 'idle'}
+                size={Math.round(btnSpec.icon * 1.05)}
+                className="relative z-10"
+              />
             </button>
           </div>
         )}
@@ -1081,38 +1110,54 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               height: `${btnSpec.skill}px`,
               bottom: '4px',
               left: '0px',
-              borderColor:
-                skillWheelUi?.action === 'tactical' || isSilenced || tacSec > 0
-                  ? undefined
-                  : activeTactical.accentColor,
             }}
-            className={`absolute rounded-full border-2 flex flex-col items-center justify-center transition-transform shadow-lg cursor-pointer ${
-              skillWheelUi?.action === 'tactical'
-                ? 'scale-110 bg-[#1E1B4B]/95 border-[#38BDF8] text-white ring-2 ring-[#38BDF8]/70'
-                : isSilenced
-                ? 'bg-[#251B33]/90 border-[#A855F7] text-[#D8B4FE]'
-                : tacSec > 0
-                ? 'bg-[#1B1A24]/90 border-[#38364A] text-[#716F82]'
-                : 'bg-[#282738]/95 border-[#818CF8] text-[#C7D2FE] active:scale-95'
+            className={`!absolute pixel-pad-btn ${
+              skillWheelUi?.action === 'tactical' ? 'pixel-pad-btn-aim' : ''
             }`}
             aria-label={tacticalLabel}
+            title={tacticalLabel}
           >
-            {isSilenced || isChanneling || tacSec > 0 ? (
-              <span className="text-sm font-mono font-bold leading-none tabular-nums">
-                {isSilenced ? 'SIL' : isChanneling ? 'CHAN' : `${tacSec}s`}
-              </span>
+            <PixelPadBackdrop
+              theme={
+                skillWheelUi?.action === 'tactical'
+                  ? 'azure'
+                  : isSilenced
+                  ? 'silenced'
+                  : tacSec > 0
+                  ? 'cooldown'
+                  : 'arcane'
+              }
+              active={skillWheelUi?.action === 'tactical' || isChanneling}
+              customRim={
+                skillWheelUi?.action === 'tactical' || isSilenced || tacSec > 0
+                  ? undefined
+                  : activeTactical.accentColor
+              }
+            />
+            {activeTactical.source === 'scroll' ? (
+              <ArcanistScrollIcon
+                scrollId={activeTactical.id}
+                size={Math.round(btnSpec.icon * 1.24)}
+                className={`relative z-10 ${isSilenced || tacSec > 0 ? 'opacity-35 grayscale' : ''}`}
+              />
             ) : (
-              <TacticalSkillIcon tacticalId={activeTactical.id} color={activeTactical.accentColor} size={Math.round(btnSpec.icon * 0.9)} />
+              <TacticalSkillIcon
+                tacticalId={activeTactical.id}
+                color={activeTactical.accentColor}
+                size={Math.round(btnSpec.icon * 1.18)}
+                className={`relative z-10 ${isSilenced || tacSec > 0 ? 'opacity-35 grayscale' : ''}`}
+              />
             )}
-            <span className="text-[10px] font-display truncate max-w-[54px] mt-0.5 leading-tight">
-              {isSilenced
-                ? 'Sealed'
-                : isChanneling
-                ? 'Beam'
-                : tacSec > 0
-                ? 'Wait'
-                : tacticalLabel.split(' ')[0]}
-            </span>
+            {isSilenced ? (
+              <SilencedLockPixelIcon
+                size={Math.round(btnSpec.icon * 0.9)}
+                className="absolute z-20"
+              />
+            ) : tacSec > 0 && !isChanneling ? (
+              <span className="absolute z-20 font-mono text-base font-bold leading-none tabular-nums text-white pixel-num-outline">
+                {tacSec}
+              </span>
+            ) : null}
           </button>
 
           {/* Skill 2: Ultimate - Hold & Drag to Aim */}
@@ -1128,23 +1173,37 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               top: `${Math.round(arcDims.height * 0.08)}px`,
               left: `${Math.round(arcDims.width * 0.08)}px`,
             }}
-            className={`absolute rounded-full border-2 flex flex-col items-center justify-center transition-transform shadow-lg cursor-pointer ${
-              skillWheelUi?.action === 'ult'
-                ? 'scale-110 bg-[#451A03]/95 border-[#FEF08A] text-white ring-2 ring-[#F59E0B]/80'
-                : isSilenced
-                ? 'bg-[#251B33]/90 border-[#A855F7] text-[#D8B4FE]'
-                : ultSec > 0
-                ? 'bg-[#1B1A24]/90 border-[#38364A] text-[#716F82]'
-                : 'bg-[#372A18]/95 border-[#F59E0B] text-[#FEF08A] active:scale-95'
+            className={`!absolute pixel-pad-btn ${
+              skillWheelUi?.action === 'ult' ? 'pixel-pad-btn-aim' : ''
             }`}
             aria-label={heroDef.ultName}
+            title={heroDef.ultName}
           >
-            <span className="text-sm font-mono font-bold leading-none tabular-nums">
-              {isSilenced ? 'SIL' : ultSec > 0 ? `${ultSec}s` : 'ULT'}
-            </span>
-            <span className="text-[9.5px] font-display truncate max-w-[54px] mt-0.5 leading-tight">
-              {isSilenced ? 'Sealed' : ultSec > 0 ? 'Wait' : heroDef.ultName.split(' ')[0]}
-            </span>
+            <PixelPadBackdrop
+              theme={
+                isSilenced
+                  ? 'silenced'
+                  : ultSec > 0
+                  ? 'cooldown'
+                  : 'gold'
+              }
+              active={skillWheelUi?.action === 'ult'}
+            />
+            <UltimateSkillIcon
+              heroClass={player.heroClass}
+              size={Math.round(btnSpec.icon * 1.22)}
+              className={`relative z-10 ${isSilenced || ultSec > 0 ? 'opacity-35 grayscale' : ''}`}
+            />
+            {isSilenced ? (
+              <SilencedLockPixelIcon
+                size={Math.round(btnSpec.icon * 0.9)}
+                className="absolute z-20"
+              />
+            ) : ultSec > 0 ? (
+              <span className="absolute z-20 font-mono text-base font-bold leading-none tabular-nums text-white pixel-num-outline">
+                {ultSec}
+              </span>
+            ) : null}
           </button>
 
           {/* Dash Button (Anchored neatly above Attack inside the radial arc) */}
@@ -1160,21 +1219,25 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               top: '0px',
               right: '4px',
             }}
-            className={`absolute rounded-full border-2 flex flex-col items-center justify-center transition-transform shadow-md cursor-pointer ${
-              skillWheelUi?.action === 'dash'
-                ? 'scale-110 bg-[#422006]/95 border-[#FEF08A] text-[#FEF08A] ring-2 ring-[#F59E0B]/70'
-                : dashSec > 0
-                ? 'bg-[#1E1E28]/85 border-[#38364C] text-[#6E6C7D]'
-                : 'bg-[#2A2314]/95 border-[#F59E0B] text-[#FDE68A] active:scale-95'
+            className={`!absolute pixel-pad-btn ${
+              skillWheelUi?.action === 'dash' ? 'pixel-pad-btn-aim' : ''
             }`}
             aria-label="Dash Evasion"
+            title="Dash Evasion"
           >
-            <span className="text-[11px] font-mono font-bold leading-none tabular-nums">
-              {dashSec > 0 ? `${dashSec}s` : 'DASH'}
-            </span>
-            <span className="text-[8.5px] font-mono leading-none mt-0.5 opacity-85">
-              EVADE
-            </span>
+            <PixelPadBackdrop
+              theme={dashSec > 0 ? 'cooldown' : 'gold'}
+              active={skillWheelUi?.action === 'dash'}
+            />
+            <DashActionIcon
+              size={Math.round(btnSpec.icon * 1.1)}
+              className={`relative z-10 ${dashSec > 0 ? 'opacity-35 grayscale' : ''}`}
+            />
+            {dashSec > 0 && (
+              <span className="absolute z-20 font-mono text-sm font-bold leading-none tabular-nums text-white pixel-num-outline">
+                {dashSec}
+              </span>
+            )}
           </button>
 
           {/* Giant Primary Attack Button */}
@@ -1187,51 +1250,39 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               width: `${btnSpec.attack}px`,
               height: `${btnSpec.attack}px`,
             }}
-            className={`rounded-full border-3 flex items-center justify-center shadow-2xl transition-transform cursor-pointer ${
-              attackAiming
-                ? 'scale-105 bg-[#DC2626] border-[#FECACA] text-white'
-                : 'bg-[#B91C1C] border-[#F87171] text-white active:scale-95'
-            }`}
+            className={`pixel-pad-btn ${attackAiming ? 'pixel-pad-btn-aim' : ''}`}
             aria-label="Attack"
+            title="Attack"
           >
-            <svg
-              width={btnSpec.attack * 0.44}
-              height={btnSpec.attack * 0.44}
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M14.5 17.5L3 6V3h3l11.5 11.5" />
-              <path d="M13 19l6-6" />
-              <path d="M16 16l4 4" />
-              <path d="M19 21l2-2" />
-            </svg>
+            <PixelPadBackdrop theme="crimson" active={attackAiming} />
+            <AttackActionIcon
+              heroClass={player.heroClass}
+              size={Math.round(btnSpec.attack * 0.48)}
+              className="relative z-10"
+            />
           </button>
         </div>
       </div>
 
-      {/* MOBILE LEGENDS-STYLE SKILL AIM WHEEL & CANCEL TARGET OVERLAY */}
+      {/* MOBILE SKILL AIM WHEEL & CANCEL TARGET OVERLAY */}
       {skillWheelUi && (
         <>
           {/* Cancel Cast Drop Zone */}
           <div
             ref={cancelZoneRef}
-            className={`fixed right-44 sm:right-56 bottom-48 sm:bottom-56 z-30 w-18 h-18 rounded-full border-2 flex flex-col items-center justify-center pointer-events-none transition-all shadow-2xl ${
-              skillWheelUi.cancelled
-                ? 'scale-115 bg-[#991B1B]/95 border-[#FECACA] text-white ring-4 ring-[#EF4444]/60'
-                : 'bg-[#1E1418]/90 border-[#EF4444]/80 text-[#FCA5A5]'
+            style={{ filter: 'drop-shadow(4px 4px 0 #050508)' }}
+            className={`fixed right-44 sm:right-56 bottom-48 sm:bottom-56 z-30 w-18 h-18 flex items-center justify-center pointer-events-none transition-transform ${
+              skillWheelUi.cancelled ? 'scale-115' : ''
             }`}
           >
-            <span className="text-sm font-mono font-bold leading-none">✕</span>
-            <span className="text-[8px] font-mono font-bold tracking-wider uppercase mt-0.5">
-              Cancel
-            </span>
+            <PixelPadBackdrop
+              theme={skillWheelUi.cancelled ? 'crimson' : 'cancel'}
+              active={skillWheelUi.cancelled}
+            />
+            <CancelActionIcon size={26} className="relative z-10" />
           </div>
 
-          {/* Floating Mini Skill Joystick Wheel centered on pressed skill button */}
+          {/* Floating Mini Pixel Skill Joystick Wheel centered on pressed skill button */}
           <div
             style={{
               position: 'fixed',
@@ -1241,30 +1292,25 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
               height: '96px',
               marginLeft: '-48px',
               marginTop: '-48px',
-              borderColor: skillWheelUi.cancelled
-                ? '#EF4444'
-                : skillWheelUi.accentColor,
+              filter: 'drop-shadow(4px 4px 0 #050508)',
             }}
-            className="z-30 rounded-full border-2 bg-[#14131E]/90 flex items-center justify-center pointer-events-none shadow-[4px_4px_0_#050508]"
+            className="z-30 flex items-center justify-center pointer-events-none"
           >
-            <div className="pixel-plaque absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 text-[9px] font-mono whitespace-nowrap text-white">
-              {skillWheelUi.cancelled ? 'Cancel Cast' : skillWheelUi.label}
-            </div>
-            <div className="absolute inset-0 flex items-center justify-center opacity-30">
-              <div className="w-full h-px bg-white" />
-              <div className="h-full w-px bg-white absolute" />
-            </div>
+            <PixelJoystickSocketSvg active={skillWheelUi.cancelled} />
             <div
               style={{
                 width: '30px',
                 height: '30px',
                 transform: `translate3d(${skillWheelUi.knobX}px, ${skillWheelUi.knobY}px, 0)`,
-                backgroundColor: skillWheelUi.cancelled
-                  ? '#EF4444'
-                  : skillWheelUi.accentColor,
+                filter: 'drop-shadow(2px 2px 0 #050508)',
               }}
-              className="rounded-full border-2 border-white/90 shadow-lg"
-            />
+              className="relative flex items-center justify-center"
+            >
+              <PixelJoystickKnobSvg
+                active={!skillWheelUi.cancelled}
+                tint={skillWheelUi.cancelled ? '#EF4444' : skillWheelUi.accentColor}
+              />
+            </div>
           </div>
         </>
       )}

@@ -14,6 +14,7 @@ import {
 import { ARCANIST_SPELL_ORDER, ARCANIST_SPELLS } from '../shared/arcanist.ts';
 import { VESTMENT_CATALOG, WEAPON_CATALOG, type ArmamentDef } from '../shared/armaments.ts';
 import { ArmamentIcon } from './ArmamentIcon.tsx';
+import { ArcanistScrollFrame } from './ArcanistScrollIcon.tsx';
 import { PixelCornerRivets } from './PixelUiChrome.tsx';
 
 interface AdminPanelProps {
@@ -702,9 +703,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                           : 'border-[#383548] hover:border-[#D9AA52]/60 bg-[#252332]'
                       }`}
                     >
-                      <div
-                        className="w-3.5 h-3.5 mt-0.5 shrink-0 border border-white/40"
-                        style={{ backgroundColor: scroll.accentColor }}
+                      <ArcanistScrollFrame
+                        scrollId={scroll.id}
+                        accent={scroll.accentColor}
+                        size={28}
+                        boxSize={38}
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-1 mb-0.5">

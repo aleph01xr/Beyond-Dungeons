@@ -910,10 +910,10 @@ export interface FieldZoneState {
     | 'bulwark_dash_shockwave'
     | 'frost_volley_cone'
     | 'sanctified_pulse_wave'
+    | 'cleric_smite_pulse'
     | 'acid_pool'
     | 'seismic_ring'
-    | 'void_sigil'
-    | 'overworld_font';
+    | 'void_sigil';
   x: number;
   y: number;
   radius: number;

@@ -228,6 +228,9 @@ export class GameRoom {
   private runEndRecorded = false;
   private entityStatusTextCooldowns = new Map<string, number>();
   private primaryAttackProjIds = new Set<string>();
+  private primaryVolleyByProjId = new Map<string, number>();
+  private primaryVolleyCounter = 0;
+  private galeburstLastVolleyByKey = new Map<string, number>();
   private tacticalProjIds = new Set<string>();
   private voidCreditedProjIds = new Set<string>();
   private temporalCreditedProjIds = new Set<string>();
@@ -244,11 +247,6 @@ export class GameRoom {
     string,
     { phase: 'armed' | 'primed' | 'active' | 'cooldown'; remMs: number }
   >();
-  private overworldFontCooldownMs = 1500;
-  private overworldFontRegionCursor = 0;
-  private overworldFontTypeCursor = 0;
-  private overworldFontChargeAcc = 0;
-  private overworldFontPulseAccumMs = 0;
   public onFloorClearedCallback?: (playerIds: string[], floor: number) => void;
   public onKillCallback?: (playerId: string, meta?: { isBoss?: boolean }) => void;
   public onReviveCallback?: (playerId: string) => void;
@@ -353,6 +351,11 @@ export class GameRoom {
     this.pvpGaleburstStacks.delete(playerId);
     for (const stacks of this.pvpGaleburstStacks.values()) {
       stacks.delete(playerId);
+    }
+    for (const k of this.galeburstLastVolleyByKey.keys()) {
+      if (k.startsWith(`${playerId}:`)) {
+        this.galeburstLastVolleyByKey.delete(k);
+      }
     }
     for (const enemy of this.enemies) {
       const meta = this.enemyMeta.get(enemy.id);
@@ -581,6 +584,7 @@ export class GameRoom {
   private cleanupProjectileTracking(projId: string): void {
     this.arcaneOrbHits.delete(projId);
     this.primaryAttackProjIds.delete(projId);
+    this.primaryVolleyByProjId.delete(projId);
     this.tacticalProjIds.delete(projId);
     this.voidCreditedProjIds.delete(projId);
     this.temporalCreditedProjIds.delete(projId);
@@ -818,6 +822,8 @@ export class GameRoom {
     this.zoneHitPlayers.clear();
     this.arcaneOrbHits.clear();
     this.primaryAttackProjIds.clear();
+    this.primaryVolleyByProjId.clear();
+    this.galeburstLastVolleyByKey.clear();
     this.tacticalProjIds.clear();
     this.voidCreditedProjIds.clear();
     this.temporalCreditedProjIds.clear();
@@ -826,9 +832,6 @@ export class GameRoom {
     this.pvpStreaks.clear();
     this.spikeTrapCooldowns.clear();
     this.snareTrapStates.clear();
-    this.overworldFontCooldownMs = 1500;
-    this.overworldFontChargeAcc = 0;
-    this.overworldFontPulseAccumMs = 0;
     if (this.isOpenWorld) {
       const ow = generateOpenWorldMap(this.baseSeed);
       this.map = ow.map;
@@ -5784,10 +5787,6 @@ export class GameRoom {
       }
 
       if (z.ttlMs <= 0) {
-        if (z.kind === 'overworld_font') {
-          this.overworldFontChargeAcc = 0;
-          this.overworldFontCooldownMs = 4500;
-        }
         this.weaponZoneTickAccum.delete(z.id);
         this.zones.splice(i, 1);
         continue;
@@ -7760,7 +7759,6 @@ export class GameRoom {
     }
 
     this.stepDungeonSpikeTraps(dtMs);
-    this.stepOverworldEvents(dtMs);
   }
 
   public detonateCinderKeg(
@@ -8044,159 +8042,6 @@ export class GameRoom {
             prop.value = 0;
           }
         }
-      }
-    }
-  }
-
-  private stepOverworldEvents(dtMs: number): void {
-    if (!this.isOpenWorld || this.status !== 'playing' || !this.map?.regions?.length) {
-      return;
-    }
-
-    const connectedAlive: PlayerRuntime[] = [];
-    let anyConnected = false;
-    for (const pr of this.players.values()) {
-      if (!pr.state.connected) continue;
-      anyConnected = true;
-      if (!pr.state.downed && pr.state.hp > 0) {
-        connectedAlive.push(pr);
-      }
-    }
-    if (!anyConnected) return;
-
-    const dtSec = dtMs / 1000;
-    const fontIdx = this.zones.findIndex((z) => z.kind === 'overworld_font');
-    if (fontIdx === -1) {
-      this.overworldFontChargeAcc = 0;
-      this.overworldFontPulseAccumMs = 0;
-      this.overworldFontCooldownMs = Math.max(0, this.overworldFontCooldownMs - dtMs);
-      if (this.overworldFontCooldownMs <= 0) {
-        const regions = this.map.regions;
-        const region = regions[this.overworldFontRegionCursor % regions.length];
-        const fontKind = (this.overworldFontTypeCursor % 3) + 1; // 1=Fury, 2=Zephyr, 3=Bastion
-        const fontTitle =
-          fontKind === 1
-            ? 'Blood Fury Font'
-            : fontKind === 2
-              ? 'Zephyr Wind Font'
-              : 'Bastion Vitality Font';
-        this.overworldFontRegionCursor =
-          (this.overworldFontRegionCursor + 1 + (this.overworldFontTypeCursor % 2)) % regions.length;
-        this.overworldFontTypeCursor = (this.overworldFontTypeCursor + 1) % 3;
-        this.overworldFontChargeAcc = 0;
-        this.zones.push({
-          id: this.nextId('zone'),
-          kind: 'overworld_font',
-          x: region.x,
-          y: region.y,
-          radius: 108,
-          quadrant: fontKind,
-          stage: 0,
-          label: region.name,
-          ttlMs: 40000,
-          maxTtlMs: 40000,
-          ownerId: 'neutral',
-        });
-        this.pushSystemChat(
-          `A ${fontTitle} has awakened at ${region.name}! Stand inside to claim its bounty.`
-        );
-      }
-      return;
-    }
-
-    const font = this.zones[fontIdx];
-    const fontKind = font.quadrant || 1;
-    const fontTitle =
-      fontKind === 1
-        ? 'Blood Fury Font'
-        : fontKind === 2
-          ? 'Zephyr Wind Font'
-          : 'Bastion Vitality Font';
-
-    const occupants: PlayerRuntime[] = [];
-    for (const pr of connectedAlive) {
-      if (Math.hypot(pr.state.x - font.x, pr.state.y - font.y) <= font.radius) {
-        occupants.push(pr);
-      }
-    }
-
-    this.overworldFontPulseAccumMs += dtMs;
-    const doAuraPulse = this.overworldFontPulseAccumMs >= 500;
-    if (doAuraPulse) {
-      this.overworldFontPulseAccumMs -= 500;
-    }
-
-    for (const pr of occupants) {
-      const st = pr.state;
-      if (fontKind === 1) {
-        if (st.skillCooldownMs > 0) {
-          st.skillCooldownMs = Math.max(0, st.skillCooldownMs - Math.round(dtMs * 0.35));
-        }
-        if (st.dashCooldownMs > 0) {
-          st.dashCooldownMs = Math.max(0, st.dashCooldownMs - Math.round(dtMs * 0.35));
-        }
-      } else if (fontKind === 2) {
-        st.hasteMs = Math.max(st.hasteMs, 650);
-      } else if (doAuraPulse) {
-        const healAmt = Math.min(Math.max(0, st.maxHp - st.hp), 6);
-        if (healAmt > 0) {
-          st.hp += healAmt;
-        }
-        this.grantShield(st, 6, 'add');
-      }
-    }
-
-    if (occupants.length === 1) {
-      const capturer = occupants[0].state;
-      font.ownerId = capturer.id;
-      this.overworldFontChargeAcc = Math.min(100, this.overworldFontChargeAcc + dtSec * 20);
-      const stepStage = Math.min(100, Math.floor(this.overworldFontChargeAcc));
-      if (stepStage !== (font.stage ?? 0)) {
-        font.stage = stepStage;
-      }
-
-      if (this.overworldFontChargeAcc >= 100) {
-        this.zones.splice(fontIdx, 1);
-        this.overworldFontChargeAcc = 0;
-        this.overworldFontCooldownMs = 6000;
-
-        capturer.gold += 50;
-        this.grantXp(capturer, 45);
-        const healAmt = Math.min(
-          Math.max(0, capturer.maxHp - capturer.hp),
-          Math.max(20, Math.round(capturer.maxHp * 0.3))
-        );
-        if (healAmt > 0) {
-          capturer.hp += healAmt;
-          this.emitEvent('heal', capturer.x, capturer.y - 18, `+${healAmt}`, '#34D399');
-        }
-        this.grantShield(capturer, 35, 'add');
-        capturer.hasteMs = Math.max(capturer.hasteMs, 6000);
-        this.emitEvent('gold', capturer.x, capturer.y - 28, '+50g', '#FACC15');
-        this.emitEvent('status', font.x, font.y - 36, 'WAR FONT CLAIMED!', '#F59E0B');
-
-        for (const pr of connectedAlive) {
-          if (pr.state.id === capturer.id) continue;
-          const dx = pr.state.x - font.x;
-          const dy = pr.state.y - font.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= font.radius + 40 && dist > 1) {
-            this.moveWithCollision(pr.state, (dx / dist) * 48, (dy / dist) * 48, 9);
-          }
-        }
-
-        const regionName = font.label || 'the Borderlands';
-        this.pushSystemChat(
-          `${capturer.username} conquered the ${fontTitle} at ${regionName} (+50g)!`
-        );
-      }
-    } else if (occupants.length >= 2) {
-      font.ownerId = 'contested';
-    } else {
-      font.ownerId = 'neutral';
-      if (this.overworldFontChargeAcc > 0) {
-        this.overworldFontChargeAcc = Math.max(0, this.overworldFontChargeAcc - dtSec * 5);
-        font.stage = Math.floor(this.overworldFontChargeAcc);
       }
     }
   }
@@ -8532,54 +8377,25 @@ export class GameRoom {
     }
     const mods = weaponDef.modifiers;
 
-    // Galewind Twinbow: Deterministic per-target 3-hit Galeburst air AoE
+    // Galewind Twinbow: Deterministic per-target 3-hit Galeburst air AoE (max 1 stack per attack volley per target)
     if (mods.galeburstTriggerHits && mods.galeburstRadiusPx && mods.galeburstDamageRatio) {
-      const baseDmgForBurst = dealtDmg ?? proj.damage;
-      if (enemy) {
-        const meta = this.getEnemyMeta(enemy);
-        if (!meta.galeburstByOwner) meta.galeburstByOwner = new Map();
-        const nextStacks = (meta.galeburstByOwner.get(owner.id) || 0) + 1;
-        if (nextStacks >= mods.galeburstTriggerHits) {
-          meta.galeburstByOwner.set(owner.id, 0);
-          this.syncEnemyGaleburstMarks(enemy, meta);
-          this.triggerGaleburstExplosion(
-            owner,
-            targetX,
-            targetY,
-            baseDmgForBurst,
-            mods.galeburstRadiusPx,
-            mods.galeburstDamageRatio
-          );
-        } else {
-          meta.galeburstByOwner.set(owner.id, nextStacks);
-          this.syncEnemyGaleburstMarks(enemy, meta);
+      const targetId = enemy?.id ?? pvpTarget?.id ?? dummy?.id;
+      const volleySeq = this.primaryVolleyByProjId.get(proj.id);
+      const volleyKey = targetId && volleySeq !== undefined ? `${owner.id}:${targetId}` : null;
+      const alreadyAppliedThisVolley =
+        volleyKey !== null && volleySeq !== undefined && this.galeburstLastVolleyByKey.get(volleyKey) === volleySeq;
+      if (!alreadyAppliedThisVolley) {
+        if (volleyKey !== null && volleySeq !== undefined) {
+          this.galeburstLastVolleyByKey.set(volleyKey, volleySeq);
         }
-      } else if (pvpTarget) {
-        let targetMap = this.pvpGaleburstStacks.get(pvpTarget.id);
-        if (!targetMap) {
-          targetMap = new Map();
-          this.pvpGaleburstStacks.set(pvpTarget.id, targetMap);
-        }
-        const nextStacks = (targetMap.get(owner.id) || 0) + 1;
-        if (nextStacks >= mods.galeburstTriggerHits) {
-          targetMap.set(owner.id, 0);
-          this.triggerGaleburstExplosion(
-            owner,
-            targetX,
-            targetY,
-            baseDmgForBurst,
-            mods.galeburstRadiusPx,
-            mods.galeburstDamageRatio
-          );
-        } else {
-          targetMap.set(owner.id, nextStacks);
-        }
-      } else if (dummy) {
-        const pr = this.players.get(owner.id);
-        if (pr) {
-          const nextStacks = (pr.dummyGaleburstStacks.get(dummy.id) || 0) + 1;
+        const baseDmgForBurst = dealtDmg ?? proj.damage;
+        if (enemy) {
+          const meta = this.getEnemyMeta(enemy);
+          if (!meta.galeburstByOwner) meta.galeburstByOwner = new Map();
+          const nextStacks = (meta.galeburstByOwner.get(owner.id) || 0) + 1;
           if (nextStacks >= mods.galeburstTriggerHits) {
-            pr.dummyGaleburstStacks.set(dummy.id, 0);
+            meta.galeburstByOwner.set(owner.id, 0);
+            this.syncEnemyGaleburstMarks(enemy, meta);
             this.triggerGaleburstExplosion(
               owner,
               targetX,
@@ -8589,7 +8405,46 @@ export class GameRoom {
               mods.galeburstDamageRatio
             );
           } else {
-            pr.dummyGaleburstStacks.set(dummy.id, nextStacks);
+            meta.galeburstByOwner.set(owner.id, nextStacks);
+            this.syncEnemyGaleburstMarks(enemy, meta);
+          }
+        } else if (pvpTarget) {
+          let targetMap = this.pvpGaleburstStacks.get(pvpTarget.id);
+          if (!targetMap) {
+            targetMap = new Map();
+            this.pvpGaleburstStacks.set(pvpTarget.id, targetMap);
+          }
+          const nextStacks = (targetMap.get(owner.id) || 0) + 1;
+          if (nextStacks >= mods.galeburstTriggerHits) {
+            targetMap.set(owner.id, 0);
+            this.triggerGaleburstExplosion(
+              owner,
+              targetX,
+              targetY,
+              baseDmgForBurst,
+              mods.galeburstRadiusPx,
+              mods.galeburstDamageRatio
+            );
+          } else {
+            targetMap.set(owner.id, nextStacks);
+          }
+        } else if (dummy) {
+          const pr = this.players.get(owner.id);
+          if (pr) {
+            const nextStacks = (pr.dummyGaleburstStacks.get(dummy.id) || 0) + 1;
+            if (nextStacks >= mods.galeburstTriggerHits) {
+              pr.dummyGaleburstStacks.set(dummy.id, 0);
+              this.triggerGaleburstExplosion(
+                owner,
+                targetX,
+                targetY,
+                baseDmgForBurst,
+                mods.galeburstRadiusPx,
+                mods.galeburstDamageRatio
+              );
+            } else {
+              pr.dummyGaleburstStacks.set(dummy.id, nextStacks);
+            }
           }
         }
       }
@@ -9083,6 +8938,8 @@ export class GameRoom {
       trainingDummies: this.trainingDummies,
     })?.target ?? null;
 
+    const comboStep = p.attackComboStep ?? 0;
+    const attackVolleyId = ++this.primaryVolleyCounter;
     const shotCount = 1 + relicExtraCount;
     for (let s = 0; s < shotCount; s++) {
       const spread =
@@ -9097,13 +8954,12 @@ export class GameRoom {
       const isRelicTwinShot = s >= 1;
       const shotDmg = Math.max(1, Math.round(dmg * (isRelicTwinShot ? 0.35 : 1.0)));
 
-      let spawned: ProjectileState;
       if (p.heroClass === 'vanguard') {
         const isHalberd = weaponDef?.id === 'vanguard_crimson_halberd';
         const forwardReachOffset = isHalberd ? 30 : 22;
         const swingSpeed = isHalberd ? 145 : 60;
         const swingTtl = isHalberd ? 155 : 140;
-        spawned = this.spawnProjectile({
+        const spawned = this.spawnProjectile({
           ownerType: 'player',
           ownerId: p.id,
           style: 'slash',
@@ -9123,27 +8979,43 @@ export class GameRoom {
           originY: p.y,
           weaponId: weaponDef?.id,
         });
+        this.primaryAttackProjIds.add(spawned.id);
       } else if (p.heroClass === 'ranger') {
-        spawned = this.spawnProjectile({
-          ownerType: 'player',
-          ownerId: p.id,
-          style: 'arrow',
-          damageCategory: category,
-          x: p.x + Math.cos(ang) * 16,
-          y: p.y + Math.sin(ang) * 16,
-          vx: Math.cos(ang) * 470 * projSpeedMult,
-          vy: Math.sin(ang) * 470 * projSpeedMult,
-          angle: ang,
-          radius: 6,
-          damage: shotDmg,
-          pierce: totalPierce,
-          crit: hasCrit,
-          ttlMs: 420,
-          targetEnemyId: bestTarget?.id,
-          originX: p.x,
-          originY: p.y,
-          weaponId: weaponDef?.id,
-        });
+        const isTwin = weaponDef?.id === 'ranger_galewind_twinbow';
+        const isFinisher = comboStep === 2;
+        const isTwinVolley = isTwin && !isRelicTwinShot && comboStep >= 1;
+        const arrowOffsets = isTwinVolley ? [-0.055, 0.055] : [0];
+        const perArrowRatio = isTwinVolley ? (isFinisher ? 0.62 : 0.58) : isFinisher ? 1.12 : 1.0;
+        const speedBoost = isFinisher ? 1.14 : comboStep === 1 ? 1.06 : 1.0;
+        const arrowPierce = totalPierce + (isFinisher && !isRelicTwinShot ? 1 : 0);
+        const arrowRadius = isFinisher && !isRelicTwinShot ? 7.5 : 6;
+        const arrowTtl = isFinisher ? 440 : 420;
+        for (const subOffset of arrowOffsets) {
+          const arrowAng = ang + subOffset;
+          const arrowDmg = Math.max(1, Math.round(shotDmg * perArrowRatio));
+          const spawned = this.spawnProjectile({
+            ownerType: 'player',
+            ownerId: p.id,
+            style: 'arrow',
+            damageCategory: category,
+            x: p.x + Math.cos(arrowAng) * 16,
+            y: p.y + Math.sin(arrowAng) * 16,
+            vx: Math.cos(arrowAng) * 470 * projSpeedMult * speedBoost,
+            vy: Math.sin(arrowAng) * 470 * projSpeedMult * speedBoost,
+            angle: arrowAng,
+            radius: arrowRadius,
+            damage: arrowDmg,
+            pierce: arrowPierce,
+            crit: hasCrit,
+            ttlMs: arrowTtl,
+            targetEnemyId: bestTarget?.id,
+            originX: p.x,
+            originY: p.y,
+            weaponId: weaponDef?.id,
+          });
+          this.primaryAttackProjIds.add(spawned.id);
+          this.primaryVolleyByProjId.set(spawned.id, attackVolleyId);
+        }
       } else if (p.heroClass === 'arcanist') {
         if (s === 0 && activePassive === 'astral_resonance') {
           const pr = this.players.get(p.id);
@@ -9170,53 +9042,203 @@ export class GameRoom {
             }
           }
         }
-        spawned = this.spawnProjectile({
-          ownerType: 'player',
-          ownerId: p.id,
-          style: 'arcane',
-          damageCategory: category,
-          x: p.x + Math.cos(ang) * 16,
-          y: p.y + Math.sin(ang) * 16,
-          vx: Math.cos(ang) * 380 * projSpeedMult,
-          vy: Math.sin(ang) * 380 * projSpeedMult,
-          angle: ang,
-          radius: 8,
-          damage: shotDmg,
-          pierce: totalPierce,
-          crit: hasCrit,
-          ttlMs: 480,
-          targetEnemyId: bestTarget?.id,
-          originX: p.x,
-          originY: p.y,
-          weaponId: weaponDef?.id,
-        });
+        if (isRelicTwinShot || comboStep === 0) {
+          const spawned = this.spawnProjectile({
+            ownerType: 'player',
+            ownerId: p.id,
+            style: 'arcane',
+            damageCategory: category,
+            x: p.x + Math.cos(ang) * 16,
+            y: p.y + Math.sin(ang) * 16,
+            vx: Math.cos(ang) * 380 * projSpeedMult,
+            vy: Math.sin(ang) * 380 * projSpeedMult,
+            angle: ang,
+            radius: 8,
+            damage: shotDmg,
+            pierce: totalPierce,
+            crit: hasCrit,
+            ttlMs: 480,
+            targetEnemyId: bestTarget?.id,
+            originX: p.x,
+            originY: p.y,
+            weaponId: weaponDef?.id,
+          });
+          this.primaryAttackProjIds.add(spawned.id);
+        } else if (comboStep === 1) {
+          // Beat 2 Twin Astral Echo: full-power primary bolt + flanking astral echo spark along aimAngle
+          const perpX = -Math.sin(ang);
+          const perpY = Math.cos(ang);
+          const echoSpecs = [
+            { lat: -4, ratio: 1.0, rad: 8, ttl: 480, spd: 405 },
+            { lat: 6, ratio: 0.22, rad: 6, ttl: 430, spd: 415 },
+          ];
+          for (let ei = 0; ei < echoSpecs.length; ei++) {
+            const spec = echoSpecs[ei];
+            const spawned = this.spawnProjectile({
+              ownerType: 'player',
+              ownerId: p.id,
+              style: 'arcane',
+              damageCategory: category,
+              x: p.x + Math.cos(ang) * 16 + perpX * spec.lat,
+              y: p.y + Math.sin(ang) * 16 + perpY * spec.lat,
+              vx: Math.cos(ang) * spec.spd * projSpeedMult,
+              vy: Math.sin(ang) * spec.spd * projSpeedMult,
+              angle: ang,
+              radius: spec.rad,
+              damage: Math.max(1, Math.round(shotDmg * spec.ratio)),
+              pierce: totalPierce,
+              crit: hasCrit,
+              ttlMs: spec.ttl,
+              targetEnemyId: bestTarget?.id,
+              originX: p.x,
+              originY: p.y,
+              weaponId: weaponDef?.id,
+            });
+            if (ei === 0) this.primaryAttackProjIds.add(spawned.id);
+          }
+        } else {
+          // Beat 3 Tri-Star Convergence: empowered center surge + flanking astral sparks
+          const triSpecs = [
+            { off: 0, ratio: 1.08, speed: 420, rad: 10, ttl: 490, extraPierce: 1 },
+            { off: -0.21, ratio: 0.26, speed: 395, rad: 6, ttl: 370, extraPierce: 0 },
+            { off: 0.21, ratio: 0.26, speed: 395, rad: 6, ttl: 370, extraPierce: 0 },
+          ];
+          for (let ti = 0; ti < triSpecs.length; ti++) {
+            const spec = triSpecs[ti];
+            const cAng = ang + spec.off;
+            const spawned = this.spawnProjectile({
+              ownerType: 'player',
+              ownerId: p.id,
+              style: 'arcane',
+              damageCategory: category,
+              x: p.x + Math.cos(cAng) * 16,
+              y: p.y + Math.sin(cAng) * 16,
+              vx: Math.cos(cAng) * spec.speed * projSpeedMult,
+              vy: Math.sin(cAng) * spec.speed * projSpeedMult,
+              angle: cAng,
+              radius: spec.rad,
+              damage: Math.max(1, Math.round(shotDmg * spec.ratio)),
+              pierce: totalPierce + spec.extraPierce,
+              crit: hasCrit,
+              ttlMs: spec.ttl,
+              targetEnemyId: bestTarget?.id,
+              originX: p.x,
+              originY: p.y,
+              weaponId: weaponDef?.id,
+            });
+            if (ti === 0) this.primaryAttackProjIds.add(spawned.id);
+          }
+        }
       } else {
-        spawned = this.spawnProjectile({
+        // Cleric: Close-to-mid punchy Consecrated Smite wave + Beat 2 Sanctuary Consecration Halo
+        const isFinisher = comboStep === 2 && !isRelicTwinShot;
+        const spawned = this.spawnProjectile({
           ownerType: 'player',
           ownerId: p.id,
           style: 'radiant',
           damageCategory: category,
           x: p.x + Math.cos(ang) * 16,
           y: p.y + Math.sin(ang) * 16,
-          vx: Math.cos(ang) * 390 * projSpeedMult,
-          vy: Math.sin(ang) * 390 * projSpeedMult,
+          vx: Math.cos(ang) * 340 * projSpeedMult,
+          vy: Math.sin(ang) * 340 * projSpeedMult,
           angle: ang,
-          radius: 8,
-          damage: shotDmg,
+          radius: isFinisher ? 13 : 11.5,
+          damage: isFinisher ? Math.max(1, Math.round(shotDmg * 1.08)) : shotDmg,
           pierce: totalPierce,
           crit: hasCrit,
-          ttlMs: 420,
+          ttlMs: 360,
           targetEnemyId: bestTarget?.id,
           originX: p.x,
           originY: p.y,
           weaponId: weaponDef?.id,
         });
+        this.primaryAttackProjIds.add(spawned.id);
       }
-      this.primaryAttackProjIds.add(spawned.id);
     }
+
+    if (p.heroClass === 'cleric' && comboStep === 2) {
+      const pulsePos = { x: p.x, y: p.y };
+      this.moveWithCollision(
+        pulsePos,
+        Math.cos(p.aimAngle) * 40,
+        Math.sin(p.aimAngle) * 40,
+        10
+      );
+      const pulseRadius = 62;
+      const pulseDmg = Math.max(1, Math.round(dmg * 0.36));
+      this.zones.push({
+        id: this.nextId('zone'),
+        kind: 'cleric_smite_pulse',
+        x: pulsePos.x,
+        y: pulsePos.y,
+        radius: pulseRadius,
+        angle: p.aimAngle,
+        ttlMs: 260,
+        maxTtlMs: 260,
+        ownerId: p.id,
+      });
+      const hitIds = new Set<string>();
+      for (const prop of this.props) {
+        if (prop.opened) continue;
+        if (prop.kind === 'crate' && Math.hypot(prop.x - pulsePos.x, prop.y - pulsePos.y) <= pulseRadius + 18) {
+          prop.opened = true;
+          for (const ally of this.players.values()) {
+            ally.state.gold += prop.value;
+          }
+          this.emitEvent('gold', prop.x, prop.y - 10, `+${prop.value}g`, '#F4D378');
+        } else if (prop.kind === 'keg' && Math.hypot(prop.x - pulsePos.x, prop.y - pulsePos.y) <= pulseRadius + 18) {
+          this.detonateCinderKeg(prop, p);
+        }
+      }
+      const enemiesSnap = [...this.enemies];
+      for (const enemy of enemiesSnap) {
+        if (!enemy || enemy.hp <= 0 || hitIds.has(enemy.id) || !this.enemies.includes(enemy)) continue;
+        if (Math.hypot(enemy.x - pulsePos.x, enemy.y - pulsePos.y) <= pulseRadius + enemy.radius * 0.35) {
+          hitIds.add(enemy.id);
+          const dealt = this.damageEnemy(enemy, pulseDmg, p, hasCrit, 'divine', false);
+          if (dealt > 0 && enemy.hp > 0 && this.enemies.includes(enemy)) {
+            this.applyEnemyKnockback(enemy, p.x, p.y, 7, p.aimAngle);
+          }
+        }
+      }
+      for (const rival of this.getPvpTargetsFor(p)) {
+        if (hitIds.has(rival.id)) continue;
+        if (Math.hypot(rival.x - pulsePos.x, rival.y - pulsePos.y) <= pulseRadius + 14) {
+          hitIds.add(rival.id);
+          this.damagePlayer(rival, pulseDmg, 'divine', p, { isCrit: hasCrit });
+        }
+      }
+      for (const dummy of this.trainingDummies) {
+        if (!dummy || hitIds.has(dummy.id)) continue;
+        if (Math.hypot(dummy.x - pulsePos.x, dummy.y - pulsePos.y) <= pulseRadius + 18) {
+          hitIds.add(dummy.id);
+          this.damageDummy(dummy, pulseDmg, p, hasCrit, false, 'divine');
+        }
+      }
+      if (!this.pvpEnabled) {
+        let lowestAlly: PlayerState | null = null;
+        let lowestRatio = 1.0;
+        for (const ally of this.players.values()) {
+          const st = ally.state;
+          if (st.id === p.id || !st.connected || st.downed) continue;
+          if (Math.hypot(st.x - pulsePos.x, st.y - pulsePos.y) > 140) continue;
+          const ratio = st.hp / Math.max(1, st.maxHp);
+          if (st.hp < st.maxHp && ratio < lowestRatio) {
+            lowestRatio = ratio;
+            lowestAlly = st;
+          }
+        }
+        if (lowestAlly) {
+          const healAmt = GameRoom.computeHealingAmount(3, p, lowestAlly);
+          this.applyEffectiveHealing(p, lowestAlly, healAmt, 'aura');
+        }
+      }
+    }
+
     if (p.heroClass === 'ranger') {
       const isTwin = weaponDef?.id === 'ranger_galewind_twinbow';
-      this.triggerRangerAttackBackstep(p, p.aimAngle, isTwin ? 6 : 8, isTwin ? 65 : 80);
+      const backDist = (isTwin ? 6 : 8) + (comboStep === 2 ? 2 : 0);
+      this.triggerRangerAttackBackstep(p, p.aimAngle, backDist, isTwin ? 65 : 80);
     }
   }
 
@@ -11468,16 +11490,6 @@ export class GameRoom {
     let isCrit = Boolean(opts?.isCrit);
     if (attacker && this.pvpEnabled) {
       effectiveRaw = Math.max(1, Math.round(rawDamage * 0.55));
-      if (
-        this.zones.some(
-          (z) =>
-            z.kind === 'overworld_font' &&
-            z.quadrant === 1 &&
-            Math.hypot(attacker.x - z.x, attacker.y - z.y) <= z.radius
-        )
-      ) {
-        effectiveRaw = Math.round(effectiveRaw * 1.22);
-      }
       if (attackerActivePassive === 'eagle_keenness') {
         const distToTarget = Math.hypot(p.x - attacker.x, p.y - attacker.y);
         if (distToTarget >= 180) {

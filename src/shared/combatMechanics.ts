@@ -305,7 +305,7 @@ export function computePlayerAttackSpeedBreakdown(
   // Conditional sources can bypass the 75% Attack Speed cap:
   // 1) Shadowweave Momentum (continuous unbroken movement)
   // 2) Crimson Frenzy (Crimson War Axe active Tactical buff)
-  // 3) Active Haste Surge (Dash / Sanctified Pulse / War Font)
+  // 3) Active Haste Surge (Dash / Sanctified Pulse)
   const momentumBonus =
     resolveActiveVestmentPassive(p.heroClass, p.equippedVestment) === 'momentum' &&
     (p.rangerMomentum || 0) > 0
