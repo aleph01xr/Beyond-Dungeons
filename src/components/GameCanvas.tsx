@@ -32,6 +32,8 @@ import {
   Hd2dCompositor,
 } from '../client/hd2dRenderer.ts';
 import {
+  drawAegisDeflectionFlarePixel,
+  drawAegisShieldForegroundPixel,
   drawClericPulseWavePixel,
   drawCrimsonFrenzyAuraForegroundPixel,
   drawCrimsonFrenzyAuraPixel,
@@ -102,6 +104,7 @@ import {
   drawPrimaryAttackRangeIndicator,
 } from '../client/abilityIndicator.ts';
 import {
+  ARMAMENT_TUNING,
   getWeaponComboStepCount,
   getWeaponSwingDurationMs,
   PRIMARY_COMBO_RESET_WINDOW_MS,
@@ -141,6 +144,7 @@ import {
   type GameSnapshot,
   type HeroClassId,
   type PlayerInputState,
+  type PlayerState,
   type ProjectileState,
   type PropState,
 } from '../shared/types.ts';
@@ -168,6 +172,8 @@ interface GameCanvasProps {
     right: boolean;
     attack: boolean;
     aimAngle: number;
+    autoTarget?: boolean;
+    manualAim?: boolean;
   }) => void;
   onTriggerAction: (
     action: 'tactical' | 'ult' | 'potion' | 'interact' | 'dash',
@@ -266,6 +272,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
   const nextLocalPrimaryReadyAtRef = useRef(0);
   const bufferedPrimarySwingUntilRef = useRef(0);
   const prevLocalAttackHeldRef = useRef(false);
+  const eclipseLocalHoldStartRef = useRef(0);
   const pendingPredictedBackstepRef = useRef<{
     angle: number;
     distancePx: number;
@@ -548,6 +555,58 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     });
   };
 
+  const buildKeyboardInputPayload = () => {
+    const manualAim =
+      mouseButtonDownRef.current ||
+      (aimSourceRef.current === 'mouse' && !spaceAttackDownRef.current);
+    return {
+      ...keysRef.current,
+      aimAngle: aimAngleRef.current,
+      autoTarget: !manualAim,
+      manualAim,
+    };
+  };
+
+  const resolveLivePrimaryAutoTarget = (
+    me: PlayerState,
+    px: number,
+    py: number,
+    minDotOverride?: number
+  ) => {
+    const snap = latestSnapshotRef.current;
+    if (!snap) return null;
+    const minDot =
+      typeof minDotOverride === 'number'
+        ? minDotOverride
+        : aimSourceRef.current === 'mouse' && !spaceAttackDownRef.current
+          ? 0.45
+          : -1;
+    const pvpPlayers = snap.pvpEnabled
+      ? snap.players
+          .filter(
+            (p) =>
+              p.id !== me.id &&
+              p.connected &&
+              !p.downed &&
+              (p.spawnProtectionMs || 0) <= 0
+          )
+          .map((p) => ({ id: p.id, x: p.x, y: p.y, radius: 14 }))
+      : undefined;
+    return findBestAutoTarget({
+      playerX: px,
+      playerY: py,
+      maxRange: getPrimaryAttackRange(me.heroClass, me.equippedWeapon),
+      preferredAngle: aimAngleRef.current,
+      minDot,
+      includeCandidateRadius: true,
+      map,
+      props: snap.props,
+      enemies: snap.enemies,
+      pvpPlayers,
+      trainingDummies: snap.trainingDummies,
+    });
+  };
+
   const triggerLocalSwing = (kind: HeroSwingKind, fromHoldCadence = false) => {
     const now = performance.now();
     const cur = localSwingTriggerRef.current;
@@ -571,6 +630,27 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             bufferedPrimarySwingUntilRef.current = now + 170;
           }
           return;
+        }
+        const curPos = localPlayerPosRef.current || { x: me.x, y: me.y };
+        const minDot =
+          mouseButtonDownRef.current ||
+          (aimSourceRef.current === 'mouse' && !spaceAttackDownRef.current)
+            ? 0.45
+            : -1;
+        const primaryLock = resolveLivePrimaryAutoTarget(me, curPos.x, curPos.y, minDot);
+        if (primaryLock) {
+          aimAngleRef.current = primaryLock.angle;
+          if (localInputPropRef.current?.current && !mouseButtonDownRef.current) {
+            localInputPropRef.current.current.aimAngle = primaryLock.angle;
+          }
+          if (
+            fromHoldCadence &&
+            !mouseButtonDownRef.current &&
+            angleDeltaRad(aimAngleRef.current, lastSentAimAngleRef.current) >= 0.025
+          ) {
+            lastSentAimAngleRef.current = aimAngleRef.current;
+            onSendKeyboardInputRef.current(buildKeyboardInputPayload());
+          }
         }
       }
       if (kind === 'tactical' && me.skillCooldownMs > 45) return;
@@ -892,21 +972,34 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         attack: false,
       };
       lastSentAimAngleRef.current = aimAngleRef.current;
-      onSendKeyboardInputRef.current({
-        ...keysRef.current,
-        aimAngle: aimAngleRef.current,
-      });
+      onSendKeyboardInputRef.current(buildKeyboardInputPayload());
     }
   }, [controlsBlocked, chatFocused]);
 
   // Keyboard Event Handlers (Only fires when keys change - NEVER on an arbitrary interval!)
   useEffect(() => {
     const syncDirectionalAimFromKeys = (): boolean => {
+      if (
+        (spaceAttackDownRef.current || bufferedPrimarySwingUntilRef.current > performance.now()) &&
+        !mouseButtonDownRef.current
+      ) {
+        const snap = latestSnapshotRef.current;
+        const me = snap?.players.find((p) => p.id === playerId) || snap?.players[0];
+        if (me && !me.downed) {
+          const curPos = localPlayerPosRef.current || { x: me.x, y: me.y };
+          const lockMatch = resolveLivePrimaryAutoTarget(me, curPos.x, curPos.y, -1);
+          if (lockMatch) {
+            aimSourceRef.current = 'directional';
+            aimAngleRef.current = lockMatch.angle;
+            return true;
+          }
+        }
+      }
       const mx = (keysRef.current.right ? 1 : 0) - (keysRef.current.left ? 1 : 0);
       const my = (keysRef.current.down ? 1 : 0) - (keysRef.current.up ? 1 : 0);
       if (mx === 0 && my === 0) return false;
       // If the player is aiming with the mouse cursor, never hijack aim back to WASD movement
-      if (aimSourceRef.current === 'mouse' && hasMouseMovedRef.current) {
+      if (aimSourceRef.current === 'mouse' && hasMouseMovedRef.current && !spaceAttackDownRef.current) {
         return false;
       }
       aimSourceRef.current = 'directional';
@@ -916,10 +1009,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
     const emitKeys = () => {
       lastSentAimAngleRef.current = aimAngleRef.current;
-      onSendKeyboardInputRef.current({
-        ...keysRef.current,
-        aimAngle: aimAngleRef.current,
-      });
+      onSendKeyboardInputRef.current(buildKeyboardInputPayload());
     };
 
     const releaseAllDesktopInputs = (cancelAim: boolean) => {
@@ -1008,8 +1098,19 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       } else if (e.code === 'Space') {
         e.preventDefault();
         if (e.repeat) return;
-        syncDirectionalAimFromKeys();
+        aimSourceRef.current = 'directional';
         spaceAttackDownRef.current = true;
+        if (!syncDirectionalAimFromKeys()) {
+          const snap = latestSnapshotRef.current;
+          const me = snap?.players.find((p) => p.id === playerId) || snap?.players[0];
+          if (me && !me.downed) {
+            const curPos = localPlayerPosRef.current || { x: me.x, y: me.y };
+            const lockMatch = resolveLivePrimaryAutoTarget(me, curPos.x, curPos.y, -1);
+            if (lockMatch) {
+              aimAngleRef.current = lockMatch.angle;
+            }
+          }
+        }
         if (!keysRef.current.attack) {
           keysRef.current.attack = true;
           changed = true;
@@ -1123,6 +1224,17 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       } else if (e.code === 'Space') {
         spaceAttackDownRef.current = false;
         const nextAttack = mouseButtonDownRef.current;
+        if (!nextAttack) {
+          const snap = latestSnapshotRef.current;
+          const me = snap?.players.find((p) => p.id === playerId) || snap?.players[0];
+          if (me && !me.downed) {
+            const curPos = localPlayerPosRef.current || { x: me.x, y: me.y };
+            const lockMatch = resolveLivePrimaryAutoTarget(me, curPos.x, curPos.y, -1);
+            if (lockMatch) {
+              aimAngleRef.current = lockMatch.angle;
+            }
+          }
+        }
         if (keysRef.current.attack !== nextAttack) {
           keysRef.current.attack = nextAttack;
           changed = true;
@@ -1272,6 +1384,13 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     >();
     const prevProjectilesMap = new Map<string, ProjectileState>();
     const prevZonesMap = new Map<string, FieldZoneState>();
+    const aegisDeflectFlares: Array<{
+      x: number;
+      y: number;
+      radius: number;
+      angle: number;
+      bornAt: number;
+    }> = [];
     const prevMarkedEnemyIds = new Set<string>();
     let prevBossState: { id: string; x: number; y: number } | null = null;
     const activeDashTrails = new Map<
@@ -1353,6 +1472,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     let lastAutoY = -99999;
     let lastAutoAim = -999;
     let lastAutoSrc = '';
+    let lastAutoWeapon: string | null | undefined = undefined;
     let cachedAutoTargetId: string | null = null;
 
     // Quantized pixel-art offscreen caches (stepped Bayer-dithered torchlight & zone auras)
@@ -2320,6 +2440,17 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
                 now
               );
               screenShake = Math.min(8, Math.max(screenShake, 4.2));
+            } else if (z.kind === 'stormbreaker_slam') {
+              const sbBeat = z.stage ?? 0;
+              particleManager.spawnVanguardStormbreakerSlamBurst(
+                z.x,
+                z.y,
+                z.angle ?? 0,
+                z.radius || 62,
+                sbBeat,
+                now
+              );
+              screenShake = Math.min(7, Math.max(screenShake, sbBeat === 2 ? 3.8 : 1.4));
             } else if (z.kind === 'cyclone_break') {
               particleManager.spawnCycloneWhirlwindBurst(z.x, z.y, z.radius || 132, now);
               sfx.playExplosion('physical', z.radius || 132, { worldPos: { x: z.x, y: z.y } });
@@ -2489,8 +2620,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       let newBossProjCount = 0;
       for (const proj of snap.projectiles) {
         currentProjIds.add(proj.id);
-        if (!prevProjectilesMap.has(proj.id)) {
-          if (proj.ownerType === 'player') {
+        const prevProj = prevProjectilesMap.get(proj.id);
+        if (!prevProj) {
+          if (proj.ownerType === 'player' && !proj.reflectedByAegis) {
             if (proj.style === 'slash') {
               particleManager.spawnVanguardCleave(proj.x, proj.y, proj.angle, Boolean(proj.crit), now, proj.weaponId);
             } else if (proj.style === 'fireball') {
@@ -2500,6 +2632,42 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             }
           } else if (proj.ownerType === 'enemy' && activeBoss && proj.ownerId === activeBoss.id) {
             newBossProjCount++;
+          }
+        }
+        if (hasInitWorldEffects && proj.reflectedByAegis && (!prevProj || !prevProj.reflectedByAegis)) {
+          let bestDome: FieldZoneState | null = null;
+          let bestDist = Infinity;
+          for (const z of snap.zones) {
+            if (z.kind !== 'aegis_dome') continue;
+            const d = Math.hypot(proj.x - z.x, proj.y - z.y);
+            if (d <= z.radius + (proj.radius || 0) + 96 && d < bestDist) {
+              bestDist = d;
+              bestDome = z;
+            }
+          }
+          if (bestDome) {
+            const hitAngle = Math.atan2(proj.y - bestDome.y, proj.x - bestDome.x);
+            const rimX = bestDome.x + Math.cos(hitAngle) * bestDome.radius;
+            const rimY = bestDome.y + Math.sin(hitAngle) * bestDome.radius;
+            particleManager.spawnVanguardAegisDeflect(rimX, rimY, bestDome.x, bestDome.y, now);
+            if (aegisDeflectFlares.length >= 18) {
+              aegisDeflectFlares.shift();
+            }
+            aegisDeflectFlares.push({
+              x: bestDome.x,
+              y: bestDome.y,
+              radius: bestDome.radius,
+              angle: hitAngle,
+              bornAt: now,
+            });
+          } else {
+            particleManager.spawnVanguardAegisDeflect(
+              proj.x,
+              proj.y,
+              proj.x - proj.vx,
+              proj.y - proj.vy,
+              now
+            );
           }
         }
       }
@@ -2530,6 +2698,9 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               });
               screenShake = Math.min(8, Math.max(screenShake, 5.2));
             } else if (prevProj.ttlMs > 90) {
+              if (prevProj.reflectedByAegis) {
+                particleManager.spawnVanguardShieldBreak(prevProj.x, prevProj.y, now);
+              }
               if (prevProj.style === 'arrow') {
                 if (prevProj.slowOnHit) {
                   particleManager.spawnRangerFrostArrowHit(prevProj.x, prevProj.y, prevProj.angle, Boolean(prevProj.crit), now);
@@ -2554,6 +2725,33 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               } else if (prevProj.style === 'arcane_barrage') {
                 particleManager.spawnArcaneBarrageImpact(prevProj.x, prevProj.y, Boolean(prevProj.crit), now);
               }
+            }
+          } else if (!currentProjIds.has(id) && prevProj.ownerType === 'enemy' && prevProj.ttlMs > 90) {
+            let bestDome: FieldZoneState | null = null;
+            let bestDist = Infinity;
+            for (const z of snap.zones) {
+              if (z.kind !== 'aegis_dome') continue;
+              const d = Math.hypot(prevProj.x - z.x, prevProj.y - z.y);
+              if (d <= z.radius + (prevProj.radius || 0) + 34 && d < bestDist) {
+                bestDist = d;
+                bestDome = z;
+              }
+            }
+            if (bestDome) {
+              const hitAngle = Math.atan2(prevProj.y - bestDome.y, prevProj.x - bestDome.x);
+              const rimX = bestDome.x + Math.cos(hitAngle) * bestDome.radius;
+              const rimY = bestDome.y + Math.sin(hitAngle) * bestDome.radius;
+              particleManager.spawnVanguardAegisDeflect(rimX, rimY, bestDome.x, bestDome.y, now);
+              if (aegisDeflectFlares.length >= 18) {
+                aegisDeflectFlares.shift();
+              }
+              aegisDeflectFlares.push({
+                x: bestDome.x,
+                y: bestDome.y,
+                radius: bestDome.radius,
+                angle: hitAngle,
+                bornAt: now,
+              });
             }
           }
         }
@@ -2647,17 +2845,35 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             (localMeForSwing.frozenMs || 0) > 0 ||
             (localMeForSwing.chronoSuspendedMs || 0) > 0
         );
-        if (!isEclipse && !isLockedFromBasic) {
-          if (isAttackHeldNow && !prevLocalAttackHeldRef.current) {
-            triggerLocalSwing('primary', false);
-          } else if (
-            (isAttackHeldNow || now <= bufferedPrimarySwingUntilRef.current) &&
-            !localSwingTriggerRef.current &&
-            now >= nextLocalPrimaryReadyAtRef.current - 12
-          ) {
-            triggerLocalSwing('primary', true);
+        if (isEclipse && !isLockedFromBasic) {
+          const canHoldEclipse =
+            isAttackHeldNow &&
+            ((localMeForSwing.eclipseChargeRatio ?? 0) > 0.01 ||
+              (localMeForSwing.attackAnimMs <= 0 &&
+                (localMeForSwing.noCooldownMode || now >= nextLocalPrimaryReadyAtRef.current - 18)));
+          if (canHoldEclipse) {
+            if (eclipseLocalHoldStartRef.current <= 0) {
+              eclipseLocalHoldStartRef.current = now;
+            }
+          } else {
+            eclipseLocalHoldStartRef.current = 0;
+          }
+        } else {
+          eclipseLocalHoldStartRef.current = 0;
+          if (!isEclipse && !isLockedFromBasic) {
+            if (isAttackHeldNow && !prevLocalAttackHeldRef.current) {
+              triggerLocalSwing('primary', false);
+            } else if (
+              (isAttackHeldNow || now <= bufferedPrimarySwingUntilRef.current) &&
+              !localSwingTriggerRef.current &&
+              now >= nextLocalPrimaryReadyAtRef.current - 12
+            ) {
+              triggerLocalSwing('primary', true);
+            }
           }
         }
+      } else {
+        eclipseLocalHoldStartRef.current = 0;
       }
       prevLocalAttackHeldRef.current = isAttackHeldNow;
 
@@ -2829,13 +3045,18 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
         if (stickActive) {
           aimSourceRef.current = 'directional';
-          aimAngleRef.current =
-            typeof activeLocalInput.aimAngle === 'number'
+          const autoStickLock = activeLocalInput.attack
+            ? resolveLivePrimaryAutoTarget(me, mySmooth.x, mySmooth.y, -1)
+            : null;
+          aimAngleRef.current = autoStickLock
+            ? autoStickLock.angle
+            : typeof activeLocalInput.aimAngle === 'number'
               ? activeLocalInput.aimAngle
               : Math.atan2(activeLocalInput.stickY!, activeLocalInput.stickX!);
         } else if (
           aimSourceRef.current === 'mouse' &&
-          hasMouseMovedRef.current
+          hasMouseMovedRef.current &&
+          !spaceAttackDownRef.current
         ) {
           aimAngleRef.current = computeWorldAimAngle(
             mouseScreenRef.current.x,
@@ -2861,18 +3082,35 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             angleDeltaRad(aimAngleRef.current, lastSentAimAngleRef.current) >= 0.03
           ) {
             lastSentAimAngleRef.current = aimAngleRef.current;
-            onSendKeyboardInputRef.current({
-              ...keysRef.current,
-              aimAngle: aimAngleRef.current,
-            });
+            onSendKeyboardInputRef.current(buildKeyboardInputPayload());
           }
-        } else if (
-          aimSourceRef.current === 'directional' &&
-          localInputPropRef.current?.current &&
-          typeof localInputPropRef.current.current.aimAngle === 'number' &&
-          !hasMouseMovedRef.current
-        ) {
-          aimAngleRef.current = localInputPropRef.current.current.aimAngle;
+        } else if (aimSourceRef.current === 'directional' || spaceAttackDownRef.current) {
+          const isHoldingPrimary =
+            Boolean(activeLocalInput.attack || spaceAttackDownRef.current) ||
+            now <= bufferedPrimarySwingUntilRef.current ||
+            me.attackAnimMs > 0;
+          const autoLock = isHoldingPrimary
+            ? resolveLivePrimaryAutoTarget(me, mySmooth.x, mySmooth.y, -1)
+            : null;
+          if (autoLock) {
+            aimAngleRef.current = autoLock.angle;
+            if (localInputPropRef.current?.current) {
+              localInputPropRef.current.current.aimAngle = autoLock.angle;
+            }
+            if (
+              !controlsBlockedRef.current &&
+              spaceAttackDownRef.current &&
+              angleDeltaRad(aimAngleRef.current, lastSentAimAngleRef.current) >= 0.03
+            ) {
+              lastSentAimAngleRef.current = aimAngleRef.current;
+              onSendKeyboardInputRef.current(buildKeyboardInputPayload());
+            }
+          } else if (
+            localInputPropRef.current?.current &&
+            typeof localInputPropRef.current.current.aimAngle === 'number'
+          ) {
+            aimAngleRef.current = localInputPropRef.current.current.aimAngle;
+          }
         }
 
         // Stream Disintegration channel target angle smoothly (supports mouse, WASD, or touch)
@@ -3179,6 +3417,12 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           drawTacticalSkillZonePixel(ctx, z, now, map, tacticalSprites);
           if (z.kind === 'aegis_dome') {
             particleManager.spawnVanguardAegisMotes(z.x, z.y, z.radius, now);
+            for (const flare of aegisDeflectFlares) {
+              const age = now - flare.bornAt;
+              if (age >= 0 && age < 340 && Math.abs(flare.x - z.x) < 2 && Math.abs(flare.y - z.y) < 2) {
+                drawAegisDeflectionFlarePixel(ctx, z.x, z.y, z.radius, flare.angle, age / 340);
+              }
+            }
           } else if (z.kind === 'solar_beacon') {
             particleManager.spawnClericBeaconMotes(z.x, z.y, z.radius, now);
           } else if (z.kind === 'chrono_well') {
@@ -3198,7 +3442,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           } else if (z.kind === 'cyclone_break') {
             particleManager.spawnCycloneWhirlwindMotes(z.x, z.y, z.radius || 132, now);
           } else if (z.kind === 'black_sun_zone') {
-            particleManager.spawnBlackSunZoneMotes(z.x, z.y, z.radius || 115, now);
+            const bsProgress = 1 - Math.max(0, z.ttlMs) / Math.max(1, z.maxTtlMs);
+            particleManager.spawnBlackSunZoneMotes(z.x, z.y, z.radius || 115, now, bsProgress);
           }
         } else if (z.kind === 'boss_slam') {
           const progress = 1 - Math.max(0, z.ttlMs) / Math.max(1, z.maxTtlMs);
@@ -4456,13 +4701,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         if (
           isNewSnapshot ||
           lastAutoSnap !== snap ||
-          Math.abs(mySmoothPos.x - lastAutoX) > 6 ||
-          Math.abs(mySmoothPos.y - lastAutoY) > 6 ||
+          Math.abs(mySmoothPos.x - lastAutoX) > 2 ||
+          Math.abs(mySmoothPos.y - lastAutoY) > 2 ||
           angleDeltaRad(aimAngleRef.current, lastAutoAim) > 0.08 ||
-          aimSourceRef.current !== lastAutoSrc
+          aimSourceRef.current !== lastAutoSrc ||
+          me.equippedWeapon !== lastAutoWeapon
         ) {
-          const maxDist = getPrimaryAttackRange(me.heroClass);
-          const isMouseAim = aimSourceRef.current === 'mouse';
+          const maxDist = getPrimaryAttackRange(me.heroClass, me.equippedWeapon);
+          const isMouseAim = aimSourceRef.current === 'mouse' && !spaceAttackDownRef.current;
           const pvpPlayers = snap.pvpEnabled
             ? snap.players
                 .filter(
@@ -4482,7 +4728,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             playerY: mySmoothPos.y,
             maxRange: maxDist,
             preferredAngle: aimAngleRef.current,
-            minDot: isMouseAim ? 0.88 : -1,
+            minDot: isMouseAim ? 0.45 : -1,
+            includeCandidateRadius: true,
             map,
             props: snap.props,
             enemies: snap.enemies,
@@ -4495,6 +4742,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           lastAutoY = mySmoothPos.y;
           lastAutoAim = aimAngleRef.current;
           lastAutoSrc = aimSourceRef.current;
+          lastAutoWeapon = me.equippedWeapon;
         }
         lockedEnemyId = cachedAutoTargetId;
       } else {
@@ -4528,7 +4776,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             mySmoothPos.y,
             me.heroClass,
             Boolean(lockedEnemyId),
-            isAttackingNow
+            isAttackingNow,
+            me.equippedWeapon
           );
         }
       }
@@ -5766,6 +6015,15 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             );
           }
         }
+        const isEclipseWeapon = p.equippedWeapon === 'ranger_eclipse_longbow';
+        const predictedEclipseCharge =
+          isLocalPlayer && isEclipseWeapon && eclipseLocalHoldStartRef.current > 0
+            ? Math.max(
+                0.04,
+                Math.min(1, (now - eclipseLocalHoldStartRef.current) / ARMAMENT_TUNING.weapons.eclipse.maxChargeMs)
+              )
+            : 0;
+        const effectiveEclipseCharge = Math.max(p.eclipseChargeRatio ?? 0, predictedEclipseCharge);
         drawHeroSprite(ctx, p, hx, hy, {
           aimAngle: ang,
           bob,
@@ -5774,7 +6032,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           swingProgress: swingSample?.progress,
           swingKind: swingState?.kind,
           comboStep: swingState?.comboStep ?? p.attackComboStep ?? 0,
-          eclipseChargeRatio: p.eclipseChargeRatio ?? 0,
+          eclipseChargeRatio: effectiveEclipseCharge,
           hitStopActive: swingSample?.isHitStopped,
           impactJitter: swingSample?.impactJitter,
           facingLeft: playerPose.facingLeft,
@@ -5867,6 +6125,20 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             now
           );
         }
+
+        // Ranger Eclipse Siege Longbow: Swirling cosmic particles surrounding character & drawn bow while holding
+        if (effectiveEclipseCharge > 0.01 && isEclipseWeapon && inPlayerView) {
+          const bCos = Math.cos(ang);
+          const bSin = Math.sin(ang);
+          particleManager.spawnEclipseChargeParticles(
+            hx,
+            hy,
+            hx + bCos * 14,
+            hy + bSin * 12,
+            effectiveEclipseCharge,
+            now
+          );
+        }
       }
 
       // Render and update Cleric passive green pulse waves once per frame (outside player loop)
@@ -5885,6 +6157,33 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
 
       if (isOverworldMap && overworldGrassField) {
         overworldGrassField.drawForegroundVisible(ctx, worldView, now);
+      }
+
+      // Translucent 3D protective shield dome canopy layered over heroes inside Aegis Ward
+      for (const z of snap.zones) {
+        if (z.kind !== 'aegis_dome') continue;
+        const zMargin = (z.radius || 70) + 120;
+        if (
+          z.x < worldView.left - zMargin ||
+          z.x > worldView.right + zMargin ||
+          z.y < worldView.top - zMargin ||
+          z.y > worldView.bottom + zMargin
+        ) {
+          continue;
+        }
+        let hitGlow = 0;
+        for (const flare of aegisDeflectFlares) {
+          const age = now - flare.bornAt;
+          if (age >= 0 && age < 340 && Math.abs(flare.x - z.x) < 2 && Math.abs(flare.y - z.y) < 2) {
+            hitGlow = Math.max(hitGlow, 1 - age / 340);
+          }
+        }
+        drawAegisShieldForegroundPixel(ctx, z.x, z.y, z.radius, now, hitGlow);
+      }
+      for (let fIdx = aegisDeflectFlares.length - 1; fIdx >= 0; fIdx--) {
+        if (now - aegisDeflectFlares[fIdx].bornAt >= 340) {
+          aegisDeflectFlares.splice(fIdx, 1);
+        }
       }
 
       // Enhanced Projectiles & Combat Trails (smoothly extrapolated & viewport-culled)
@@ -6198,8 +6497,24 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             ctx.strokeRect(cbX - 1.5, cbY - 1.5, cbW + 3, 8);
           }
 
-          if ((p.eclipseChargeRatio ?? 0) > 0) {
-            const chargePct = Math.max(0, Math.min(1, p.eclipseChargeRatio || 0));
+          const barEclipseCharge =
+            isLocalPlayer &&
+            p.equippedWeapon === 'ranger_eclipse_longbow' &&
+            eclipseLocalHoldStartRef.current > 0
+              ? Math.max(
+                  p.eclipseChargeRatio ?? 0,
+                  Math.max(
+                    0.04,
+                    Math.min(
+                      1,
+                      (now - eclipseLocalHoldStartRef.current) /
+                        ARMAMENT_TUNING.weapons.eclipse.maxChargeMs
+                    )
+                  )
+                )
+              : p.eclipseChargeRatio ?? 0;
+          if (barEclipseCharge > 0) {
+            const chargePct = Math.max(0, Math.min(1, barEclipseCharge || 0));
             const ebW = 50;
             const ebX = hx - ebW / 2;
             const ebY = hy - Math.round(50 * zoom);
@@ -7044,7 +7359,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
     }
     if (angleDeltaRad(aimAngleRef.current, lastSentAimAngleRef.current) >= 0.03) {
       lastSentAimAngleRef.current = aimAngleRef.current;
-      onSendKeyboardInput({ ...keysRef.current, aimAngle: aimAngleRef.current });
+      onSendKeyboardInput(buildKeyboardInputPayload());
     }
     const snap = latestSnapshotRef.current;
     const me = snap?.players.find((p) => p.id === playerId) || snap?.players[0];
@@ -7100,7 +7415,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       keysRef.current.attack = true;
       triggerLocalSwing('primary');
       lastSentAimAngleRef.current = aimAngleRef.current;
-      onSendKeyboardInput({ ...keysRef.current, aimAngle: aimAngleRef.current });
+      onSendKeyboardInput(buildKeyboardInputPayload());
     } else if (e.button === 2) {
       e.preventDefault();
       if (abilityAimPropRef.current.current?.source === 'keyboard') {
@@ -7150,7 +7465,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       if (keysRef.current.attack !== nextAttack) {
         keysRef.current.attack = nextAttack;
         lastSentAimAngleRef.current = aimAngleRef.current;
-        onSendKeyboardInput({ ...keysRef.current, aimAngle: aimAngleRef.current });
+        onSendKeyboardInput(buildKeyboardInputPayload());
       }
     }
   };

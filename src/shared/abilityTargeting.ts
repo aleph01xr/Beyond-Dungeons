@@ -1,5 +1,10 @@
 import type { ArcanistScrollId } from './arcanist.ts';
-import { ARMAMENT_TUNING, resolveActiveTacticalDef, type WeaponTacticalId } from './armaments.ts';
+import {
+  ARMAMENT_TUNING,
+  resolveActiveTacticalDef,
+  resolveEquippedWeaponForClass,
+  type WeaponTacticalId,
+} from './armaments.ts';
 import { hasLineOfSight, moveWithCollision } from './playerMovement.ts';
 import type { DungeonMap, HeroClassId, PropState } from './types.ts';
 
@@ -81,7 +86,7 @@ const CLASS_ABILITY_SPECS: Record<HeroClassId, Record<'tactical' | 'ult', Abilit
       label: 'Aegis Sanctuary',
       kind: 'self_aoe',
       range: 0,
-      aoeRadius: 105,
+      aoeRadius: 70,
       defaultDist: 0,
       accentColor: '#60A5FA',
       secondaryColor: '#FDE047',
@@ -369,8 +374,20 @@ export const PRIMARY_ATTACK_RANGES: Record<HeroClassId, number> = {
   cleric: 175,
 };
 
-export function getPrimaryAttackRange(heroClass: HeroClassId): number {
-  return PRIMARY_ATTACK_RANGES[heroClass] ?? 175;
+export function getPrimaryAttackRange(
+  heroClass: HeroClassId,
+  equippedWeaponId?: string | null
+): number {
+  const base = PRIMARY_ATTACK_RANGES[heroClass] ?? 175;
+  if (!equippedWeaponId) return base;
+  const weapon = resolveEquippedWeaponForClass(heroClass, equippedWeaponId);
+  if (!weapon) return base;
+  const bonusRange = base + (weapon.modifiers.rangeBonusPx || 0);
+  if (weapon.modifiers.heavySlamAoe) {
+    const sb = ARMAMENT_TUNING.weapons.stormbreaker;
+    return Math.max(bonusRange, sb.slamForwardOffsetPx + sb.slamRadiusPx);
+  }
+  return bonusRange;
 }
 
 export interface AutoTargetCandidate {
@@ -387,6 +404,7 @@ export function findBestAutoTarget(opts: {
   maxRange: number;
   preferredAngle?: number;
   minDot?: number;
+  includeCandidateRadius?: boolean;
   map?: DungeonMap;
   props?: readonly PropState[];
   enemies: readonly AutoTargetCandidate[];
@@ -399,6 +417,7 @@ export function findBestAutoTarget(opts: {
   const prefCos = hasPref ? Math.cos(opts.preferredAngle!) : 1;
   const prefSin = hasPref ? Math.sin(opts.preferredAngle!) : 0;
   const minDot = typeof opts.minDot === 'number' ? opts.minDot : -1;
+  const includeRadius = Boolean(opts.includeCandidateRadius);
 
   const pickFrom = (
     list: readonly AutoTargetCandidate[]
@@ -408,7 +427,6 @@ export function findBestAutoTarget(opts: {
     let bestDx = 0;
     let bestDy = 0;
     let bestDist = Infinity;
-    const maxRangeSq = opts.maxRange * opts.maxRange;
 
     for (let i = 0; i < list.length; i++) {
       const candidate = list[i];
@@ -416,15 +434,25 @@ export function findBestAutoTarget(opts: {
       const dx = candidate.x - opts.playerX;
       const dy = candidate.y - opts.playerY;
       const distSq = dx * dx + dy * dy;
-      if (distSq <= 0.000001 || distSq > maxRangeSq) continue;
+      const candRadius = candidate.radius ?? 0;
+      const effRange = includeRadius
+        ? opts.maxRange + Math.min(20, candRadius * 0.55)
+        : opts.maxRange;
+      if (distSq > effRange * effRange) continue;
       const dist = Math.sqrt(distSq);
 
-      const dot = hasPref ? (dx * prefCos + dy * prefSin) / dist : 0;
+      const dot =
+        dist > 0.0001
+          ? hasPref
+            ? (dx * prefCos + dy * prefSin) / dist
+            : 0
+          : 1;
       if (minDot > -1 && dot < minDot) continue;
 
       if (
         opts.map &&
         opts.props &&
+        dist > candRadius + 6 &&
         !hasLineOfSight(
           opts.map,
           opts.props,
@@ -442,8 +470,8 @@ export function findBestAutoTarget(opts: {
       if (score < bestScore) {
         bestScore = score;
         bestTarget = candidate;
-        bestDx = dx;
-        bestDy = dy;
+        bestDx = dist > 0.0001 ? dx : prefCos;
+        bestDy = dist > 0.0001 ? dy : prefSin;
         bestDist = dist;
       }
     }

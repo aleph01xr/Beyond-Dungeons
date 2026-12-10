@@ -870,6 +870,146 @@ function drawPixelSunRay(
   }
 }
 
+export function drawDetailedCelestialArrowPixel(
+  ctx: CanvasRenderingContext2D,
+  zx: number,
+  ay: number,
+  alpha: number,
+  frame: number,
+  opts: {
+    isDescending: boolean;
+    wingSpread: number;
+    ghostPass: boolean;
+    ghostColor?: string;
+  }
+): void {
+  const { isDescending, wingSpread, ghostPass, ghostColor } = opts;
+
+  if (ghostPass) {
+    ctx.fillStyle = ghostColor || 'rgba(168, 85, 247, 0.42)';
+    // Stepped motion-afterimage silhouette
+    ctx.fillRect(zx - 12, ay - 60, 6, 12);
+    ctx.fillRect(zx + 6, ay - 60, 6, 12);
+    ctx.fillRect(zx - 4, ay - 64, 8, 48);
+    ctx.fillRect(zx - 12 - wingSpread, ay - 20, 24 + wingSpread * 2, 4);
+    ctx.fillRect(zx - 10, ay - 14, 20, 12);
+    ctx.fillRect(zx - 6, ay - 2, 12, 8);
+    ctx.fillRect(zx - 2, ay + 6, 4, 6);
+    return;
+  }
+
+  const a = Math.max(0.12, Math.min(1, alpha));
+  const c = (r: number, g: number, b: number, mul: number = 1) =>
+    `rgba(${r}, ${g}, ${b}, ${(a * mul).toFixed(3)})`;
+
+  // 0. Descending aerodynamic wake & Mach V-chevrons trailing behind arrow
+  if (isDescending) {
+    for (let t = 0; t < 6; t++) {
+      const ty = ay - 68 - t * 8;
+      const halfW = Math.max(2, snap2(8 - t, 2));
+      ctx.fillStyle = t < 2 ? c(255, 255, 255, 0.85) : t < 4 ? c(253, 224, 71, 0.65) : c(192, 132, 252, 0.42);
+      ctx.fillRect(zx - halfW, ty, halfW * 2, 6);
+    }
+    // Swept Mach V-chevrons flaring outward from arrowhead & crossguard
+    const chevSpread = 16 + (frame % 3) * 4;
+    ctx.fillStyle = c(255, 255, 255, 0.88);
+    drawPixelLine(ctx, zx, ay + 12, zx - chevSpread, ay - 10 - (frame % 2) * 4, 2, 2);
+    drawPixelLine(ctx, zx, ay + 12, zx + chevSpread, ay - 10 - (frame % 2) * 4, 2, 2);
+    ctx.fillStyle = c(192, 132, 252, 0.72);
+    drawPixelLine(ctx, zx - 10, ay - 18, zx - chevSpread - 8, ay - 40, 2, 2);
+    drawPixelLine(ctx, zx + 10, ay - 18, zx + chevSpread + 8, ay - 40, 2, 2);
+
+    // Alternating left/right supersonic wind-shear pixels
+    ctx.fillStyle = c(253, 224, 71, 0.78);
+    ctx.fillRect(zx - 18 - (frame % 2) * 2, ay - 36 - (frame % 3) * 6, 2, 14);
+    ctx.fillRect(zx + 16 + (frame % 2) * 2, ay - 44 - ((frame + 1) % 3) * 6, 2, 14);
+  }
+
+  // 1. Top Astral Nock Jewel & 5-step swept tri-vane violet/gold crystal fletching (ay - 68 to ay - 44)
+  ctx.fillStyle = frame % 2 === 0 ? c(255, 255, 255, 0.96) : c(253, 224, 71, 0.96);
+  ctx.fillRect(zx - 2, ay - 68, 4, 6);
+  ctx.fillStyle = c(251, 191, 36, 0.95);
+  ctx.fillRect(zx - 2, ay - 62, 4, 16);
+
+  // Outer swept crystal wing blades
+  ctx.fillStyle = c(233, 213, 255, 0.92);
+  ctx.fillRect(zx - 6, ay - 64, 4, 4);
+  ctx.fillRect(zx + 2, ay - 64, 4, 4);
+  ctx.fillStyle = c(192, 132, 252, 0.95);
+  ctx.fillRect(zx - 10, ay - 60, 6, 4);
+  ctx.fillRect(zx + 4, ay - 60, 6, 4);
+  ctx.fillStyle = c(168, 85, 247, 0.95);
+  ctx.fillRect(zx - 14, ay - 56, 10, 6);
+  ctx.fillRect(zx + 4, ay - 56, 10, 6);
+  ctx.fillStyle = c(126, 34, 206, 0.95);
+  ctx.fillRect(zx - 12, ay - 50, 8, 6);
+  ctx.fillRect(zx + 4, ay - 50, 8, 6);
+  ctx.fillStyle = c(88, 28, 135, 0.95);
+  ctx.fillRect(zx - 8, ay - 44, 4, 4);
+  ctx.fillRect(zx + 4, ay - 44, 4, 4);
+  // Gold feather trim + animated wingtip sparkle
+  ctx.fillStyle = c(253, 224, 71, 0.95);
+  ctx.fillRect(zx - 14, ay - 56, 4, 4);
+  ctx.fillRect(zx + 10, ay - 56, 4, 4);
+  const wingFlicker = (frame % 3) * 2;
+  ctx.fillStyle = c(255, 255, 255, 0.85);
+  ctx.fillRect(zx - 16 - wingFlicker, ay - 60, 2, 4);
+  ctx.fillRect(zx + 14 + wingFlicker, ay - 60, 2, 4);
+
+  // 2. Fluted Obsidian-Indigo Lance Shaft + Traveling Energy Rune Frames (ay - 46 to ay - 16)
+  ctx.fillStyle = c(15, 23, 42, 0.96);
+  ctx.fillRect(zx - 6, ay - 46, 12, 30);
+  ctx.fillStyle = c(76, 29, 149, 0.96);
+  ctx.fillRect(zx - 4, ay - 46, 8, 30);
+  ctx.fillStyle = c(139, 92, 246, 0.94);
+  ctx.fillRect(zx - 2, ay - 46, 4, 30);
+  // Animated traveling golden/white rune pulses surging down shaft
+  for (let rIdx = 0; rIdx < 3; rIdx++) {
+    const ry = snap2(ay - 44 + ((frame * 4 + rIdx * 10) % 26), 2);
+    ctx.fillStyle = rIdx === frame % 3 ? c(255, 255, 255, 0.96) : c(253, 224, 71, 0.92);
+    ctx.fillRect(zx - 2, ry, 4, 4);
+  }
+
+  // 3. Ornate Winged Solar Crossguard, Void Socket Gem & Orbiting Halo Collar (ay - 24 to ay - 14)
+  ctx.fillStyle = c(180, 83, 9, 0.96);
+  ctx.fillRect(zx - 12 - wingSpread, ay - 18, 24 + wingSpread * 2, 4);
+  ctx.fillStyle = c(251, 191, 36, 0.98);
+  ctx.fillRect(zx - 14 - wingSpread, ay - 20, 28 + wingSpread * 2, 4);
+  // Upturned gold crossguard wingtips
+  ctx.fillStyle = c(253, 224, 71, 0.98);
+  ctx.fillRect(zx - 16 - wingSpread, ay - 24, 4, 6);
+  ctx.fillRect(zx + 12 + wingSpread, ay - 24, 4, 6);
+  // Center Void Eclipse Orb socket + pulsing ring
+  ctx.fillStyle = c(9, 9, 11, 0.98);
+  ctx.fillRect(zx - 4, ay - 22, 8, 8);
+  ctx.fillStyle = frame % 2 === 0 ? c(255, 255, 255, 0.98) : c(253, 224, 71, 0.98);
+  ctx.fillRect(zx - 2, ay - 20, 4, 4);
+  ctx.fillStyle = c(253, 224, 71, 0.88);
+  drawPixelRing(ctx, zx, ay - 26, 14, 2, 2, 3, 2, frame);
+
+  // 4. Heavy Multi-Faceted Barbed Solar-Gold Bodkin Broadhead (ay - 20 to ay + 12)
+  // Swept needle barbs + dark bronze outer bevel
+  ctx.fillStyle = c(146, 64, 14, 0.98);
+  ctx.fillRect(zx - 14, ay - 20, 4, 4);
+  ctx.fillRect(zx + 10, ay - 20, 4, 4);
+  ctx.fillRect(zx - 14, ay - 16, 28, 4);
+  ctx.fillStyle = c(217, 119, 6, 0.98);
+  ctx.fillRect(zx - 12, ay - 12, 24, 6);
+  // Blazing multi-step solar gold blade bevels
+  ctx.fillStyle = c(245, 158, 11, 0.98);
+  ctx.fillRect(zx - 10, ay - 14, 20, 6);
+  ctx.fillStyle = c(251, 191, 36, 0.98);
+  ctx.fillRect(zx - 8, ay - 8, 16, 6);
+  ctx.fillStyle = c(253, 224, 71, 0.98);
+  ctx.fillRect(zx - 6, ay - 2, 12, 6);
+  ctx.fillStyle = c(254, 240, 138, 0.98);
+  ctx.fillRect(zx - 4, ay + 4, 8, 4);
+  // Razor white-hot central fuller spine & tip
+  ctx.fillStyle = c(255, 255, 255, 0.98);
+  ctx.fillRect(zx - 2, ay - 14, 4, 24);
+  ctx.fillRect(zx - 4, ay - 12, 8, 8);
+}
+
 export interface TacticalPixelSprites {
   fireballCraterSprite?: HTMLCanvasElement;
   meteorFloorSprite?: HTMLCanvasElement;
@@ -908,6 +1048,171 @@ export const TACTICAL_PIXEL_ZONE_KINDS = new Set([
  * Renders player tactical skills, class ultimates, weapon/armament effects, and spell zones
  * as pure 16-bit 2px-aligned pixel art with zero smooth vector arcs, rotations, or radial blurs.
  */
+function drawPixelLargeShieldEmblem(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  alpha = 0.88
+): void {
+  const sx = snap2(cx, 2);
+  const sy = snap2(cy, 2);
+  const prevAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = prevAlpha * alpha;
+
+  // Crisp stepped 36x42 tactical heater shield silhouette etched cleanly at dome center
+  // Dark navy shield border backing
+  ctx.fillStyle = 'rgba(9, 18, 41, 0.72)';
+  ctx.fillRect(sx - 18, sy - 20, 36, 22);
+  ctx.fillRect(sx - 14, sy + 2, 28, 8);
+  ctx.fillRect(sx - 10, sy + 10, 20, 6);
+  ctx.fillRect(sx - 6, sy + 16, 12, 4);
+  ctx.fillRect(sx - 2, sy + 20, 4, 2);
+
+  // Outer gold-trimmed ward border
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.72)';
+  ctx.fillRect(sx - 16, sy - 18, 32, 20);
+  ctx.fillRect(sx - 12, sy + 2, 24, 6);
+  ctx.fillRect(sx - 8, sy + 8, 16, 6);
+  ctx.fillRect(sx - 4, sy + 14, 8, 4);
+
+  // Inner royal sapphire & sunlit sky-blue beveled shield plate
+  ctx.fillStyle = 'rgba(37, 99, 235, 0.56)';
+  ctx.fillRect(sx - 12, sy - 14, 24, 16);
+  ctx.fillRect(sx - 10, sy + 2, 20, 4);
+  ctx.fillRect(sx - 6, sy + 6, 12, 6);
+  ctx.fillRect(sx - 2, sy + 12, 4, 4);
+
+  // Left beveled sky-azure reflection half
+  ctx.fillStyle = 'rgba(96, 165, 250, 0.58)';
+  ctx.fillRect(sx - 12, sy - 14, 12, 16);
+  ctx.fillRect(sx - 10, sy + 2, 10, 4);
+  ctx.fillRect(sx - 6, sy + 6, 6, 4);
+
+  // Centered white-cyan sanctuary cross & boss glint
+  ctx.fillStyle = 'rgba(224, 242, 254, 0.82)';
+  ctx.fillRect(sx - 2, sy - 12, 4, 22);
+  ctx.fillRect(sx - 8, sy - 4, 16, 4);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+  ctx.fillRect(sx - 2, sy - 4, 4, 4);
+
+  ctx.globalAlpha = prevAlpha;
+}
+
+/**
+ * Stepped pixel glowing hexagonal shield-panel flare rendered at the dome rim where an enemy projectile struck & reflected.
+ */
+export function drawAegisDeflectionFlarePixel(
+  ctx: CanvasRenderingContext2D,
+  domeX: number,
+  domeY: number,
+  domeRadius: number,
+  hitAngle: number,
+  progress: number
+): void {
+  const p = Math.max(0, Math.min(1, progress));
+  const fade = 1 - p;
+  if (fade <= 0.02) return;
+
+  const zx = snap2(domeX, 2);
+  const zy = snap2(domeY, 2);
+  const arcHalfSpan = 0.54 - p * 0.1;
+
+  // Soft wide cyan barrier glow aura along the struck curved shield section
+  ctx.fillStyle = `rgba(56, 189, 248, ${(0.56 * fade).toFixed(3)})`;
+  drawPixelArc(ctx, zx, zy, domeRadius + 1, hitAngle - arcHalfSpan, hitAngle + arcHalfSpan, 8, 2);
+
+  // Crisp luminous white-cyan inner rim highlight & expanding barrier ripple wave
+  ctx.fillStyle = `rgba(224, 242, 254, ${(0.94 * fade).toFixed(3)})`;
+  drawPixelArc(ctx, zx, zy, domeRadius + 2 + p * 8, hitAngle - arcHalfSpan * 0.85, hitAngle + arcHalfSpan * 0.85, 4, 2);
+  ctx.fillStyle = `rgba(255, 255, 255, ${(0.98 * fade).toFixed(3)})`;
+  drawPixelArc(ctx, zx, zy, domeRadius, hitAngle - arcHalfSpan * 0.55, hitAngle + arcHalfSpan * 0.55, 4, 2);
+
+  // Glowing hexagonal energy-shield cells lighting up around the impact point (pure shield feel, no explosion spikes)
+  const hx = snap2(zx + Math.cos(hitAngle) * domeRadius, 2);
+  const hy = snap2(zy + Math.sin(hitAngle) * domeRadius, 2);
+  ctx.fillStyle = `rgba(125, 211, 252, ${(0.42 * fade).toFixed(3)})`;
+  drawPixelDisc(ctx, hx, hy, Math.max(4, 16 * fade + 4), 2);
+  ctx.fillStyle = `rgba(255, 255, 255, ${(0.92 * fade).toFixed(3)})`;
+  drawPixelPolygonOutline(ctx, hx, hy, 10 + p * 4, 6, hitAngle, 2, 2);
+  ctx.fillStyle = `rgba(254, 240, 138, ${(0.88 * fade).toFixed(3)})`;
+  drawPixelPolygonOutline(ctx, hx, hy, 6 + p * 2, 6, hitAngle, 2, 2);
+
+  // Flanking glowing barrier hex panels along dome curvature
+  for (const side of [-1, 1]) {
+    const flAng = hitAngle + side * 0.24;
+    const fx = snap2(zx + Math.cos(flAng) * domeRadius, 2);
+    const fy = snap2(zy + Math.sin(flAng) * domeRadius, 2);
+    ctx.fillStyle = `rgba(186, 230, 253, ${(0.76 * fade).toFixed(3)})`;
+    drawPixelPolygonOutline(ctx, fx, fy, 7, 6, flAng, 2, 2);
+  }
+
+  // Intense white-gold reflection glint core
+  ctx.fillStyle = `rgba(255, 255, 255, ${fade.toFixed(3)})`;
+  drawPixelDisc(ctx, hx, hy, Math.max(2, 5 * fade), 2);
+}
+
+/**
+ * Translucent foreground 3D energy-shield canopy & reactive full-shield hit glow
+ * rendered over characters inside Aegis Ward so the dome reads unmistakably as a protective shield.
+ */
+export function drawAegisShieldForegroundPixel(
+  ctx: CanvasRenderingContext2D,
+  domeX: number,
+  domeY: number,
+  domeRadius: number,
+  now: number,
+  hitGlow = 0
+): void {
+  const zx = snap2(domeX, 2);
+  const zy = snap2(domeY, 2);
+  const r = domeRadius || 70;
+  const g = Math.max(0, Math.min(1, hitGlow));
+  const shimmer = 0.88 + Math.sin(now * 0.006) * 0.12;
+
+  // 1. Subtle overhead arched translucent shield dome sheen (brightens strongly when hit)
+  const canopyFillAlpha = (0.045 + g * 0.14) * shimmer;
+  ctx.fillStyle = `rgba(96, 165, 250, ${canopyFillAlpha.toFixed(3)})`;
+  drawPixelEllipse(ctx, zx, zy - r * 0.16, r * 0.94, r * 0.66, 4);
+
+  // 2. Curved 3D spherical dome meridian & latitude ribs giving unmistakable shield bubble depth
+  ctx.fillStyle = `rgba(147, 197, 253, ${(0.28 + g * 0.56).toFixed(3)})`;
+  drawPixelEllipseRing(ctx, zx, zy - r * 0.18, r * 0.86, r * 0.48, 0, g > 0.1 ? 4 : 2, 2);
+  ctx.fillStyle = `rgba(191, 219, 254, ${(0.34 + g * 0.56).toFixed(3)})`;
+  drawPixelEllipseRing(ctx, zx, zy - r * 0.38, r * 0.56, r * 0.26, 0, 2, 2);
+
+  // Vertical curved dome ribs crossing overhead
+  ctx.fillStyle = `rgba(186, 230, 253, ${(0.22 + g * 0.52).toFixed(3)})`;
+  drawPixelEllipseRing(ctx, zx, zy, r * 0.46, r * 0.96, 0, 2, 2);
+
+  // 3. Curved front lower shield wall barrier lip + glowing upper-left specular dome crescent
+  ctx.fillStyle = `rgba(125, 211, 252, ${(0.52 + g * 0.45).toFixed(3)})`;
+  drawPixelArc(ctx, zx, zy, r, Math.PI * 0.14, Math.PI * 0.86, g > 0.15 ? 4 : 2, 2);
+
+  // Curved glass/energy shield dome glint highlight at top crown
+  ctx.fillStyle = `rgba(224, 242, 254, ${(0.55 + g * 0.42).toFixed(3)})`;
+  drawPixelArc(ctx, zx, zy - r * 0.08, r * 0.72, -Math.PI * 0.78, -Math.PI * 0.34, g > 0.15 ? 4 : 2, 2);
+
+  // 4. Whole-shield reactive surge glow whenever a projectile bounces off the dome
+  if (g > 0.02) {
+    // Full perimeter glowing white-cyan shield shell flare
+    ctx.fillStyle = `rgba(186, 230, 253, ${(0.62 * g).toFixed(3)})`;
+    drawPixelRing(ctx, zx, zy, r, 6, 2);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.78 * g).toFixed(3)})`;
+    drawPixelRing(ctx, zx, zy, r - 1, 2, 2);
+
+    // Expanding golden-cyan ward shockwave halo hugging the shield boundary
+    ctx.fillStyle = `rgba(253, 224, 71, ${(0.72 * g).toFixed(3)})`;
+    drawPixelRing(ctx, zx, zy, r + (1 - g) * 10, 2, 2);
+
+    // Glowing overhead shield emblem silhouette pulse during deflection
+    drawPixelLargeShieldEmblem(ctx, zx, zy - 6, 0.38 * g);
+  }
+}
+
+/**
+ * Shared pixel-art Zone / Field Skill Renderer (zero smooth gradients/arcs).
+ * Returns `true` if handled as crisp pixel VFX.
+ */
 export function drawTacticalSkillZonePixel(
   ctx: CanvasRenderingContext2D,
   z: FieldZoneState,
@@ -920,35 +1225,40 @@ export function drawTacticalSkillZonePixel(
 
   switch (z.kind) {
     case 'aegis_dome': {
-      const rot = now * 0.0012;
-      const r = z.radius || 96;
-      ctx.fillStyle = 'rgba(59, 130, 246, 0.14)';
+      const rot = now * 0.001;
+      const pulse = 0.88 + Math.sin(now * 0.006) * 0.12;
+      const r = z.radius || 70;
+
+      // 1. Sanctuary azure protective shield field floor
+      ctx.fillStyle = 'rgba(29, 78, 216, 0.16)';
       drawPixelDisc(ctx, zx, zy, r, 4);
+      ctx.fillStyle = 'rgba(96, 165, 250, 0.11)';
+      drawPixelDisc(ctx, zx, zy, r * 0.72, 4);
 
-      ctx.fillStyle = 'rgba(147, 197, 253, 0.85)';
-      drawPixelRing(ctx, zx, zy, r, 2, 2);
+      // 2. Crisp armored shield barrier wall rim (blue outer wall + bright cyan-white inner shell)
+      ctx.fillStyle = `rgba(59, 130, 246, ${(0.88 * pulse).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, r, 4, 2);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
+      drawPixelRing(ctx, zx, zy, r - 2, 2, 2);
 
-      // Rotating golden-blue hexagonal sanctuary lattice (zero ctx.rotate)
-      const hexR = r * 0.86;
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
-      drawPixelPolygonOutline(ctx, zx, zy, hexR, 6, rot, 2, 2);
-
-      // 6 crisp shield anchor pips at hexagon vertices
-      ctx.fillStyle = '#FEF08A';
-      for (let i = 0; i < 6; i++) {
-        const ha = rot + (i * Math.PI) / 3;
-        const vx = snap2(zx + Math.cos(ha) * hexR, 2);
-        const vy = snap2(zy + Math.sin(ha) * hexR, 2);
-        ctx.fillRect(vx - 2, vy - 2, 4, 4);
+      // 3. Eight interlocking curved shield-wall barrier plates orbiting smoothly along the rim
+      for (let i = 0; i < 8; i++) {
+        const segCenter = rot + (i * Math.PI) / 4;
+        ctx.fillStyle = 'rgba(147, 197, 253, 0.86)';
+        drawPixelArc(ctx, zx, zy, r + 2, segCenter - 0.25, segCenter + 0.25, 4, 2);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.82)';
+        drawPixelArc(ctx, zx, zy, r + 4, segCenter - 0.14, segCenter + 0.14, 2, 2);
       }
 
-      // Inner counter-rotating bastion ring + shield cross
-      ctx.fillStyle = 'rgba(191, 219, 254, 0.65)';
-      drawPixelRing(ctx, zx, zy, r * 0.38, 2, 2, 3, 2, Math.floor(-rot * 8));
-      const crossR = snap2(r * 0.18, 2);
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
-      ctx.fillRect(zx - crossR, zy - 1, crossR * 2, 2);
-      ctx.fillRect(zx - 1, zy - crossR, 2, crossR * 2);
+      // 4. Inner hexagonal forcefield barrier ring + dashed inner containment circle
+      const hexR = r * 0.82;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.44)';
+      drawPixelPolygonOutline(ctx, zx, zy, hexR, 6, rot, 2, 2);
+      ctx.fillStyle = 'rgba(191, 219, 254, 0.56)';
+      drawPixelRing(ctx, zx, zy, r * 0.56, 2, 2, 4, 3, Math.floor(-rot * 8));
+
+      // 5. Large unmistakable stepped Heater Shield emblem centered in the dome floor
+      drawPixelLargeShieldEmblem(ctx, zx, zy, 0.85);
       return true;
     }
 
@@ -1174,24 +1484,112 @@ export function drawTacticalSkillZonePixel(
       const progress = 1 - alpha;
       const baseR = z.radius || 62;
       const shockR = baseR * (0.48 + 0.52 * progress);
+      const beat = (((z.stage ?? 0) % 3) + 3) % 3;
+      const faceA = z.angle ?? 0;
+      const frame = Math.floor(now / 45) % 4;
 
-      ctx.fillStyle = `rgba(56, 189, 248, ${(0.26 * alpha).toFixed(3)})`;
-      drawPixelDisc(ctx, zx, zy, baseR * 0.92, 2);
-      ctx.fillStyle = `rgba(15, 23, 42, ${(0.48 * alpha).toFixed(3)})`;
-      drawPixelDisc(ctx, zx, zy, baseR * 0.42, 2);
+      if (beat === 0) {
+        // Beat 1: Forehand Sky-Lightning Whip Arc & Sweeping Static Cleave
+        const aStart = faceA - 1.25;
+        const aEnd = faceA + 1.25;
+        const sweepHead = aStart + (aEnd - aStart) * Math.min(1, 0.45 + progress * 0.75);
+        ctx.fillStyle = `rgba(56, 189, 248, ${(0.28 * alpha).toFixed(3)})`;
+        drawPixelConeSector(ctx, zx, zy, baseR * 0.96, aStart, aEnd, 2);
 
+        ctx.fillStyle = `rgba(125, 211, 252, ${(0.95 * alpha).toFixed(3)})`;
+        drawPixelArc(ctx, zx, zy, shockR, aStart, sweepHead, 4, 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * alpha).toFixed(3)})`;
+        drawPixelArc(ctx, zx, zy, shockR * 0.86, aStart + 0.15, sweepHead, 2, 2);
+
+        // 3 clockwise whipping chain-lightning arcs snapping along swing path
+        for (let b = 0; b < 3; b++) {
+          const arcT = (b + 0.5) / 3;
+          const midA = aStart + (aEnd - aStart) * arcT;
+          const jitter = ((frame + b) % 2 === 0 ? 1 : -1) * 0.14;
+          const r1 = baseR * 0.28;
+          const r2 = baseR * 0.62;
+          const r3 = baseR * 0.94;
+          ctx.fillStyle = b === 1 ? `rgba(253, 224, 71, ${(0.94 * alpha).toFixed(3)})` : `rgba(224, 242, 254, ${(0.9 * alpha).toFixed(3)})`;
+          drawPixelLine(ctx, zx + Math.cos(midA - 0.18) * r1, zy + Math.sin(midA - 0.18) * r1, zx + Math.cos(midA + jitter) * r2, zy + Math.sin(midA + jitter) * r2, 2, 2);
+          drawPixelLine(ctx, zx + Math.cos(midA + jitter) * r2, zy + Math.sin(midA + jitter) * r2, zx + Math.cos(midA + 0.22) * r3, zy + Math.sin(midA + 0.22) * r3, 2, 2);
+        }
+        return true;
+      }
+
+      if (beat === 1) {
+        // Beat 2: Backhand Storm Surge — Gold-Indigo High-Voltage Cross-Arc & Twin Tendrils
+        const aStart = faceA - 1.32;
+        const aEnd = faceA + 1.32;
+        const revHead = aEnd - (aEnd - aStart) * Math.min(1, 0.48 + progress * 0.72);
+        ctx.fillStyle = `rgba(59, 130, 246, ${(0.24 * alpha).toFixed(3)})`;
+        drawPixelConeSector(ctx, zx, zy, baseR * 0.98, aStart, aEnd, 2);
+
+        // Dual counter-sweeping gold + electric-blue voltage crescents
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.94 * alpha).toFixed(3)})`;
+        drawPixelArc(ctx, zx, zy, shockR * 1.02, revHead, aEnd, 4, 2);
+        ctx.fillStyle = `rgba(96, 165, 250, ${(0.9 * alpha).toFixed(3)})`;
+        drawPixelArc(ctx, zx, zy, shockR * 0.66, aStart, aEnd, 2, 2, 3, 2, frame);
+
+        // 4 X-crossing high-voltage plasma tendrils + dancing storm nodes
+        for (let b = 0; b < 4; b++) {
+          const baseAng = faceA + (b - 1.5) * 0.56;
+          const zig = (b % 2 === 0 ? 1 : -1) * (0.18 + (frame % 2) * 0.08);
+          const x1 = zx + Math.cos(baseAng - zig) * 10;
+          const y1 = zy + Math.sin(baseAng - zig) * 10;
+          const x2 = zx + Math.cos(baseAng + zig) * (baseR * 0.58);
+          const y2 = zy + Math.sin(baseAng + zig) * (baseR * 0.58);
+          const x3 = zx + Math.cos(baseAng - zig * 0.6) * (baseR * 0.96);
+          const y3 = zy + Math.sin(baseAng - zig * 0.6) * (baseR * 0.96);
+          ctx.fillStyle = b % 2 === 0 ? `rgba(253, 224, 71, ${(0.95 * alpha).toFixed(3)})` : `rgba(125, 211, 252, ${(0.92 * alpha).toFixed(3)})`;
+          drawPixelLine(ctx, x1, y1, x2, y2, 2, 2);
+          drawPixelLine(ctx, x2, y2, x3, y3, 2, 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * alpha).toFixed(3)})`;
+          ctx.fillRect(snap2(x3, 2) - 2, snap2(y3, 2) - 2, 4, 4);
+        }
+        return true;
+      }
+
+      // Beat 3 (Finisher): Overhead Maelstrom Sky-Bolt & Shattered Thunder Crater Slam
+      ctx.fillStyle = `rgba(56, 189, 248, ${(0.3 * alpha).toFixed(3)})`;
+      drawPixelDisc(ctx, zx, zy, baseR * 0.98, 2);
+      ctx.fillStyle = `rgba(15, 23, 42, ${(0.56 * alpha).toFixed(3)})`;
+      drawPixelDisc(ctx, zx, zy, baseR * 0.48, 2);
+
+      // Descending vertical Sky-Thunderbolt Pillar crashing onto crater during early impact
+      if (progress < 0.65) {
+        const boltFade = 1 - progress / 0.65;
+        const beamW = Math.max(4, snap2(16 * boltFade, 2));
+        ctx.fillStyle = `rgba(2, 132, 199, ${(0.48 * boltFade).toFixed(3)})`;
+        ctx.fillRect(zx - beamW, zy - 150, beamW * 2, 150);
+        ctx.fillStyle = `rgba(186, 230, 253, ${(0.82 * boltFade).toFixed(3)})`;
+        ctx.fillRect(zx - Math.max(2, snap2(beamW * 0.5, 2)), zy - 150, Math.max(4, snap2(beamW, 2)), 150);
+        // Jagged white-gold sky bolt spine crashing from sky
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.96 * boltFade).toFixed(3)})`;
+        const jx1 = zx + (frame % 2 === 0 ? -6 : 6);
+        const jx2 = zx + (frame % 2 === 0 ? 8 : -8);
+        drawPixelLine(ctx, zx, zy - 148, jx1, zy - 96, 2, 2);
+        drawPixelLine(ctx, jx1, zy - 96, jx2, zy - 44, 2, 2);
+        drawPixelLine(ctx, jx2, zy - 44, zx, zy, 4, 2);
+      }
+
+      // Triple expanding shockwave crater rings + 8 radial thunder fractures
       ctx.fillStyle = `rgba(125, 211, 252, ${(0.95 * alpha).toFixed(3)})`;
       drawPixelRing(ctx, zx, zy, shockR, 4, 2);
+      ctx.fillStyle = `rgba(254, 240, 138, ${(0.92 * alpha).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, shockR * 0.64, 2, 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.78 * alpha).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, Math.min(baseR * 1.12, shockR * 1.16), 2, 2, 3, 2, frame);
 
-      ctx.fillStyle = `rgba(253, 224, 71, ${(0.92 * alpha).toFixed(3)})`;
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3 + 0.2;
-        const x1 = zx + Math.cos(a) * 8;
-        const y1 = zy + Math.sin(a) * 8;
-        const x2 = zx + Math.cos(a + 0.14) * (baseR * 0.55);
-        const y2 = zy + Math.sin(a + 0.14) * (baseR * 0.55);
-        const x3 = zx + Math.cos(a - 0.08) * (baseR * 0.9);
-        const y3 = zy + Math.sin(a - 0.08) * (baseR * 0.9);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + 0.15;
+        const jag = ((i + frame) % 2 === 0 ? 1 : -1) * 0.16;
+        const x1 = zx + Math.cos(a) * 10;
+        const y1 = zy + Math.sin(a) * 10;
+        const x2 = zx + Math.cos(a + jag) * (baseR * 0.58);
+        const y2 = zy + Math.sin(a + jag) * (baseR * 0.58);
+        const x3 = zx + Math.cos(a - jag * 0.5) * (baseR * 0.98);
+        const y3 = zy + Math.sin(a - jag * 0.5) * (baseR * 0.98);
+        ctx.fillStyle = i % 2 === 0 ? `rgba(253, 224, 71, ${(0.95 * alpha).toFixed(3)})` : `rgba(224, 242, 254, ${(0.92 * alpha).toFixed(3)})`;
         drawPixelLine(ctx, x1, y1, x2, y2, 2, 2);
         drawPixelLine(ctx, x2, y2, x3, y3, 2, 2);
       }
@@ -1280,56 +1678,246 @@ export function drawTacticalSkillZonePixel(
       const alpha = Math.max(0.2, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
       const progress = 1 - alpha;
       const r = z.radius || 115;
-      const spin = now * 0.005;
+      const spin = now * 0.0055;
+      const frame = Math.floor(now / 65) % 6;
+      const arrowFrame = Math.floor(now / 45) % 6;
 
-      ctx.fillStyle = `rgba(30, 27, 75, ${(0.44 * alpha + 0.16).toFixed(3)})`;
+      // 1. Deep void gravity well + opening deployment shockwave in Phase 1 (progress < 0.22)
+      ctx.fillStyle = `rgba(24, 20, 68, ${(0.42 * alpha + 0.18).toFixed(3)})`;
       drawPixelDisc(ctx, zx, zy, r, 4);
 
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.9 * alpha + 0.1).toFixed(3)})`;
-      drawPixelRing(ctx, zx, zy, r, 2, 2);
-
-      for (let f = 0; f < 4; f++) {
-        const fa = spin + (f * Math.PI) / 2;
-        ctx.fillStyle = f % 2 === 0 ? 'rgba(253, 224, 71, 0.88)' : 'rgba(192, 132, 252, 0.88)';
-        drawPixelArc(ctx, zx, zy, r * 0.86, fa, fa + 0.72, 2, 2);
+      if (progress < 0.22) {
+        const openT = progress / 0.22;
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.92 * (1 - openT * 0.5)).toFixed(3)})`;
+        drawPixelRing(ctx, zx, zy, Math.max(18, r * openT), 2, 2);
       }
 
-      const collapseR = Math.max(16, r * (1 - progress));
-      ctx.fillStyle = 'rgba(192, 132, 252, 0.94)';
-      drawPixelRing(ctx, zx, zy, collapseR, 2, 2, 4, 2, Math.floor(spin * 12));
+      // 2. Outer perimeter + 12 orbiting eclipse rune teeth
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.88 * alpha + 0.12).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, r, 2, 2);
+      for (let i = 0; i < 12; i++) {
+        const ra = spin * 0.65 + (i * Math.PI * 2) / 12;
+        const rx = snap2(zx + Math.cos(ra) * (r - 2), 2);
+        const ry = snap2(zy + Math.sin(ra) * (r - 2), 2);
+        ctx.fillStyle = i % 3 === 0 ? '#FDE047' : '#C084FC';
+        ctx.fillRect(rx - 2, ry - 2, 4, 4);
+      }
 
+      // 3. Dual counter-rotating stepped rune arcs (outer gold/violet, inner bright violet)
+      for (let f = 0; f < 4; f++) {
+        const fa = spin + (f * Math.PI) / 2;
+        ctx.fillStyle = f % 2 === 0 ? 'rgba(253, 224, 71, 0.90)' : 'rgba(192, 132, 252, 0.90)';
+        drawPixelArc(ctx, zx, zy, r * 0.84, fa, fa + 0.72, 2, 2);
+        const ib = -spin * 1.4 + (f * Math.PI) / 2;
+        ctx.fillStyle = 'rgba(167, 139, 250, 0.78)';
+        drawPixelArc(ctx, zx, zy, r * 0.58, ib, ib + 0.55, 2, 2);
+      }
+
+      // 4. Staggered double collapsing gravity rings rushing inward toward Black Sun core
+      for (let k = 0; k < 2; k++) {
+        const phase = (progress * 1.8 + k * 0.5) % 1;
+        const collapseR = Math.max(18, r * (1 - phase));
+        ctx.fillStyle = k === 0 ? 'rgba(192, 132, 252, 0.92)' : 'rgba(253, 224, 71, 0.82)';
+        drawPixelRing(ctx, zx, zy, collapseR, 2, 2, 4, 2, Math.floor(spin * 12) + k);
+      }
+
+      // 5. Phase 3 Core (Drawn before plunging arrow so arrow descends cleanly in front of totality core)
+      const coreR = progress >= 0.42 ? 22 : 18 + (frame % 2) * 2;
       ctx.fillStyle = '#09090B';
-      drawPixelDisc(ctx, zx, zy, 20, 2);
-      ctx.fillStyle = '#FACC15';
-      drawPixelRing(ctx, zx, zy, 20, 2, 2);
+      drawPixelDisc(ctx, zx, zy, coreR, 2);
+      ctx.fillStyle = progress >= 0.62 ? '#FFFFFF' : '#FACC15';
+      drawPixelRing(ctx, zx, zy, coreR, 2, 2);
+      for (let sp = 0; sp < 8; sp++) {
+        const sa = spin * 1.6 + (sp * Math.PI) / 4;
+        const tipDist = coreR + 6 + ((frame + sp) % 3) * 2;
+        const sx = snap2(zx + Math.cos(sa) * tipDist, 2);
+        const sy = snap2(zy + Math.sin(sa) * tipDist, 2);
+        ctx.fillStyle = sp % 2 === 0 ? '#FDE047' : '#F97316';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+
+      // 6. Multi-Frame Celestial Sky Gate & Ornate Descending Eclipse Arrow (progress >= 0.42)
+      if (progress >= 0.42) {
+        const skyT = Math.min(1, (progress - 0.42) / 0.58);
+        const isPlunging = progress >= 0.62;
+        const lockT = isPlunging ? (progress - 0.62) / 0.38 : 0;
+        const lockHalfW = Math.max(2, snap2(12 - skyT * 8, 2));
+
+        // Vertical cosmic lock-on corridor + celestial gate halo high above target
+        ctx.fillStyle = `rgba(192, 132, 252, ${(0.18 + skyT * 0.44).toFixed(3)})`;
+        ctx.fillRect(zx - lockHalfW, zy - 230, lockHalfW * 2, 230);
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.28 + skyT * 0.62).toFixed(3)})`;
+        ctx.fillRect(zx - 2, zy - 230, 4, 230);
+
+        const gatePulse = isPlunging ? Math.max(0.25, 1 - lockT * 0.7) : Math.min(1, (progress - 0.42) / 0.2);
+        const gateRx = snap2(24 + gatePulse * 14, 2);
+        const gateRy = snap2(8 + gatePulse * 4, 2);
+        ctx.fillStyle = `rgba(168, 85, 247, ${(0.65 * gatePulse).toFixed(3)})`;
+        drawPixelEllipse(ctx, zx, zy - 208, gateRx + 6, gateRy + 2, 2);
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.9 * gatePulse).toFixed(3)})`;
+        drawPixelEllipse(ctx, zx, zy - 208, gateRx, gateRy, 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.85 * gatePulse).toFixed(3)})`;
+        ctx.fillRect(zx - snap2(gateRx * 0.55, 2), zy - 210, snap2(gateRx * 1.1, 2), 4);
+
+        // Closing golden target lock reticle & growing shadow at ground zero
+        const retR = snap2(46 - skyT * 28, 2);
+        ctx.fillStyle = isPlunging ? '#FFFFFF' : '#FDE047';
+        drawPixelRing(ctx, zx, zy, retR, 2, 2, 3, 2, arrowFrame);
+        ctx.fillStyle = `rgba(9, 9, 11, ${(0.28 + skyT * 0.45).toFixed(3)})`;
+        drawPixelEllipse(ctx, zx, zy + 2, snap2(8 + skyT * 14, 2), snap2(4 + skyT * 6, 2), 2);
+
+        if (!isPlunging) {
+          // Stage A (0.42..0.62): Arrow materializes & charges inside high celestial gate with pulsing hover frames
+          const manifestT = (progress - 0.42) / 0.2;
+          const hoverBob = (arrowFrame % 2 === 0 ? -2 : 2) + snap2((1 - manifestT) * 14, 2);
+          const arrowY = zy - 178 - hoverBob;
+          const manifestAlpha = Math.min(1, 0.35 + manifestT * 0.75);
+          drawDetailedCelestialArrowPixel(ctx, zx, arrowY, manifestAlpha, arrowFrame, {
+            isDescending: false,
+            wingSpread: snap2(manifestT * 4, 2),
+            ghostPass: false,
+          });
+          // Expanding charge rings around hovering arrow
+          const chargeRingR = snap2(28 - ((arrowFrame * 5) % 18), 2);
+          ctx.fillStyle = `rgba(253, 224, 71, ${(0.8 * manifestT).toFixed(3)})`;
+          drawPixelRing(ctx, zx, arrowY - 22, chargeRingR, 2, 2, 2, 2, arrowFrame);
+        } else {
+          // Stage B (0.62..1.0): Accelerating plunge with 3 stepped motion-afterimages & Mach chevrons
+          const eased = Math.pow(lockT, 1.55);
+          const ay = snap2(zy - 176 * (1 - eased) - 6, 2);
+
+          // 3 staggered silhouette motion-afterimage frames trailing above arrow
+          const ghostOffsets = [56, 36, 18];
+          const ghostColors = [
+            'rgba(91, 33, 182, 0.34)',
+            'rgba(168, 85, 247, 0.48)',
+            'rgba(253, 224, 71, 0.56)',
+          ];
+          for (let g = 0; g < ghostOffsets.length; g++) {
+            const gy = ay - ghostOffsets[g];
+            if (gy > zy - 216) {
+              drawDetailedCelestialArrowPixel(ctx, zx, gy, 1, (arrowFrame + g) % 6, {
+                isDescending: false,
+                wingSpread: 2,
+                ghostPass: true,
+                ghostColor: ghostColors[g],
+              });
+            }
+          }
+
+          // Main blazing full-detail descending arrow + aerodynamic Mach chevrons
+          drawDetailedCelestialArrowPixel(ctx, zx, ay, 1, arrowFrame, {
+            isDescending: true,
+            wingSpread: 4 + (arrowFrame % 2) * 2,
+            ghostPass: false,
+          });
+        }
+      }
       return true;
     }
 
     case 'black_sun_burst': {
-      const alpha = Math.max(0.14, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
+      const alpha = Math.max(0.08, Math.min(1, z.ttlMs / Math.max(1, z.maxTtlMs)));
       const progress = 1 - alpha;
-      const r = (z.radius || 115) * (0.42 + 0.58 * progress);
+      const maxR = z.radius || 115;
+      const r = maxR * (0.35 + 0.65 * Math.min(1, progress * 1.45));
+      const frame = Math.floor(now / 45) % 6;
 
-      ctx.fillStyle = `rgba(124, 58, 237, ${(0.36 * alpha).toFixed(3)})`;
+      // 1. Expanding outer void aura + triple stepped cosmic shockwave rings
+      ctx.fillStyle = `rgba(109, 40, 217, ${(0.34 * alpha).toFixed(3)})`;
       drawPixelDisc(ctx, zx, zy, r, 4);
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.96 * alpha).toFixed(3)})`;
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.95 * alpha).toFixed(3)})`;
       drawPixelRing(ctx, zx, zy, r, 4, 2);
-      ctx.fillStyle = `rgba(233, 213, 255, ${(0.9 * alpha).toFixed(3)})`;
-      drawPixelRing(ctx, zx, zy, r * 0.65, 2, 2);
+      ctx.fillStyle = `rgba(233, 213, 255, ${(0.88 * alpha).toFixed(3)})`;
+      drawPixelRing(ctx, zx, zy, r * 0.68, 2, 2);
+      if (progress < 0.65) {
+        const waveR = maxR * (0.18 + (progress / 0.65) * 0.82);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * (1 - progress / 0.65)).toFixed(3)})`;
+        drawPixelRing(ctx, zx, zy, waveR, 2, 2);
+      }
 
-      // Stepped pixel eclipse beam column & arrow embedded at impact
-      const beamHalfW = Math.max(6, snap2((z.radius || 115) * 0.22 * alpha, 2));
-      ctx.fillStyle = `rgba(233, 213, 255, ${(0.52 * alpha).toFixed(3)})`;
-      ctx.fillRect(zx - beamHalfW, zy - 200, beamHalfW * 2, 200);
-      const innerHalf = Math.max(2, snap2(beamHalfW * 0.45, 2));
-      ctx.fillStyle = `rgba(253, 224, 71, ${(0.8 * alpha).toFixed(3)})`;
-      ctx.fillRect(zx - innerHalf, zy - 200, innerHalf * 2, 200);
+      // 2. Stage 1-3: Towering Eclipse Sky-Pillar Beam + rising shock rings
+      const colFade = Math.max(0, 1 - progress * 1.15);
+      if (colFade > 0.05) {
+        const beamHalfW = Math.max(4, snap2(maxR * 0.24 * colFade, 2));
+        ctx.fillStyle = `rgba(147, 51, 234, ${(0.38 * colFade).toFixed(3)})`;
+        ctx.fillRect(zx - beamHalfW - 4, zy - 220, (beamHalfW + 4) * 2, 220);
+        ctx.fillStyle = `rgba(233, 213, 255, ${(0.58 * colFade).toFixed(3)})`;
+        ctx.fillRect(zx - beamHalfW, zy - 220, beamHalfW * 2, 220);
+        const innerHalf = Math.max(2, snap2(beamHalfW * 0.48, 2));
+        ctx.fillStyle = `rgba(253, 224, 71, ${(0.88 * colFade).toFixed(3)})`;
+        ctx.fillRect(zx - innerHalf, zy - 220, innerHalf * 2, 220);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.92 * colFade).toFixed(3)})`;
+        ctx.fillRect(zx - 2, zy - 220, 4, 220);
 
-      // Crisp stepped pixel arrowhead at zy
-      ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * alpha).toFixed(3)})`;
-      for (let row = 0; row < 28; row += 2) {
-        const w = Math.max(2, snap2((row / 28) * 14, 2));
-        ctx.fillRect(zx - w, zy + 10 - row, w * 2, 2);
+        // Rising halo rings ascending up the beam column
+        for (let b = 0; b < 3; b++) {
+          const ringY = snap2(zy - ((progress * 260 + b * 68) % 210), 2);
+          ctx.fillStyle = b % 2 === 0 ? `rgba(253, 224, 71, ${(0.85 * colFade).toFixed(3)})` : `rgba(255, 255, 255, ${(0.75 * colFade).toFixed(3)})`;
+          ctx.fillRect(zx - beamHalfW - 6, ringY, (beamHalfW + 6) * 2, 4);
+        }
+      }
+
+      // 3. Stage 2-4: 8 radiating stepped ground fracture rays & crater flash
+      for (let cr = 0; cr < 8; cr++) {
+        const ca = (cr * Math.PI) / 4 + 0.18;
+        const innerC = 14;
+        const outerC = Math.min(maxR * 0.85, 24 + progress * maxR * 0.9);
+        ctx.fillStyle = cr % 2 === 0 ? `rgba(253, 224, 71, ${(0.82 * alpha).toFixed(3)})` : `rgba(192, 132, 252, ${(0.78 * alpha).toFixed(3)})`;
+        drawPixelLine(
+          ctx,
+          zx + Math.cos(ca) * innerC,
+          zy + Math.sin(ca) * innerC,
+          zx + Math.cos(ca) * outerC,
+          zy + Math.sin(ca) * outerC,
+          2,
+          2
+        );
+      }
+
+      if (progress < 0.25) {
+        const flashR = snap2(28 * (1 - progress / 0.25) + 10, 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        drawPixelDisc(ctx, zx, zy, flashR, 2);
+      } else {
+        ctx.fillStyle = `rgba(9, 9, 11, ${(0.85 * alpha).toFixed(3)})`;
+        drawPixelDisc(ctx, zx, zy, 16, 2);
+        ctx.fillStyle = `rgba(251, 191, 36, ${(0.92 * alpha).toFixed(3)})`;
+        drawPixelRing(ctx, zx, zy, 18, 2, 2);
+      }
+
+      // 4. Multi-Frame Slamming, Quivering & Discharging Celestial Eclipse Arrow in crater
+      const dropPlunge = progress < 0.1 ? snap2((1 - progress / 0.1) * 76, 2) : 0;
+      const slamQuiverX =
+        progress >= 0.08 && progress < 0.32
+          ? snap2(Math.sin(progress * 90) * 4 * (1 - (progress - 0.08) / 0.24), 2)
+          : 0;
+      const slamRecoilY = progress >= 0.08 && progress < 0.2 ? (frame % 2 === 0 ? 2 : -2) : 0;
+      const ax = zx + slamQuiverX;
+      const ay = zy - dropPlunge + slamRecoilY;
+      const arrowAlpha = Math.max(0.15, Math.min(1, alpha * 1.15));
+
+      // Horizontal ground-impact shock bar on initial slam frames
+      if (progress < 0.22) {
+        const slapW = snap2(24 + (progress / 0.22) * 34, 2);
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * (1 - progress / 0.22)).toFixed(3)})`;
+        ctx.fillRect(zx - slapW, zy - 2, slapW * 2, 4);
+      }
+
+      drawDetailedCelestialArrowPixel(ctx, ax, ay, arrowAlpha, frame, {
+        isDescending: progress < 0.1,
+        wingSpread: progress < 0.45 ? 6 : 4,
+        ghostPass: false,
+      });
+
+      // Dissolving crater spark pixels during late fadeout (progress > 0.6)
+      if (progress > 0.6) {
+        for (let em = 0; em < 6; em++) {
+          const ex = snap2(ax + Math.sin(em * 2.1 + frame) * 14, 2);
+          const ey = snap2(ay - 8 - ((em * 11 + frame * 6) % 44), 2);
+          ctx.fillStyle = em % 2 === 0 ? `rgba(253, 224, 71, ${arrowAlpha.toFixed(3)})` : `rgba(192, 132, 252, ${arrowAlpha.toFixed(3)})`;
+          ctx.fillRect(ex - 2, ey - 2, 2, 4);
+        }
       }
       return true;
     }
@@ -1820,6 +2408,256 @@ export function drawDisintegrationBeamPixel(
   drawPixelDisc(ctx, endX, endY, Math.max(5, outerW * 0.28), 2);
   ctx.fillStyle = '#FFFFFF';
   drawPixelDisc(ctx, endX, endY, Math.max(3, coreW * 0.9), 2);
+}
+
+/**
+ * Renders the Ranger Eclipse Siege Longbow hold-to-charge sight & cosmic beam
+ * in pure 2px pixel-art style with converging solar-violet rails and terminus sight reticle.
+ */
+export function drawEclipseChargeBeamPixel(
+  ctx: CanvasRenderingContext2D,
+  hx: number,
+  hy: number,
+  angle: number,
+  finalLen: number,
+  chargeRatio: number,
+  now: number
+): void {
+  const ch = Math.max(0.02, Math.min(1, chargeRatio));
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const perpX = -sin;
+  const perpY = cos;
+  const fullDraw = ch >= 0.85;
+  const pulse = fullDraw ? 0.85 + 0.15 * Math.sin(now * 0.028) : 0.72 + ch * 0.28;
+
+  const startX = hx + cos * 14;
+  const startY = hy + sin * 12;
+  const endX = hx + cos * Math.max(22, finalLen);
+  const endY = hy + sin * Math.max(22, finalLen);
+  const beamLen = Math.hypot(endX - startX, endY - startY);
+  if (beamLen < 8) return;
+
+  // 1. Muzzle Eclipse Singularity Ring around drawn bow arrow tip
+  ctx.fillStyle = `rgba(147, 51, 234, ${(0.28 + ch * 0.34).toFixed(3)})`;
+  drawPixelDisc(ctx, startX, startY, Math.round(6 + ch * 5), 2);
+  ctx.fillStyle = fullDraw
+    ? `rgba(253, 224, 71, ${(0.95 * pulse).toFixed(3)})`
+    : `rgba(192, 132, 252, ${(0.72 + ch * 0.22).toFixed(3)})`;
+  drawPixelRing(ctx, startX, startY, Math.round(9 - ch * 3), 2, 2, 2, 2, Math.floor(now * 0.02));
+
+  // 2. Stepped pixel outer cosmic sight corridor (thickens smoothly with charge)
+  const outerHalfW = fullDraw ? 6 : ch >= 0.45 ? 4 : 3;
+  ctx.fillStyle = `rgba(124, 58, 237, ${((0.18 + ch * 0.28) * pulse).toFixed(3)})`;
+  drawPixelOrientedRect(ctx, startX, startY, endX, endY, outerHalfW, 2);
+
+  // 3. Converging dual solar/astral alignment rails pinching onto the center beam line as charge -> 1.0
+  const railOffset = Math.max(2, snap2(12 - ch * 10, 2));
+  if (ch >= 0.15) {
+    ctx.fillStyle = fullDraw
+      ? `rgba(251, 191, 36, ${(0.68 * pulse).toFixed(3)})`
+      : `rgba(167, 139, 250, ${(0.34 + ch * 0.36).toFixed(3)})`;
+    drawPixelLine(
+      ctx,
+      startX + perpX * railOffset,
+      startY + perpY * railOffset,
+      endX + perpX * Math.max(2, railOffset * 0.5),
+      endY + perpY * Math.max(2, railOffset * 0.5),
+      2,
+      2
+    );
+    drawPixelLine(
+      ctx,
+      startX - perpX * railOffset,
+      startY - perpY * railOffset,
+      endX - perpX * Math.max(2, railOffset * 0.5),
+      endY - perpY * Math.max(2, railOffset * 0.5),
+      2,
+      2
+    );
+  }
+
+  // 4. Inner solar-violet needle beam core
+  ctx.fillStyle = fullDraw
+    ? `rgba(253, 224, 71, ${(0.92 * pulse).toFixed(3)})`
+    : `rgba(216, 180, 254, ${(0.52 + ch * 0.42).toFixed(3)})`;
+  drawPixelLine(ctx, startX, startY, endX, endY, fullDraw ? 4 : 2, 2);
+
+  if (ch >= 0.5) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${((0.45 + (ch - 0.5) * 1.1) * pulse).toFixed(3)})`;
+    drawPixelLine(ctx, startX, startY, endX, endY, 2, 2);
+  }
+
+  // 5. Traveling telemetry chevrons / energy pulses along beam path
+  const spacing = fullDraw ? 34 : 44;
+  const speedShift = (now * (0.16 + ch * 0.24)) % spacing;
+  const nodeHalf = fullDraw ? 5 : 3;
+  ctx.fillStyle = fullDraw ? '#FFFFFF' : '#FDE047';
+  for (let d = 18 + speedShift; d < beamLen - 10; d += spacing) {
+    const nx = startX + cos * d;
+    const ny = startY + sin * d;
+    drawPixelLine(
+      ctx,
+      nx - perpX * nodeHalf,
+      ny - perpY * nodeHalf,
+      nx + perpX * nodeHalf,
+      ny + perpY * nodeHalf,
+      2,
+      2
+    );
+  }
+
+  // 6. Stepped pixel terminus sight reticle & eclipse burst node
+  const rx = snap2(endX, 2);
+  const ry = snap2(endY, 2);
+  const retR = Math.round(5 + ch * 5);
+  ctx.fillStyle = `rgba(168, 85, 247, ${(0.45 + ch * 0.4).toFixed(3)})`;
+  drawPixelRing(ctx, rx, ry, retR, 2, 2);
+  ctx.fillStyle = fullDraw ? '#FDE047' : '#E9D5FF';
+  ctx.fillRect(rx - 2, ry - retR - 2, 4, 4);
+  ctx.fillRect(rx - 2, ry + retR - 2, 4, 4);
+  ctx.fillRect(rx - retR - 2, ry - 2, 4, 4);
+  ctx.fillRect(rx + retR - 2, ry - 2, 4, 4);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(rx - 2, ry - 2, 4, 4);
+}
+
+/**
+ * Renders the cosmic violet & solar-gold pixel beam trail streaking along with
+ * a fired Eclipse Siege Longbow arrow in pure 2px fillRect geometry.
+ */
+export function drawEclipseArrowBeamTrailPixel(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  originX: number | undefined,
+  originY: number | undefined,
+  angle: number,
+  charged: boolean,
+  now: number
+): void {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const perpX = -sin;
+  const perpY = cos;
+
+  const maxTail = charged ? 225 : 150;
+  const hasOrigin = originX !== undefined && originY !== undefined;
+  const travelDist = hasOrigin ? Math.hypot(tipX - originX, tipY - originY) : maxTail;
+  const tailLen = hasOrigin ? Math.max(32, Math.min(maxTail, travelDist)) : maxTail;
+
+  // Front of beam locks just behind arrowhead shaft; stretches back along -angle
+  const leadX = tipX + cos * 6;
+  const leadY = tipY + sin * 6;
+  const tailX = tipX - cos * tailLen;
+  const tailY = tipY - sin * tailLen;
+  const midX = tipX - cos * (tailLen * 0.45);
+  const midY = tipY - sin * (tailLen * 0.45);
+  const coreTailX = tipX - cos * (tailLen * 0.78);
+  const coreTailY = tipY - sin * (tailLen * 0.78);
+
+  const pulse = 0.88 + 0.12 * Math.sin(now * 0.036);
+
+  // 1. Outer obsidian-violet cosmic beam corridor
+  ctx.fillStyle = `rgba(124, 58, 237, ${(charged ? 0.36 : 0.28) * pulse})`;
+  drawPixelOrientedRect(ctx, tailX, tailY, leadX, leadY, charged ? 6 : 4, 2);
+
+  // 2. Inner luminous amethyst energy sheath narrowing slightly toward tail
+  ctx.fillStyle = `rgba(168, 85, 247, ${(charged ? 0.62 : 0.48) * pulse})`;
+  drawPixelOrientedRect(ctx, midX, midY, leadX, leadY, charged ? 4 : 3, 2);
+
+  // 3. Dual converging astral-gold flank rails flanking the beam core
+  const railSpread = charged ? 5 : 4;
+  ctx.fillStyle = charged ? 'rgba(251, 191, 36, 0.72)' : 'rgba(192, 132, 252, 0.65)';
+  drawPixelLine(
+    ctx,
+    midX + perpX * railSpread,
+    midY + perpY * railSpread,
+    leadX + perpX * 2,
+    leadY + perpY * 2,
+    2,
+    2
+  );
+  drawPixelLine(
+    ctx,
+    midX - perpX * railSpread,
+    midY - perpY * railSpread,
+    leadX - perpX * 2,
+    leadY - perpY * 2,
+    2,
+    2
+  );
+
+  // 4. Dual spiraling cosmic helix pixel ribbons weaving back around the beam spine
+  const helixStep = 6;
+  const helixAmp = charged ? 8 : 5;
+  for (let d = 14; d < tailLen * 0.85; d += helixStep) {
+    const fadeTail = Math.max(0.18, 1 - d / (tailLen * 0.9));
+    const phase = d * 0.13 - now * 0.022;
+    const off1 = Math.sin(phase) * helixAmp;
+    const off2 = -off1;
+    const hx1 = snap2(tipX - cos * d + perpX * off1, 2);
+    const hy1 = snap2(tipY - sin * d + perpY * off1, 2);
+    const hx2 = snap2(tipX - cos * d + perpX * off2, 2);
+    const hy2 = snap2(tipY - sin * d + perpY * off2, 2);
+    ctx.fillStyle = `rgba(192, 132, 252, ${(0.88 * fadeTail).toFixed(3)})`;
+    ctx.fillRect(hx1 - 2, hy1 - 2, 2, 2);
+    ctx.fillStyle = `rgba(253, 224, 71, ${(0.92 * fadeTail).toFixed(3)})`;
+    ctx.fillRect(hx2 - 2, hy2 - 2, 2, 2);
+  }
+
+  // 5. Intense solar-gold beam core & scorching white spine behind the arrowhead
+  ctx.fillStyle = charged ? `rgba(253, 224, 71, ${(0.95 * pulse).toFixed(3)})` : 'rgba(253, 224, 71, 0.88)';
+  drawPixelLine(ctx, coreTailX, coreTailY, leadX, leadY, charged ? 4 : 2, 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  drawPixelLine(
+    ctx,
+    tipX - cos * (tailLen * 0.58),
+    tipY - sin * (tailLen * 0.58),
+    leadX,
+    leadY,
+    2,
+    2
+  );
+
+  // 6. Stepped cosmic eclipse ring hugging just behind the arrow point + swept sonic chevrons along beam
+  const haloX = snap2(tipX - cos * 4, 2);
+  const haloY = snap2(tipY - sin * 4, 2);
+  ctx.fillStyle = charged ? '#FDE047' : '#C084FC';
+  drawPixelRing(ctx, haloX, haloY, charged ? 10 : 8, 2, 2, 2, 2, Math.floor(now * 0.03));
+
+  const ringStep = charged ? 32 : 40;
+  const animShift = (now * 0.28) % ringStep;
+  for (let d = 18 + animShift; d < tailLen - 14; d += ringStep) {
+    const nx = snap2(tipX - cos * d, 2);
+    const ny = snap2(tipY - sin * d, 2);
+    const chevLen = charged ? 8 : 6;
+    ctx.fillStyle = d < tailLen * 0.4 ? '#FFFFFF' : d < tailLen * 0.7 ? '#FDE047' : '#E9D5FF';
+    drawPixelLine(
+      ctx,
+      nx,
+      ny,
+      nx - cos * chevLen + perpX * chevLen,
+      ny - sin * chevLen + perpY * chevLen,
+      2,
+      2
+    );
+    drawPixelLine(
+      ctx,
+      nx,
+      ny,
+      nx - cos * chevLen - perpX * chevLen,
+      ny - sin * chevLen - perpY * chevLen,
+      2,
+      2
+    );
+  }
+
+  // 7. Tail dispersion node
+  const tx = snap2(tailX, 2);
+  const ty = snap2(tailY, 2);
+  ctx.fillStyle = 'rgba(192, 132, 252, 0.78)';
+  ctx.fillRect(tx - 2, ty - 2, 4, 4);
 }
 
 /**

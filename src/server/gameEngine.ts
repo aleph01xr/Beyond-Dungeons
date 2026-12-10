@@ -2639,6 +2639,8 @@ export class GameRoom {
       aimAngle: Number.isFinite(input.aimAngle) ? input.aimAngle : 0,
       stickX: typeof input.stickX === 'number' ? input.stickX : undefined,
       stickY: typeof input.stickY === 'number' ? input.stickY : undefined,
+      autoTarget: typeof input.autoTarget === 'boolean' ? input.autoTarget : undefined,
+      manualAim: typeof input.manualAim === 'boolean' ? input.manualAim : undefined,
     };
     pr.state.aimAngle = pr.input.aimAngle;
     if (typeof seq === 'number' && Number.isFinite(seq)) {
@@ -4895,7 +4897,7 @@ export class GameRoom {
           kind: 'aegis_dome',
           x: p.x,
           y: p.y,
-          radius: 105,
+          radius: 70,
           ttlMs: 5500,
           maxTtlMs: 5500,
           ownerId: p.id,
@@ -7235,7 +7237,7 @@ export class GameRoom {
             const currentSpeed = Math.hypot(proj.vx, proj.vy);
             const curAngle = Math.atan2(proj.vy, proj.vx);
             const diff = Math.atan2(Math.sin(desiredAngle - curAngle), Math.cos(desiredAngle - curAngle));
-            const steer = proj.weaponId === 'arcanist_chronostar_scepter' ? 0.34 : 0.22;
+            const steer = proj.weaponId === 'arcanist_chronostar_scepter' ? 0.36 : 0.28;
             const newAngle = curAngle + diff * steer;
             proj.vx = Math.cos(newAngle) * currentSpeed;
             proj.vy = Math.sin(newAngle) * currentSpeed;
@@ -7257,8 +7259,18 @@ export class GameRoom {
         proj.y = baseY + Math.cos(proj.angle) * latOffset;
       } else if (proj.ownerType === 'player' && proj.style === 'slash') {
         const owner = this.players.get(proj.ownerId)?.state;
-        const carryVx = owner && !owner.downed ? owner.vx * 0.78 : 0;
-        const carryVy = owner && !owner.downed ? owner.vy * 0.78 : 0;
+        let carryVx = owner && !owner.downed ? owner.vx * 0.78 : 0;
+        let carryVy = owner && !owner.downed ? owner.vy * 0.78 : 0;
+        if (proj.targetEnemyId && (carryVx !== 0 || carryVy !== 0)) {
+          // Never let kiting backwards drag a target-locked melee slash away from the enemy
+          const projCos = Math.cos(proj.angle);
+          const projSin = Math.sin(proj.angle);
+          const forwardCarry = carryVx * projCos + carryVy * projSin;
+          if (forwardCarry < 0) {
+            carryVx -= projCos * forwardCarry;
+            carryVy -= projSin * forwardCarry;
+          }
+        }
         const nextX = proj.x + (proj.vx + carryVx) * dtSec;
         const nextY = proj.y + (proj.vy + carryVy) * dtSec;
         if (!this.isWallAtWorld(nextX, nextY)) {
@@ -7304,20 +7316,89 @@ export class GameRoom {
       }
 
       if (proj.ownerType === 'enemy') {
-        let blockedByDome = false;
+        let hitDome: FieldZoneState | null = null;
+        let hitBlockRadius = 0;
         for (let zIdx = 0; zIdx < this.zones.length; zIdx++) {
           const z = this.zones[zIdx];
           if (z.kind === 'aegis_dome') {
             const dx = proj.x - z.x;
             const dy = proj.y - z.y;
-            if (dx * dx + dy * dy <= z.radius * z.radius) {
-              blockedByDome = true;
+            const blockRadius = z.radius + (proj.radius || 0);
+            if (dx * dx + dy * dy <= blockRadius * blockRadius) {
+              hitDome = z;
+              hitBlockRadius = blockRadius;
               break;
             }
           }
         }
-        if (blockedByDome) {
-          this.projectiles.splice(i, 1);
+        if (hitDome) {
+          const dx = proj.x - hitDome.x;
+          const dy = proj.y - hitDome.y;
+          const dist = Math.hypot(dx, dy);
+          let nx = 1;
+          let ny = 0;
+          if (dist > 1e-3) {
+            nx = dx / dist;
+            ny = dy / dist;
+          } else {
+            const vMag = Math.hypot(proj.vx, proj.vy);
+            if (vMag > 1e-3) {
+              nx = -proj.vx / vMag;
+              ny = -proj.vy / vMag;
+            }
+          }
+
+          if (dist >= hitDome.radius * 0.72) {
+            proj.x = hitDome.x + nx * (hitBlockRadius + 2);
+            proj.y = hitDome.y + ny * (hitBlockRadius + 2);
+          }
+
+          let targetEnemy: EnemyState | undefined = proj.ownerId
+            ? this.enemies.find(
+                (e) => e.id === proj.ownerId && e.hp > 0 && Math.hypot(e.x - proj.x, e.y - proj.y) <= 760
+              )
+            : undefined;
+          if (!targetEnemy) {
+            let bestEnemyDist = 760;
+            for (const en of this.enemies) {
+              if (!en || en.hp <= 0) continue;
+              const ed = Math.hypot(en.x - proj.x, en.y - proj.y);
+              if (ed < bestEnemyDist) {
+                bestEnemyDist = ed;
+                targetEnemy = en;
+              }
+            }
+          }
+
+          let reflectAng: number;
+          if (targetEnemy && Math.hypot(targetEnemy.x - proj.x, targetEnemy.y - proj.y) > 4) {
+            reflectAng = Math.atan2(targetEnemy.y - proj.y, targetEnemy.x - proj.x);
+          } else {
+            const dot = proj.vx * nx + proj.vy * ny;
+            if (dot < 0) {
+              const rvx = proj.vx - 2 * dot * nx;
+              const rvy = proj.vy - 2 * dot * ny;
+              reflectAng = Math.atan2(rvy, rvx);
+            } else {
+              reflectAng = Math.atan2(ny, nx);
+            }
+          }
+
+          const reflectSpeed = Math.max(260, Math.hypot(proj.vx, proj.vy) * 1.18);
+          proj.vx = Math.cos(reflectAng) * reflectSpeed;
+          proj.vy = Math.sin(reflectAng) * reflectSpeed;
+          proj.angle = reflectAng;
+          proj.ownerType = 'player';
+          proj.ownerId = hitDome.ownerId || '';
+          proj.targetEnemyId = targetEnemy?.id;
+          proj.reflectedByAegis = true;
+          proj.pierce = Math.max(1, proj.pierce || 1);
+          proj.hitEntityIds = [];
+          proj.ttlMs = Math.max(proj.ttlMs, 1150);
+          proj.damage = Math.max(1, Math.round(proj.damage * 1.5));
+          proj.damageCategory = proj.damageCategory ?? inferDamageCategoryFromProjectileStyle(proj.style);
+          proj.statusOnHit = undefined;
+          proj.statusDurationMs = undefined;
           continue;
         }
 
@@ -8691,20 +8772,29 @@ export class GameRoom {
 
     const relicExtraCount = p.relics.includes('twinstring_charm') ? 1 : 0;
     const totalPierce = computePlayerPierceCount(p, weaponMods);
-    const maxSearchDist = getPrimaryAttackRange(p.heroClass) + (weaponMods.rangeBonusPx || 0);
-    const bestTarget =
-      findBestAutoTarget({
-        playerX: p.x,
-        playerY: p.y,
-        maxRange: maxSearchDist,
-        preferredAngle: p.aimAngle,
-        minDot: 0.88,
-        map: this.map,
-        props: this.props,
-        enemies: this.enemies,
-        pvpPlayers: this.getPvpTargetsFor(p),
-        trainingDummies: this.trainingDummies,
-      })?.target ?? null;
+    const pr = this.players.get(p.id);
+    const isAutoMode = Boolean(pr?.input.autoTarget);
+    const isAssistMode = Boolean(pr?.input.manualAim);
+    const useSmartSnap = isAutoMode || isAssistMode;
+    const minDot = isAutoMode ? -1 : isAssistMode ? 0.45 : 0.88;
+    const maxSearchDist = getPrimaryAttackRange(p.heroClass, weaponDef?.id);
+    const targetMatch = findBestAutoTarget({
+      playerX: p.x,
+      playerY: p.y,
+      maxRange: maxSearchDist,
+      preferredAngle: p.aimAngle,
+      minDot,
+      includeCandidateRadius: useSmartSnap,
+      map: this.map,
+      props: this.props,
+      enemies: this.enemies,
+      pvpPlayers: this.getPvpTargetsFor(p),
+      trainingDummies: this.trainingDummies,
+    });
+    const bestTarget = targetMatch?.target ?? null;
+    if (targetMatch && useSmartSnap) {
+      p.aimAngle = targetMatch.angle;
+    }
 
     const shotCount = 1 + relicExtraCount;
     for (let s = 0; s < shotCount; s++) {
@@ -8784,6 +8874,37 @@ export class GameRoom {
     const totalPierce = computePlayerPierceCount(p, weaponMods);
     const projSpeedMult = weaponMods.projectileSpeedMult ?? 1.0;
     const rangeBonusPx = weaponMods.rangeBonusPx || 0;
+    const pr = this.players.get(p.id);
+    const isAutoMode = Boolean(pr?.input.autoTarget);
+    const isAssistMode = Boolean(pr?.input.manualAim);
+    const useSmartSnap = isAutoMode || isAssistMode;
+    const minDot = isAutoMode
+      ? -1
+      : isAssistMode
+        ? 0.45
+        : weaponMods.seekingRadiusPx
+          ? 0.35
+          : 0.88;
+    const maxSearchDist = getPrimaryAttackRange(p.heroClass, weaponDef?.id);
+    const targetMatch = findBestAutoTarget({
+      playerX: p.x,
+      playerY: p.y,
+      maxRange: weaponMods.seekingRadiusPx
+        ? Math.max(maxSearchDist, weaponMods.seekingRadiusPx)
+        : maxSearchDist,
+      preferredAngle: p.aimAngle,
+      minDot,
+      includeCandidateRadius: useSmartSnap,
+      map: this.map,
+      props: this.props,
+      enemies: this.enemies,
+      pvpPlayers: this.getPvpTargetsFor(p),
+      trainingDummies: this.trainingDummies,
+    });
+    const bestTarget = targetMatch?.target ?? null;
+    if (targetMatch && useSmartSnap) {
+      p.aimAngle = targetMatch.angle;
+    }
 
     // Stormbreaker Flail: Downward heavy slam with localized forward AoE
     if (weaponMods.heavySlamAoe) {
@@ -8805,6 +8926,7 @@ export class GameRoom {
         y: slamPos.y,
         radius: slamRadius,
         angle: p.aimAngle,
+        stage: p.attackComboStep ?? 0,
         ttlMs: sbCfg.slamZoneTtlMs,
         maxTtlMs: sbCfg.slamZoneTtlMs,
         ownerId: p.id,
@@ -8921,23 +9043,6 @@ export class GameRoom {
       }
     }
 
-    // Soft homing lock ONLY for targets within a narrow forward aim cone (±28°, wider for Chronostar seeking)
-    const maxSearchDist = getPrimaryAttackRange(p.heroClass) + rangeBonusPx;
-    const bestTarget = findBestAutoTarget({
-      playerX: p.x,
-      playerY: p.y,
-      maxRange: weaponMods.seekingRadiusPx
-        ? Math.max(maxSearchDist, weaponMods.seekingRadiusPx)
-        : maxSearchDist,
-      preferredAngle: p.aimAngle,
-      minDot: weaponMods.seekingRadiusPx ? 0.35 : 0.88,
-      map: this.map,
-      props: this.props,
-      enemies: this.enemies,
-      pvpPlayers: this.getPvpTargetsFor(p),
-      trainingDummies: this.trainingDummies,
-    })?.target ?? null;
-
     const comboStep = p.attackComboStep ?? 0;
     const attackVolleyId = ++this.primaryVolleyCounter;
     const shotCount = 1 + relicExtraCount;
@@ -8956,7 +9061,22 @@ export class GameRoom {
 
       if (p.heroClass === 'vanguard') {
         const isHalberd = weaponDef?.id === 'vanguard_crimson_halberd';
-        const forwardReachOffset = isHalberd ? 30 : 22;
+        const baseReachOffset = isHalberd ? 30 : 22;
+        let forwardReachOffset = baseReachOffset;
+        if (targetMatch && useSmartSnap) {
+          const desiredOffset = Math.max(
+            baseReachOffset,
+            Math.min(isHalberd ? 52 : 44, targetMatch.distance - 16)
+          );
+          if (
+            !this.isWallAtWorld(
+              p.x + Math.cos(ang) * desiredOffset,
+              p.y + Math.sin(ang) * desiredOffset
+            )
+          ) {
+            forwardReachOffset = desiredOffset;
+          }
+        }
         const swingSpeed = isHalberd ? 145 : 60;
         const swingTtl = isHalberd ? 155 : 140;
         const spawned = this.spawnProjectile({
@@ -12035,6 +12155,10 @@ export class GameRoom {
       if (pr.chronoSuspendedMs) projected.chronoSuspendedMs = pr.chronoSuspendedMs;
       if (pr.spellId) projected.spellId = pr.spellId;
       if (pr.weaponId) projected.weaponId = pr.weaponId;
+      if (pr.weaponId === 'ranger_eclipse_longbow') {
+        if (pr.originX !== undefined) projected.originX = r1(pr.originX);
+        if (pr.originY !== undefined) projected.originY = r1(pr.originY);
+      }
       return projected;
     });
 

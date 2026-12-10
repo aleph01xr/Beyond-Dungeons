@@ -1,5 +1,6 @@
 import type { BiomeId, EnemyKind, HeroClassId, ProjectileState } from '../shared/types.ts';
 import {
+  drawEclipseArrowBeamTrailPixel,
   drawPixelArc,
   drawPixelEllipseRing,
   drawPixelPolyline,
@@ -1930,15 +1931,15 @@ export class ParticleManager {
         curveDrift = (Math.random() - 0.5) * 20;
         maxAgeMs = 230 + Math.random() * 110;
       } else if (proj.weaponId === 'ranger_eclipse_longbow') {
-        color = Math.random() > 0.35 ? '#A855F7' : '#FBBF24';
-        secondaryColor = '#FEF08A';
-        colorEnd = '#3B0764';
-        shape = Math.random() > 0.45 ? 'shard' : 'diamond';
-        size = 2.2;
+        color = Math.random() > 0.35 ? '#C084FC' : '#FDE047';
+        secondaryColor = '#FFFFFF';
+        colorEnd = '#4C1D95';
+        shape = Math.random() > 0.4 ? 'streak' : 'crystal';
+        size = 2.35;
         stretchWithVelocity = true;
-        stretchFactor = 0.009;
-        wander = 5;
-        maxAgeMs = 260 + Math.random() * 120;
+        stretchFactor = 0.012;
+        wander = 4;
+        maxAgeMs = 280 + Math.random() * 120;
       } else if (proj.weaponId === 'ranger_ashwood_recurve') {
         // Ashwood Recurve emerald wind wake
         color = '#34D399';
@@ -2058,6 +2059,18 @@ export class ParticleManager {
       maxAgeMs = 260 + Math.random() * 110;
     }
 
+    if (proj.reflectedByAegis) {
+      color = Math.random() > 0.35 ? '#38BDF8' : '#FDE047';
+      secondaryColor = '#FFFFFF';
+      colorEnd = '#1D4ED8';
+      shape = Math.random() > 0.4 ? 'streak' : 'diamond';
+      size = Math.max(size, 2.6);
+      stretchWithVelocity = true;
+      stretchFactor = 0.01;
+      wander = undefined;
+      maxAgeMs = 260 + Math.random() * 90;
+    }
+
     this.acquireParticle({
       x: proj.x + (Math.random() - 0.5) * 4,
       y: proj.y + (Math.random() - 0.5) * 4,
@@ -2090,6 +2103,43 @@ export class ParticleManager {
       glow: true,
       priority: 'normal',
     });
+
+    if (proj.style === 'arrow' && proj.weaponId === 'ranger_eclipse_longbow' && !proj.slowOnHit) {
+      const cosA = Math.cos(proj.angle);
+      const sinA = Math.sin(proj.angle);
+      const perpX = -sinA;
+      const perpY = cosA;
+      for (let k = 0; k < 2; k++) {
+        const backDist = 10 + Math.random() * 44;
+        const lateral = (Math.random() - 0.5) * 7;
+        const isGold = k === 0 || Math.random() > 0.5;
+        this.acquireParticle({
+          x: proj.x - cosA * backDist + perpX * lateral,
+          y: proj.y - sinA * backDist + perpY * lateral,
+          vx: -cosA * (24 + Math.random() * 34) + perpX * (Math.random() - 0.5) * 18,
+          vy: -sinA * (24 + Math.random() * 34) + perpY * (Math.random() - 0.5) * 18,
+          color: isGold ? '#FDE047' : '#C084FC',
+          secondaryColor: '#FFFFFF',
+          colorEnd: '#4C1D95',
+          size: isGold ? 2.4 : 2.1,
+          bornAt: now,
+          maxAgeMs: 220 + Math.random() * 100,
+          shape: isGold ? 'streak' : Math.random() > 0.45 ? 'crystal' : 'diamond',
+          friction: 0.91,
+          rotation: proj.angle,
+          stretchWithVelocity: true,
+          stretchFactor: 0.011,
+          trailLength: 6,
+          trailWidth: 1.5,
+          fadeInRatio: 0.08,
+          alphaCurve: 'easeOut',
+          scaleCurve: 'easeOut',
+          blendMode: 'lighter',
+          glow: true,
+          priority: 'high',
+        });
+      }
+    }
   }
 
   /**
@@ -2554,46 +2604,80 @@ export class ParticleManager {
     }
 
     if (weaponId === 'vanguard_stormbreaker_flail' || damageCategory === 'lightning') {
-      if (isCrit || isFinisher) {
+      const isFlailBeat1 = weaponId === 'vanguard_stormbreaker_flail' && comboStep === 1;
+      const isFlailBeat2 = weaponId === 'vanguard_stormbreaker_flail' && isFinisher;
+      if (isCrit || isFlailBeat2) {
         this.acquireParticle({
           x,
           y,
           vx: 0,
           vy: 0,
-          color: '#38BDF8',
+          color: isFlailBeat2 ? '#FFFFFF' : '#38BDF8',
           secondaryColor: '#FEF08A',
-          size: isCrit ? 5.2 : 4.2,
+          size: isCrit || isFlailBeat2 ? 5.6 : 4.2,
           bornAt: now,
-          maxAgeMs: 175,
+          maxAgeMs: 195,
           rotation: angle,
-          angularVelocity: 8,
+          angularVelocity: isFlailBeat2 ? 12 : 8,
           shape: 'starburst',
           blendMode: 'lighter',
           glow: true,
           priority,
         });
       }
+      if (isFlailBeat2) {
+        this.acquireParticle({
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          color: '#7DD3FC',
+          size: 4,
+          ringRadius: 5,
+          ringMaxRadius: isCrit ? 44 : 34,
+          ringLineWidth: 2.6,
+          bornAt: now,
+          maxAgeMs: 220,
+          shape: 'ring',
+          glow: true,
+          priority: 'critical',
+        });
+      }
       for (let i = 0; i < baseCount; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = 95 + Math.random() * 145;
+        const a = isFlailBeat1
+          ? angle + (Math.random() - 0.5) * 2.2
+          : isFlailBeat2
+            ? (i * Math.PI * 2) / Math.max(1, baseCount)
+            : angle + (Math.random() - 0.5) * 1.4;
+        const sp = (isFlailBeat2 ? 125 : 95) + Math.random() * 140;
         this.acquireParticle({
           x,
           y,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp,
-          color: i % 2 === 0 ? '#38BDF8' : '#FDE047',
+          color: isFlailBeat1 ? (i % 2 === 0 ? '#FDE047' : '#60A5FA') : i % 2 === 0 ? '#38BDF8' : '#FDE047',
           secondaryColor: '#FFFFFF',
-          colorMid: '#60A5FA',
+          colorMid: isFlailBeat1 ? '#818CF8' : '#60A5FA',
           colorEnd: '#1E3A8A',
-          size: isCrit ? 2.9 : 2.2,
+          size: isCrit || isFlailBeat2 ? 2.9 : 2.2,
           bornAt: now,
           maxAgeMs: 200 + Math.random() * 110,
           drag: 0.12,
           rotation: a,
-          trailLength: 4,
-          trailWidth: 1.4,
+          trailLength: isFlailBeat2 ? 5 : 4,
+          trailWidth: 1.5,
           blendMode: 'lighter',
-          shape: i % 3 === 0 ? 'lightning_fork' : i % 3 === 1 ? 'bolt' : 'spark',
+          shape: isFlailBeat1
+            ? i % 2 === 0
+              ? 'bolt'
+              : 'crescent'
+            : isFlailBeat2
+              ? i % 2 === 0
+                ? 'lightning_fork'
+                : 'starburst'
+              : i % 3 === 0
+                ? 'lightning_fork'
+                : 'spark',
           glow: true,
           priority,
         });
@@ -2844,6 +2928,32 @@ export class ParticleManager {
           priority,
         });
       }
+      if (isEclipse) {
+        for (let p = 0; p < 4; p++) {
+          const pa = angle + (Math.random() - 0.5) * 0.42;
+          const pSpd = 120 + Math.random() * 110;
+          this.acquireParticle({
+            x,
+            y,
+            vx: Math.cos(pa) * pSpd,
+            vy: Math.sin(pa) * pSpd,
+            color: p % 2 === 0 ? '#FDE047' : '#C084FC',
+            secondaryColor: '#FFFFFF',
+            size: 2.5,
+            bornAt: now,
+            maxAgeMs: 210 + Math.random() * 80,
+            rotation: pa,
+            stretchWithVelocity: true,
+            stretchFactor: 0.011,
+            trailLength: 5,
+            trailWidth: 1.5,
+            blendMode: 'lighter',
+            shape: 'streak',
+            glow: true,
+            priority: 'high',
+          });
+        }
+      }
       return;
     }
 
@@ -2928,14 +3038,27 @@ export class ParticleManager {
       const isFlail = weaponId === 'vanguard_stormbreaker_flail';
       const isSunforged = weaponId === 'vanguard_sunforged_claymore';
 
-      // Crisp leading crescent shockwave particle right along the weapon swing arc
+      const isFlailRev = isFlail && comboStep === 1;
+      const isFlailSlam = isFlail && isFinisher;
+
+      // Crisp leading crescent / maelstrom particle right along the weapon swing arc
       this.acquireParticle({
         x: x + Math.cos(aimAngle) * 18,
         y: y + Math.sin(aimAngle) * 18,
         vx: Math.cos(aimAngle) * 32,
         vy: Math.sin(aimAngle) * 32,
-        color: isHalberd ? '#FCA5A5' : isFlail ? '#7DD3FC' : isSunforged ? '#FDE047' : '#FFFFFF',
-        secondaryColor: isHalberd ? '#EF4444' : isFlail ? '#FDE047' : '#F59E0B',
+        color: isHalberd
+          ? '#FCA5A5'
+          : isFlailSlam
+            ? '#FFFFFF'
+            : isFlailRev
+              ? '#FDE047'
+              : isFlail
+                ? '#7DD3FC'
+                : isSunforged
+                  ? '#FDE047'
+                  : '#FFFFFF',
+        secondaryColor: isHalberd ? '#EF4444' : isFlailRev ? '#60A5FA' : isFlail ? '#FDE047' : '#F59E0B',
         size: isFinisher ? 5.8 : 4.5,
         bornAt: now,
         maxAgeMs: isFinisher ? 265 : 220,
@@ -2945,7 +3068,7 @@ export class ParticleManager {
         fadeInRatio: 0.12,
         alphaCurve: 'easeOut',
         scaleCurve: 'easeOut',
-        shape: 'crescent',
+        shape: isFlailSlam ? 'starburst' : 'crescent',
         blendMode: 'lighter',
         glow: true,
         priority: isFinisher ? 'critical' : 'high',
@@ -2961,9 +3084,23 @@ export class ParticleManager {
           y: y + Math.sin(a) * dist,
           vx: Math.cos(a + stepDir * 0.68) * spd,
           vy: Math.sin(a + stepDir * 0.68) * spd,
-          color: isHalberd ? '#EF4444' : isFlail ? '#38BDF8' : isSunforged ? '#F59E0B' : '#E2E8F0',
-          secondaryColor: isHalberd ? '#FCA5A5' : isFlail ? '#FEF08A' : '#FFFFFF',
-          colorEnd: isHalberd ? '#7F1D1D' : isFlail ? '#1D4ED8' : '#64748B',
+          color: isHalberd
+            ? '#EF4444'
+            : isFlailSlam
+              ? i % 2 === 0
+                ? '#FFFFFF'
+                : '#FDE047'
+              : isFlailRev
+                ? i % 2 === 0
+                  ? '#FDE047'
+                  : '#60A5FA'
+                : isFlail
+                  ? '#38BDF8'
+                  : isSunforged
+                    ? '#F59E0B'
+                    : '#E2E8F0',
+          secondaryColor: isHalberd ? '#FCA5A5' : isFlailRev ? '#E0F2FE' : isFlail ? '#FEF08A' : '#FFFFFF',
+          colorEnd: isHalberd ? '#7F1D1D' : isFlailRev ? '#312E81' : isFlail ? '#1D4ED8' : '#64748B',
           size: isFinisher ? 3.2 : 2.5,
           bornAt: now,
           maxAgeMs: isFinisher ? 320 : 260,
@@ -2976,19 +3113,29 @@ export class ParticleManager {
           alphaCurve: 'easeOut',
           scaleCurve: 'easeOut',
           blendMode: 'lighter',
-          shape: isFlail
-            ? i % 2 === 0
-              ? 'lightning_fork'
-              : 'spark'
-            : isHalberd
+          shape: isFlailSlam
+            ? i % 3 === 0
+              ? 'starburst'
+              : i % 3 === 1
+                ? 'lightning_fork'
+                : 'ember'
+            : isFlailRev
               ? i % 2 === 0
-                ? 'arc_slash'
-                : 'splatter'
-              : i % 3 === 0
-                ? 'arc_slash'
-                : isSunforged
-                  ? 'ember'
-                  : 'streak',
+                ? 'bolt'
+                : 'crescent'
+              : isFlail
+                ? i % 2 === 0
+                  ? 'lightning_fork'
+                  : 'streak'
+                : isHalberd
+                  ? i % 2 === 0
+                    ? 'arc_slash'
+                    : 'splatter'
+                  : i % 3 === 0
+                    ? 'arc_slash'
+                    : isSunforged
+                      ? 'ember'
+                      : 'streak',
           glow: true,
           priority: isFinisher ? 'high' : 'normal',
         });
@@ -3052,6 +3199,39 @@ export class ParticleManager {
           glow: true,
           priority: 'normal',
         });
+      }
+      if (isEclipse) {
+        // Forward cosmic beam discharge streaks upon bowstring release
+        for (let b = 0; b < 6; b++) {
+          const ba = aimAngle + (Math.random() - 0.5) * 0.1;
+          const bSpd = 260 + b * 28 + Math.random() * 45;
+          const offsetAlong = b * 7;
+          this.acquireParticle({
+            x: muzzleX + Math.cos(aimAngle) * offsetAlong,
+            y: muzzleY + Math.sin(aimAngle) * offsetAlong,
+            vx: Math.cos(ba) * bSpd,
+            vy: Math.sin(ba) * bSpd,
+            color: b % 2 === 0 ? '#FDE047' : '#C084FC',
+            secondaryColor: '#FFFFFF',
+            colorEnd: '#581C87',
+            size: b === 0 ? 2.8 : 2.2,
+            bornAt: now,
+            maxAgeMs: 210 + Math.random() * 80,
+            friction: 0.9,
+            rotation: ba,
+            stretchWithVelocity: true,
+            stretchFactor: 0.011,
+            trailLength: 6,
+            trailWidth: 1.6,
+            fadeInRatio: 0.06,
+            alphaCurve: 'easeOut',
+            scaleCurve: 'easeOut',
+            blendMode: 'lighter',
+            shape: b % 3 === 0 ? 'diamond' : 'streak',
+            glow: true,
+            priority: 'high',
+          });
+        }
       }
       // Tactical backstep recoil dust & wind slipstream at feet
       const backAngle = aimAngle + Math.PI;
@@ -4853,13 +5033,13 @@ export class ParticleManager {
   }
 
   /**
-   * VANGUARD (Ultimate: Aegis Sanctuary): Earth-slamming dome activation with
-   * concentric golden/steel rings and orbiting hexagonal bastion plates.
+   * VANGUARD (Ultimate: Aegis Ward): Fortified dome deployment with
+   * sapphire-gold barrier ripples and interlocking bastion shield plates.
    */
   public spawnVanguardAegisCast(
     x: number,
     y: number,
-    radius: number = 105,
+    radius: number = 70,
     now: number = performance.now()
   ): void {
     this.acquireParticle({
@@ -4867,9 +5047,9 @@ export class ParticleManager {
       y,
       vx: 0,
       vy: 0,
-      color: '#F59E0B',
+      color: '#60A5FA',
       size: 4,
-      ringRadius: 10,
+      ringRadius: 12,
       ringMaxRadius: radius,
       ringLineWidth: 2.8,
       bornAt: now,
@@ -4885,13 +5065,13 @@ export class ParticleManager {
       y,
       vx: 0,
       vy: 0,
-      color: '#93C5FD',
+      color: '#FACC15',
       size: 4,
-      ringRadius: 6,
-      ringMaxRadius: radius * 0.65,
+      ringRadius: 8,
+      ringMaxRadius: radius * 0.78,
       ringLineWidth: 2,
       bornAt: now,
-      maxAgeMs: 300,
+      maxAgeMs: 310,
       shape: 'ring',
       glow: true,
       alphaStart: 0.9,
@@ -4906,18 +5086,18 @@ export class ParticleManager {
         y: y + Math.sin(a) * (radius * 0.9),
         vx: 0,
         vy: 0,
-        color: i % 2 === 0 ? '#60A5FA' : '#FBBF24',
+        color: i % 2 === 0 ? '#38BDF8' : '#FACC15',
         secondaryColor: '#FFFFFF',
         size: 3.2,
         bornAt: now,
-        maxAgeMs: 550,
+        maxAgeMs: 520,
         orbitCenterX: x,
         orbitCenterY: y,
         orbitRadius: radius * 0.95,
-        orbitSpeed: 2.4,
+        orbitSpeed: 2.2,
         orbitAngle: a,
         rotation: a,
-        angularVelocity: 5,
+        angularVelocity: 4.5,
         shape: 'hexagon',
         glow: true,
         priority: 'high',
@@ -5018,21 +5198,119 @@ export class ParticleManager {
         y: y + Math.sin(a) * radius,
         vx: 0,
         vy: 0,
-        color: Math.random() > 0.5 ? '#F59E0B' : '#60A5FA',
+        color: Math.random() > 0.5 ? '#FACC15' : '#60A5FA',
         secondaryColor: '#FFFFFF',
-        size: 2.4 + Math.random() * 1.2,
+        size: 2.4 + Math.random() * 1.1,
         bornAt: now,
         maxAgeMs: 420 + Math.random() * 180,
         orbitCenterX: x,
         orbitCenterY: y,
         orbitRadius: radius,
-        orbitSpeed: 2.6 * (Math.random() > 0.5 ? 1 : -1),
+        orbitSpeed: 2.4 * (Math.random() > 0.5 ? 1 : -1),
         orbitAngle: a,
         rotation: a,
         angularVelocity: 4,
         shape: Math.random() > 0.35 ? 'hexagon' : 'ring',
         glow: false,
         priority: 'low',
+      });
+    }
+  }
+
+  /**
+   * VANGUARD (Aegis Ward): Outward ricochet sparks and barrier ripple when an enemy
+   * projectile strikes and deflects off the dome rim.
+   */
+  public spawnVanguardAegisDeflect(
+    x: number,
+    y: number,
+    domeX: number,
+    domeY: number,
+    now: number = performance.now()
+  ): void {
+    const normAng = Math.atan2(y - domeY, x - domeX);
+
+    // Luminous cyan-white barrier impact ripple + warm golden ward halo on the dome shell
+    this.acquireParticle({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      color: '#E0F2FE',
+      size: 3.4,
+      ringRadius: 5,
+      ringMaxRadius: 30,
+      ringLineWidth: 2.8,
+      bornAt: now,
+      maxAgeMs: 260,
+      shape: 'ring',
+      glow: true,
+      alphaStart: 0.98,
+      alphaEnd: 0,
+      priority: 'high',
+    });
+    this.acquireParticle({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      color: '#FDE047',
+      size: 2.6,
+      ringRadius: 4,
+      ringMaxRadius: 22,
+      ringLineWidth: 2,
+      bornAt: now,
+      maxAgeMs: 220,
+      shape: 'ring',
+      glow: true,
+      alphaStart: 0.9,
+      alphaEnd: 0,
+      priority: 'high',
+    });
+
+    // Sleek outward-bouncing deflection sparks along the shield surface normal
+    for (let i = 0; i < 6; i++) {
+      const spread = (i - 2.5) * 0.28 + (Math.random() - 0.5) * 0.14;
+      const bounceAng = normAng + spread;
+      const speed = 135 + Math.random() * 105;
+      this.acquireParticle({
+        x,
+        y,
+        vx: Math.cos(bounceAng) * speed,
+        vy: Math.sin(bounceAng) * speed,
+        color: i % 3 === 0 ? '#FFFFFF' : i % 2 === 0 ? '#7DD3FC' : '#FDE047',
+        secondaryColor: '#FFFFFF',
+        size: i % 2 === 0 ? 2.5 : 2.0,
+        bornAt: now,
+        maxAgeMs: 185 + Math.random() * 80,
+        friction: 0.9,
+        rotation: bounceAng,
+        stretchWithVelocity: true,
+        shape: 'streak',
+        glow: true,
+        priority: 'high',
+      });
+    }
+
+    // Two tangential barrier energy wisps peeling sideways around the shield dome curve
+    for (const side of [-1, 1]) {
+      const tanAng = normAng + side * (Math.PI * 0.5);
+      const speed = 78 + Math.random() * 28;
+      this.acquireParticle({
+        x,
+        y,
+        vx: Math.cos(tanAng) * speed,
+        vy: Math.sin(tanAng) * speed,
+        color: '#60A5FA',
+        secondaryColor: '#E0F2FE',
+        size: 2.2,
+        bornAt: now,
+        maxAgeMs: 170,
+        friction: 0.92,
+        rotation: tanAng,
+        shape: 'spark',
+        glow: true,
+        priority: 'normal',
       });
     }
   }
@@ -5391,6 +5669,136 @@ export class ParticleManager {
   }
 
   /**
+   * VANGUARD (Stormbreaker Flail — 3-beat basic attack variety):
+   * Beat 0: Forehand cyan lightning whip-cleave sparks
+   * Beat 1: Backhand supercharged gold-indigo voltage surge
+   * Beat 2: Cataclysmic overhead thunder-bolt crater slam + rock/ember debris
+   */
+  public spawnVanguardStormbreakerSlamBurst(
+    x: number,
+    y: number,
+    angle: number = 0,
+    radius: number = 62,
+    comboStep: number = 0,
+    now: number = performance.now()
+  ): void {
+    const beat = ((comboStep % 3) + 3) % 3;
+    if (beat === 0) {
+      for (let i = 0; i < 8; i++) {
+        const a = angle - 1.15 + (i / 7) * 2.3;
+        const spd = 95 + Math.random() * 85;
+        this.acquireParticle({
+          x: x + Math.cos(a) * (radius * 0.35),
+          y: y + Math.sin(a) * (radius * 0.35),
+          vx: Math.cos(a + 0.45) * spd,
+          vy: Math.sin(a + 0.45) * spd,
+          color: i % 2 === 0 ? '#38BDF8' : '#E0F2FE',
+          secondaryColor: '#FFFFFF',
+          size: 2.3,
+          bornAt: now,
+          maxAgeMs: 220,
+          rotation: a + 0.45,
+          trailLength: 4,
+          trailWidth: 1.4,
+          blendMode: 'lighter',
+          shape: i % 2 === 0 ? 'lightning_fork' : 'streak',
+          glow: true,
+          priority: 'high',
+        });
+      }
+      return;
+    }
+    if (beat === 1) {
+      for (let i = 0; i < 10; i++) {
+        const a = angle + 1.2 - (i / 9) * 2.4;
+        const spd = 105 + Math.random() * 90;
+        this.acquireParticle({
+          x: x + Math.cos(a) * (radius * 0.42),
+          y: y + Math.sin(a) * (radius * 0.42),
+          vx: Math.cos(a - 0.5) * spd,
+          vy: Math.sin(a - 0.5) * spd,
+          color: i % 2 === 0 ? '#FDE047' : '#60A5FA',
+          secondaryColor: '#FFFFFF',
+          colorEnd: '#312E81',
+          size: 2.5,
+          bornAt: now,
+          maxAgeMs: 245,
+          curveDrift: -60,
+          rotation: a - 0.5,
+          trailLength: 5,
+          trailWidth: 1.5,
+          blendMode: 'lighter',
+          shape: i % 2 === 0 ? 'bolt' : 'crescent',
+          glow: true,
+          priority: 'high',
+        });
+      }
+      return;
+    }
+
+    // Beat 2: Overhead Sky-Bolt & Crater Smash
+    this.acquireParticle({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      color: '#FEF08A',
+      size: 4.5,
+      ringRadius: 8,
+      ringMaxRadius: radius,
+      ringLineWidth: 3,
+      bornAt: now,
+      maxAgeMs: 280,
+      shape: 'ring',
+      glow: true,
+      priority: 'critical',
+    });
+    for (let i = 0; i < 6; i++) {
+      this.acquireParticle({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y - 130 + i * 22,
+        vx: (Math.random() - 0.5) * 20,
+        vy: 230 + Math.random() * 40,
+        color: i % 2 === 0 ? '#FFFFFF' : '#7DD3FC',
+        secondaryColor: '#FDE047',
+        size: 2.6,
+        bornAt: now,
+        maxAgeMs: 175,
+        rotation: Math.PI / 2,
+        stretchWithVelocity: true,
+        stretchFactor: 0.012,
+        blendMode: 'lighter',
+        shape: 'streak',
+        glow: true,
+        priority: 'critical',
+      });
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI * 2) / 12;
+      const spd = 115 + Math.random() * 110;
+      const isDebris = i % 3 === 2;
+      this.acquireParticle({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - (isDebris ? 36 : 0),
+        color: isDebris ? '#94A3B8' : i % 2 === 0 ? '#FDE047' : '#38BDF8',
+        secondaryColor: '#FFFFFF',
+        size: isDebris ? 2.5 : 2.8,
+        bornAt: now,
+        maxAgeMs: isDebris ? 310 : 240,
+        gravity: isDebris ? 210 : 0,
+        bounceY: isDebris ? y + 10 : undefined,
+        rotation: a,
+        blendMode: isDebris ? undefined : 'lighter',
+        shape: isDebris ? 'shard' : i % 2 === 0 ? 'lightning_fork' : 'starburst',
+        glow: !isDebris,
+        priority: 'critical',
+      });
+    }
+  }
+
+  /**
    * RANGER (Eclipse Siege Longbow — Black Sun zone activation & continuous motes).
    */
   public spawnRangerBlackSunCast(
@@ -5443,29 +5851,73 @@ export class ParticleManager {
     x: number,
     y: number,
     radius: number = 115,
-    now: number = performance.now()
+    now: number = performance.now(),
+    progress: number = 0
   ): void {
-    if (Math.random() < 0.55) {
+    if (Math.random() < 0.65) {
       const a = Math.random() * Math.PI * 2;
-      const dist = radius * (0.4 + Math.random() * 0.55);
+      const dist = radius * (0.35 + Math.random() * 0.6);
       this.acquireParticle({
         x: x + Math.cos(a) * dist,
         y: y + Math.sin(a) * dist,
-        vx: -Math.cos(a) * 35,
-        vy: -Math.sin(a) * 35,
-        color: Math.random() > 0.4 ? '#C084FC' : '#FBBF24',
-        secondaryColor: '#FEF08A',
+        vx: -Math.cos(a) * 40,
+        vy: -Math.sin(a) * 40,
+        color: Math.random() > 0.35 ? '#C084FC' : '#FDE047',
+        secondaryColor: '#FFFFFF',
         colorEnd: '#09090B',
-        size: 2.2,
+        size: 2.3,
         bornAt: now,
         maxAgeMs: 420,
         attractX: x,
         attractY: y,
-        attractStrength: 210,
-        attractSpiralBias: 0.5,
-        shape: Math.random() > 0.5 ? 'rune' : 'crescent',
+        attractStrength: 230,
+        attractSpiralBias: 0.52,
+        shape: Math.random() > 0.45 ? 'rune' : 'crescent',
         glow: true,
         priority: 'normal',
+      });
+    }
+    if (Math.random() < 0.45) {
+      const ca = Math.random() * Math.PI * 2;
+      const cd = 18 + Math.random() * 10;
+      this.acquireParticle({
+        x: x + Math.cos(ca) * cd,
+        y: y + Math.sin(ca) * cd,
+        vx: -Math.sin(ca) * 32,
+        vy: Math.cos(ca) * 32 - 8,
+        color: Math.random() > 0.4 ? '#FDE047' : '#F97316',
+        secondaryColor: '#FFFFFF',
+        size: 2.0,
+        bornAt: now,
+        maxAgeMs: 260,
+        blendMode: 'lighter',
+        shape: 'spark',
+        glow: true,
+        priority: 'normal',
+      });
+    }
+    if (progress >= 0.42 && Math.random() < 0.85) {
+      const isPlunging = progress >= 0.62;
+      const arrowY = isPlunging
+        ? y - 176 * (1 - Math.pow((progress - 0.62) / 0.38, 1.55)) - 6
+        : y - 178;
+      this.acquireParticle({
+        x: x + (Math.random() - 0.5) * (isPlunging ? 22 : 28),
+        y: arrowY - 12 + (Math.random() - 0.5) * 26,
+        vx: (Math.random() - 0.5) * (isPlunging ? 46 : 24),
+        vy: isPlunging ? -75 - Math.random() * 55 : -18 - Math.random() * 20,
+        color: Math.random() > 0.42 ? '#FDE047' : '#C084FC',
+        secondaryColor: '#FFFFFF',
+        colorEnd: '#581C87',
+        size: isPlunging ? 2.4 : 2.0,
+        bornAt: now,
+        maxAgeMs: isPlunging ? 260 : 300,
+        blendMode: 'lighter',
+        trailLength: isPlunging ? 4 : 0,
+        trailWidth: 1.4,
+        shape: Math.random() > 0.4 ? 'spark' : 'star',
+        glow: true,
+        priority: 'high',
       });
     }
   }
@@ -5490,7 +5942,7 @@ export class ParticleManager {
       ringMaxRadius: radius,
       ringLineWidth: 3.4,
       bornAt: now,
-      maxAgeMs: 340,
+      maxAgeMs: 380,
       shape: 'ring',
       glow: true,
       priority: 'critical',
@@ -5503,48 +5955,69 @@ export class ParticleManager {
       color: '#C084FC',
       size: 5,
       ringRadius: 4,
-      ringMaxRadius: radius * 0.72,
-      ringLineWidth: 2.4,
+      ringMaxRadius: radius * 0.78,
+      ringLineWidth: 2.6,
       bornAt: now,
-      maxAgeMs: 280,
+      maxAgeMs: 320,
       shape: 'ring',
       glow: true,
       priority: 'critical',
     });
-    // Descending skyward arrow trail motes
-    for (let i = 0; i < 6; i++) {
+    this.acquireParticle({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      color: '#FFFFFF',
+      size: 4,
+      ringRadius: 2,
+      ringMaxRadius: radius * 0.45,
+      ringLineWidth: 2.0,
+      bornAt: now,
+      maxAgeMs: 220,
+      shape: 'ring',
+      glow: true,
+      priority: 'critical',
+    });
+    // Descending skyward celestial arrow beam ribbons
+    for (let i = 0; i < 10; i++) {
       this.acquireParticle({
-        x: x + (Math.random() - 0.5) * 14,
-        y: y - 160 + i * 26,
-        vx: 0,
-        vy: 140,
-        color: i % 2 === 0 ? '#FEF08A' : '#E879F9',
-        size: 3.0,
+        x: x + (Math.random() - 0.5) * 20,
+        y: y - 200 + i * 20,
+        vx: (Math.random() - 0.5) * 14,
+        vy: 195 + Math.random() * 65,
+        color: i % 3 === 0 ? '#FFFFFF' : i % 2 === 0 ? '#FDE047' : '#C084FC',
+        secondaryColor: '#FFFFFF',
+        size: 3.1,
         bornAt: now,
-        maxAgeMs: 240,
+        maxAgeMs: 280,
         stretchWithVelocity: true,
-        stretchFactor: 0.01,
+        stretchFactor: 0.011,
+        trailLength: 5,
         shape: 'streak',
+        blendMode: 'lighter',
         glow: true,
         priority: 'high',
       });
     }
-    for (let i = 0; i < 14; i++) {
-      const a = (i * Math.PI * 2) / 14;
-      const sp = 140 + Math.random() * 120;
+    for (let i = 0; i < 18; i++) {
+      const a = (i * Math.PI * 2) / 18;
+      const sp = 140 + Math.random() * 140;
       this.acquireParticle({
         x,
         y,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
-        color: i % 2 === 0 ? '#FBBF24' : '#A855F7',
+        color: i % 2 === 0 ? '#FDE047' : '#A855F7',
         secondaryColor: '#FFFFFF',
         colorEnd: '#3B0764',
         size: 3.0,
         bornAt: now,
-        maxAgeMs: 360,
+        maxAgeMs: 420,
         friction: 0.89,
         rotation: a,
+        trailLength: 4,
+        blendMode: 'lighter',
         shape: i % 3 === 0 ? 'starburst' : i % 3 === 1 ? 'shard' : 'diamond',
         glow: true,
         priority: 'high',
@@ -6834,6 +7307,99 @@ export class ParticleManager {
         stretchWithVelocity: true,
         stretchFactor: 0.008,
         shape: 'streak',
+        glow: true,
+        priority: 'high',
+      });
+    }
+  }
+
+  /**
+   * RANGER (Eclipse Siege Longbow): Continuous inbound charge-gathering & orbiting cosmic motes
+   * surrounding the hero and spiraling into the drawn bow muzzle (zero forward beam particles while holding).
+   */
+  public spawnEclipseChargeParticles(
+    playerX: number,
+    playerY: number,
+    muzzleX: number,
+    muzzleY: number,
+    chargeRatio: number,
+    now: number = performance.now()
+  ): void {
+    const ch = Math.max(0.02, Math.min(1, chargeRatio));
+    const fullDraw = ch >= 0.82;
+
+    // 1. Swirling cosmic violet & solar-gold charge motes surrounding the hero and converging onto the drawn bow
+    const gatherChance = 0.65 + ch * 0.35;
+    if (Math.random() < gatherChance) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = 16 + (1 - ch * 0.4) * 16 + Math.random() * 8;
+      const isGold = fullDraw ? Math.random() > 0.35 : Math.random() > 0.72;
+      this.acquireParticle({
+        x: playerX + Math.cos(a) * dist,
+        y: playerY + Math.sin(a) * dist,
+        vx: 0,
+        vy: 0,
+        color: isGold ? '#FDE047' : '#C084FC',
+        secondaryColor: '#FFFFFF',
+        colorEnd: '#581C87',
+        size: fullDraw ? 2.4 : 1.9 + ch * 0.45,
+        bornAt: now,
+        maxAgeMs: 220 + Math.random() * 90,
+        attractX: muzzleX,
+        attractY: muzzleY,
+        attractStrength: 130 + ch * 115,
+        attractSpiralBias: 0.48,
+        trailLength: 4,
+        trailWidth: 1.2,
+        blendMode: 'lighter',
+        shape: isGold ? 'diamond' : Math.random() > 0.4 ? 'crystal' : 'spark',
+        glow: true,
+        priority: 'normal',
+      });
+    }
+
+    // 2. Ambient orbiting aura sparks circling the player silhouette while charging
+    if (Math.random() < 0.45 + ch * 0.4) {
+      const orbAngle = Math.random() * Math.PI * 2;
+      const orbDist = 14 + Math.random() * 14;
+      const isGold = fullDraw && Math.random() > 0.45;
+      this.acquireParticle({
+        x: playerX + Math.cos(orbAngle) * orbDist,
+        y: playerY + Math.sin(orbAngle) * orbDist,
+        vx: -Math.sin(orbAngle) * (24 + ch * 26),
+        vy: Math.cos(orbAngle) * (24 + ch * 26) - 6,
+        color: isGold ? '#FDE047' : '#A855F7',
+        secondaryColor: '#FFFFFF',
+        colorEnd: '#3B0764',
+        size: 1.8 + ch * 0.5,
+        bornAt: now,
+        maxAgeMs: 200 + Math.random() * 90,
+        friction: 0.94,
+        blendMode: 'lighter',
+        shape: Math.random() > 0.5 ? 'crystal' : 'spark',
+        glow: true,
+        priority: 'normal',
+      });
+    }
+
+    // 3. Full-draw corona starburst around bow muzzle (localized around hero)
+    if (fullDraw && Math.random() < 0.55) {
+      const burstAngle = Math.random() * Math.PI * 2;
+      const sp = 24 + Math.random() * 34;
+      this.acquireParticle({
+        x: muzzleX,
+        y: muzzleY,
+        vx: Math.cos(burstAngle) * sp,
+        vy: Math.sin(burstAngle) * sp,
+        color: Math.random() > 0.4 ? '#FDE047' : '#C084FC',
+        secondaryColor: '#FFFFFF',
+        size: 2.3,
+        bornAt: now,
+        maxAgeMs: 160 + Math.random() * 80,
+        friction: 0.89,
+        rotation: burstAngle,
+        blendMode: 'lighter',
+        shape: Math.random() > 0.4 ? 'starburst' : 'diamond',
         glow: true,
         priority: 'high',
       });
@@ -10597,7 +11163,7 @@ export function drawEnhancedProjectile(
 
     const isCrit = Boolean(proj.crit);
     const wId = proj.weaponId;
-    const isEnemySlash = proj.ownerType === 'enemy';
+    const isEnemySlash = proj.ownerType === 'enemy' || Boolean(proj.reflectedByAegis);
     const isHalberd = !isEnemySlash && wId === 'vanguard_crimson_halberd';
     const isFlail = !isEnemySlash && wId === 'vanguard_stormbreaker_flail';
     const isSunforged = !isEnemySlash && wId === 'vanguard_sunforged_claymore';
@@ -10631,6 +11197,12 @@ export function drawEnhancedProjectile(
       drawPixelArc(ctx, 0, 0, rOuter + 4, ang - span * 0.85, ang + span * 0.85, 2, 2, 2, 2, phaseStep);
       fillLocalPixel(rOuter, -7, 2);
       fillLocalPixel(rOuter + 2, 5, 2);
+      if (proj.reflectedByAegis) {
+        ctx.fillStyle = '#38BDF8';
+        drawPixelArc(ctx, 0, 0, rOuter + 6, ang - span * 0.9, ang + span * 0.9, 2, 2);
+        ctx.fillStyle = '#FACC15';
+        drawPixelArc(ctx, 0, 0, rOuter + 2, ang - span * 0.5, ang + span * 0.5, 2, 2);
+      }
     } else if (isHalberd) {
       // Crimson War Axe: Expanding blood-crimson cleave wave + secondary shockwave crest + swept wing streaks
       const rOuter = Math.max(34, proj.radius * 0.96) * (0.78 + easeOut * 0.32);
@@ -10786,6 +11358,19 @@ export function drawEnhancedProjectile(
     return;
   }
 
+  if (proj.style === 'arrow' && proj.weaponId === 'ranger_eclipse_longbow' && !proj.slowOnHit) {
+    drawEclipseArrowBeamTrailPixel(
+      ctx,
+      proj.x,
+      proj.y,
+      proj.originX,
+      proj.originY,
+      proj.angle,
+      (proj.radius || 6) >= 8,
+      now
+    );
+  }
+
   ctx.translate(proj.x, proj.y);
   ctx.rotate(proj.angle);
 
@@ -10882,49 +11467,70 @@ export function drawEnhancedProjectile(
       ctx.quadraticCurveTo(-22, 4.5 - pulse, -29, 2.5);
       ctx.stroke();
     } else if (proj.weaponId === 'ranger_eclipse_longbow') {
-      // Eclipse Siege Longbow: Sculpted obsidian-violet armor-piercing bodkin lance with golden eclipse ring
-      ctx.fillStyle = 'rgba(168, 85, 247, 0.34)';
-      ctx.beginPath();
-      ctx.ellipse(-1, 0, 22, 6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.90)';
-      ctx.lineWidth = 1.7;
-      ctx.beginPath();
-      ctx.arc(7, 0, 7.5, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#4C1D95';
-      ctx.fillRect(-15, -1.8, 27, 3.6);
+      // Eclipse Siege Longbow: Ornate obsidian-violet siege lance with carved rune shaft, barbed solar broadhead & swept crystal vanes
+      const isChargedShot = (proj.radius || 6) >= 8;
+      // Obsidian-indigo fluted lance shaft + amethyst rune collar & glowing inlaid pips
+      ctx.fillStyle = '#1E1B4B';
+      ctx.fillRect(-18, -2.5, 31, 5);
+      ctx.fillStyle = '#5B21B6';
+      ctx.fillRect(-16, -1.6, 28, 3.2);
+      ctx.fillStyle = '#C084FC';
+      ctx.fillRect(-11, -1, 3, 2);
+      ctx.fillRect(-4, -1, 3, 2);
+      ctx.fillRect(3, -1, 3, 2);
+
+      // Golden eclipse crossguard collar + orbiting energy flare behind arrowhead
       ctx.fillStyle = '#FBBF24';
+      ctx.fillRect(8, -5.5, 3, 11);
+      ctx.fillStyle = isChargedShot ? '#FFFFFF' : '#FDE047';
+      ctx.fillRect(9, -3.5, 2, 7);
+
+      // Multi-faceted barbed solar-gold bodkin broadhead
+      ctx.fillStyle = '#92400E';
       ctx.beginPath();
-      ctx.moveTo(25, 0);
-      ctx.lineTo(10, -5.6);
-      ctx.lineTo(13.5, 0);
-      ctx.lineTo(10, 5.6);
+      ctx.moveTo(29, 0);
+      ctx.lineTo(10, -7.2);
+      ctx.lineTo(14.5, -2.2);
+      ctx.lineTo(14.5, 2.2);
+      ctx.lineTo(10, 7.2);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#FEF08A';
+      ctx.fillStyle = '#F59E0B';
       ctx.beginPath();
-      ctx.moveTo(23.5, 0);
-      ctx.lineTo(14.5, -2.6);
-      ctx.lineTo(16, 0);
-      ctx.lineTo(14.5, 2.6);
+      ctx.moveTo(28, 0);
+      ctx.lineTo(12, -5.6);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(12, 5.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#FDE047';
+      ctx.beginPath();
+      ctx.moveTo(27, 0);
+      ctx.lineTo(15, -3.2);
+      ctx.lineTo(17, 0);
+      ctx.lineTo(15, 3.2);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(19, -0.9, 5, 1.8);
-      ctx.fillStyle = '#C084FC';
+      ctx.fillRect(19, -1.1, 8, 2.2);
+
+      // Triple-layered swept astral-crystal & gold-tipped fletching vanes
+      ctx.fillStyle = '#A855F7';
       ctx.beginPath();
-      ctx.moveTo(-11, -1.6);
-      ctx.lineTo(-18, -5.8);
-      ctx.lineTo(-20, -5.8);
-      ctx.lineTo(-14, -1.6);
-      ctx.moveTo(-11, 1.6);
-      ctx.lineTo(-18, 5.8);
-      ctx.lineTo(-20, 5.8);
-      ctx.lineTo(-14, 1.6);
+      ctx.moveTo(-11, -2.0);
+      ctx.lineTo(-20, -7.4);
+      ctx.lineTo(-23, -7.4);
+      ctx.lineTo(-15, -2.0);
+      ctx.moveTo(-11, 2.0);
+      ctx.lineTo(-20, 7.4);
+      ctx.lineTo(-23, 7.4);
+      ctx.lineTo(-15, 2.0);
       ctx.fill();
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.90)';
-      ctx.fillRect(-29, -1 + pulse * 0.25, 11, 2);
+      ctx.fillStyle = '#FDE047';
+      ctx.fillRect(-22, -6.5, 4, 2);
+      ctx.fillRect(-22, 4.5, 4, 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(-23, -1 + pulse * 0.2, 6, 2);
     } else if (proj.weaponId === 'ranger_ashwood_recurve') {
       // Ashwood Recurve: Tapered ironwood broadhead arrow with feathered emerald vanes & sleek air-wake
       ctx.fillStyle = 'rgba(52, 211, 153, 0.24)';
@@ -11068,8 +11674,8 @@ export function drawEnhancedProjectile(
   } else if (proj.style === 'arcane') {
     const spin = now * 0.009;
     const waveOffset = Math.sin(now * 0.022 + proj.x * 0.05) * 2.2;
-    if (proj.ownerType === 'enemy') {
-      // Hostile Enemy / Boss Arcane Prism Bolt: Jagged crimson-magenta diamond orb
+    if (proj.ownerType === 'enemy' || proj.reflectedByAegis) {
+      // Hostile Enemy / Boss Arcane Prism Bolt: Jagged crimson-magenta diamond orb (or reflected prism)
       ctx.fillStyle = 'rgba(244, 63, 94, 0.34)';
       ctx.beginPath();
       ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
@@ -11298,7 +11904,7 @@ export function drawEnhancedProjectile(
 
   } else if (proj.style === 'radiant') {
     const spin = now * 0.006;
-    if (proj.ownerType === 'enemy') {
+    if (proj.ownerType === 'enemy' || proj.reflectedByAegis) {
       // Hostile Enemy / Boss Radiant Lance-Star: Scorching crimson-amber fallen-seraph spear
       ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
       ctx.beginPath();
@@ -11702,6 +12308,27 @@ export function drawEnhancedProjectile(
     ctx.lineTo(-r * 0.75, r * 0.24);
     ctx.closePath();
     ctx.fill();
+  }
+
+  if (proj.reflectedByAegis) {
+    // Sapphire-gold Aegis counter-barrier ring & leading deflection shield chevron
+    const shieldR = Math.max(10, (proj.radius || 7) + 4);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.92)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, shieldR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#FACC15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(shieldR - 2, -shieldR * 0.55);
+    ctx.lineTo(shieldR + 5, 0);
+    ctx.lineTo(shieldR - 2, shieldR * 0.55);
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(shieldR + 3, -1, 3, 2);
   }
 
   if ((proj.chronoSuspendedMs || 0) > 0) {

@@ -115,7 +115,7 @@ export const ARMAMENT_TUNING = {
       blackSunTickIntervalMs: 350,
       blackSunTickBaseDamage: 10,
       blackSunStrikeBaseDamage: 68,
-      blackSunBurstZoneTtlMs: 360,
+      blackSunBurstZoneTtlMs: 560,
       blackSunCooldownMs: 9000,
     },
     cinderflare: {

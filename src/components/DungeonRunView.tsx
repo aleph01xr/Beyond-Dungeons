@@ -60,7 +60,9 @@ import {
   getArcanistScrollDef,
 } from '../shared/arcanist.ts';
 import {
+  findBestAutoTarget,
   getAbilityTargetSpec,
+  getPrimaryAttackRange,
   resolveSkillSmartTarget,
   type AbilityAimState,
   type AimableAction,
@@ -644,9 +646,15 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
     onSendInput({ ...cur });
   };
 
-  const handleAttackPress = (pressed: boolean, aimAngle?: number) => {
+  const handleAttackPress = (
+    pressed: boolean,
+    aimAngle?: number,
+    autoTarget = true
+  ) => {
     const cur = unifiedInputRef.current;
     cur.attack = pressed;
+    cur.autoTarget = autoTarget;
+    cur.manualAim = !autoTarget;
     if (typeof aimAngle === 'number' && Number.isFinite(aimAngle)) {
       cur.aimAngle = aimAngle;
     }
@@ -662,6 +670,8 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       right: boolean;
       attack: boolean;
       aimAngle: number;
+      autoTarget?: boolean;
+      manualAim?: boolean;
     }) => {
       const cur = unifiedInputRef.current;
       applyKeyboardToUnifiedInput(cur, keys, touchStickActiveRef.current);
@@ -1805,11 +1815,41 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
               onMouseDown={(e) => {
                 if (e.button !== 0 || controlsBlocked || !me || me.downed) return;
                 e.preventDefault();
-                handleAttackPress(true, unifiedInputRef.current.aimAngle);
+                const liveSnap = latestSnapshotRef.current;
+                const liveMe = liveSnap?.players.find((p) => p.id === playerId) || me;
+                const pvpPlayers = liveSnap?.pvpEnabled
+                  ? liveSnap.players
+                      .filter(
+                        (p) =>
+                          p.id !== liveMe.id &&
+                          p.connected &&
+                          !p.downed &&
+                          (p.spawnProtectionMs || 0) <= 0
+                      )
+                      .map((p) => ({ id: p.id, x: p.x, y: p.y, radius: 14 }))
+                  : undefined;
+                const hudMatch = findBestAutoTarget({
+                  playerX: liveMe.x,
+                  playerY: liveMe.y,
+                  maxRange: getPrimaryAttackRange(liveMe.heroClass, liveMe.equippedWeapon),
+                  preferredAngle: unifiedInputRef.current.aimAngle,
+                  minDot: -1,
+                  includeCandidateRadius: true,
+                  map,
+                  props: liveSnap?.props,
+                  enemies: liveSnap?.enemies ?? [],
+                  pvpPlayers,
+                  trainingDummies: liveSnap?.trainingDummies,
+                });
+                handleAttackPress(
+                  true,
+                  hudMatch?.angle ?? unifiedInputRef.current.aimAngle,
+                  true
+                );
               }}
-              onMouseUp={() => handleAttackPress(false)}
+              onMouseUp={() => handleAttackPress(false, undefined, true)}
               onMouseLeave={() => {
-                if (unifiedInputRef.current.attack) handleAttackPress(false);
+                if (unifiedInputRef.current.attack) handleAttackPress(false, undefined, true);
               }}
               title="[LMB / Space] Basic Attack"
               aria-label="[LMB / Space] Basic Attack"

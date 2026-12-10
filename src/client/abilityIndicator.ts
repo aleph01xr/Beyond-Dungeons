@@ -661,9 +661,10 @@ export function drawPrimaryAttackRangeIndicator(
   playerY: number,
   heroClass: HeroClassId,
   hasTargetInRange: boolean,
-  isAttacking: boolean
+  isAttacking: boolean,
+  equippedWeapon?: string | null
 ): void {
-  const range = getPrimaryAttackRange(heroClass);
+  const range = getPrimaryAttackRange(heroClass, equippedWeapon);
   const engaged = hasTargetInRange || isAttacking;
   const strokeAlpha = engaged ? 0.2 : 0.1;
 

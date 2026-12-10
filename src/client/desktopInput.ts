@@ -7,6 +7,8 @@ export interface KeyboardMovementState {
   right: boolean;
   attack: boolean;
   aimAngle: number;
+  autoTarget?: boolean;
+  manualAim?: boolean;
 }
 
 /**
@@ -46,6 +48,8 @@ export function applyTouchStickToUnifiedInput(
   cur.down = safeY > 0.25;
   cur.left = safeX < -0.25;
   cur.right = safeX > 0.25;
+  cur.autoTarget = true;
+  cur.manualAim = false;
 
   if (typeof aimAngle === 'number' && Number.isFinite(aimAngle) && !cur.attack) {
     cur.aimAngle = aimAngle;
@@ -70,6 +74,12 @@ export function applyKeyboardToUnifiedInput(
     cur.right = Boolean(keys.right);
     cur.stickX = 0;
     cur.stickY = 0;
+    if (typeof keys.autoTarget === 'boolean') {
+      cur.autoTarget = keys.autoTarget;
+    }
+    if (typeof keys.manualAim === 'boolean') {
+      cur.manualAim = keys.manualAim;
+    }
   }
   cur.attack = Boolean(keys.attack);
   if (Number.isFinite(keys.aimAngle)) {

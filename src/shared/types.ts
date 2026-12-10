@@ -611,6 +611,10 @@ export interface PlayerInputState {
   // Mobile virtual joystick analog input (-1 to 1)
   stickX?: number;
   stickY?: number;
+  /** True when attack input should acquire any valid target in range (MLBB touch/keyboard/HUD mode). */
+  autoTarget?: boolean;
+  /** True when aiming explicitly with desktop mouse cursor (uses generous forward assist cone). */
+  manualAim?: boolean;
 }
 
 export interface PlayerState {
@@ -836,6 +840,7 @@ export interface ProjectileState {
   helixPhase?: number;
   helixSign?: number;
   weaponId?: string;
+  reflectedByAegis?: boolean;
 }
 
 export interface PropState {

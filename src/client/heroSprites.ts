@@ -24,6 +24,7 @@ import {
   drawPixelEllipse,
   drawPixelEllipseRing,
   drawPixelLine,
+  drawPixelOrientedRect,
   drawPixelPolygonOutline,
   drawPixelPolyline,
   drawPixelRing,
@@ -643,18 +644,16 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
         ctx.fillRect(-1.2, -(i + 1) * 3.4 * weapon.chainExtend, 2.4, 2.4);
       }
       const ballY = -16.5 * weapon.chainExtend;
-      ctx.fillStyle = isAttacking ? 'rgba(56, 189, 248, 0.58)' : 'rgba(56, 189, 248, 0.26)';
-      ctx.beginPath();
-      ctx.arc(0, ballY, isAttacking ? 8.6 : 6.0, 0, Math.PI * 2);
-      ctx.fill();
-      const boltSpin = now * 0.015;
-      ctx.strokeStyle = isAttacking ? '#FEF08A' : '#7DD3FC';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(boltSpin) * 4.5, ballY + Math.sin(boltSpin) * 4.5);
-      ctx.lineTo(Math.cos(boltSpin + 0.5) * 7.8, ballY + Math.sin(boltSpin + 0.5) * 7.8);
-      ctx.lineTo(Math.cos(boltSpin + 1.1) * 5.2, ballY + Math.sin(boltSpin + 1.1) * 5.2);
-      ctx.stroke();
+      ctx.fillStyle = isAttacking ? 'rgba(56, 189, 248, 0.56)' : 'rgba(56, 189, 248, 0.24)';
+      drawPixelDisc(ctx, 0, ballY, isAttacking ? 8 : 6, 2);
+      const boltStep = Math.floor(now / 55) % 4;
+      for (let sp = 0; sp < 4; sp++) {
+        const sa = boltStep * 0.78 + (sp * Math.PI) / 2;
+        const sx = Math.round((Math.cos(sa) * (isAttacking ? 8 : 6)) / 2) * 2;
+        const sy = Math.round((ballY + Math.sin(sa) * (isAttacking ? 8 : 6)) / 2) * 2;
+        ctx.fillStyle = isAttacking ? (sp % 2 === 0 ? '#FEF08A' : '#FFFFFF') : '#7DD3FC';
+        ctx.fillRect(sx - 1, sy - 1, 2, 2);
+      }
       ctx.fillStyle = '#0F172A';
       ctx.fillRect(-4.5, ballY - 4.5, 9, 9);
       ctx.fillStyle = '#0284C7';
@@ -777,6 +776,17 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
         2
       );
 
+      // Stepped vertical sky-thunderbolt beam crashing into slam point on Beat 3 finisher
+      if (t < 0.55) {
+        const beamFade = 1 - t / 0.55;
+        ctx.globalAlpha = 0.58 * beamFade * fadeEnv;
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(slamX - 4, slamY - 58, 8, 58);
+        ctx.globalAlpha = 0.9 * beamFade * fadeEnv;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(slamX - 2, slamY - 58, 4, 58);
+      }
+
       // Stepped impact sparks radiating from crater
       const sparkSpread = Math.round((8 + easeT * 18) / 2) * 2;
       ctx.fillStyle = '#FEF08A';
@@ -798,35 +808,42 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
     const radiusBase = (isUnarmed ? 24 : isHalberd ? 38 : 33) * slash.radiusScale;
     const { a0, a1 } = computeWhippingArcBounds(t, slash.arcSpan, slash.reverse);
 
+    const isFlailRev = isFlail && slash.reverse;
     const glowColor = isUnarmed
       ? '#64748B'
       : isHalberd
         ? '#B91C1C'
-        : isFlail
-          ? '#0284C7'
-          : swingKind === 'ult'
-            ? '#2563EB'
-            : '#D97706';
+        : isFlailRev
+          ? '#1D4ED8'
+          : isFlail
+            ? '#0284C7'
+            : swingKind === 'ult'
+              ? '#2563EB'
+              : '#D97706';
     const coreColor = isUnarmed
       ? '#CBD5E1'
       : isHalberd
         ? '#EF4444'
-        : isFlail
-          ? '#38BDF8'
-          : swingKind === 'ult'
-            ? '#60A5FA'
-            : '#FACC15';
+        : isFlailRev
+          ? '#60A5FA'
+          : isFlail
+            ? '#38BDF8'
+            : swingKind === 'ult'
+              ? '#60A5FA'
+              : '#FACC15';
     const innerColor = isUnarmed
       ? '#F1F5F9'
       : isHalberd
         ? '#FCA5A5'
-        : isFlail
-          ? '#BAE6FD'
-          : swingKind === 'ult'
-            ? '#DBEAFE'
-            : '#FEF08A';
-    const edgeColor = isHalberd ? '#FEE2E2' : isFlail ? '#FEF08A' : '#FFFFFF';
-    const sparkColor = isHalberd ? '#FCA5A5' : isFlail ? '#FDE047' : '#FBBF24';
+        : isFlailRev
+          ? '#FEF08A'
+          : isFlail
+            ? '#BAE6FD'
+            : swingKind === 'ult'
+              ? '#DBEAFE'
+              : '#FEF08A';
+    const edgeColor = isHalberd ? '#FEE2E2' : isFlailRev ? '#FFFFFF' : isFlail ? '#FEF08A' : '#FFFFFF';
+    const sparkColor = isHalberd ? '#FCA5A5' : '#FDE047';
 
     drawPixelCrescentRibbon(ctx, {
       originX: aimCos * 3,
@@ -845,6 +862,25 @@ function drawVanguard(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): v
       isFinisher: slash.isFinisher || isHalberd,
       hitStopActive: combatPose.hitStopActive,
     });
+
+    // Stormbreaker whip lightning crackle trailing along the active arc
+    if (isFlail && t < 0.88) {
+      const whipR = radiusBase * (1 + (swingAmp - 1) * 0.35);
+      const midArc = localAim + (a0 + a1) * 0.5;
+      const tipArc = localAim + (slash.reverse ? a0 : a1);
+      ctx.globalAlpha = Math.max(0.15, 1 - t);
+      ctx.fillStyle = isFlailRev ? '#FDE047' : '#E0F2FE';
+      drawPixelPolyline(
+        ctx,
+        [
+          { x: aimCos * 3 + Math.cos(midArc) * (whipR * 0.72), y: aimSin * 3 + Math.sin(midArc) * (whipR * 0.72) },
+          { x: aimCos * 3 + Math.cos((midArc + tipArc) * 0.5) * (whipR * 1.06), y: aimSin * 3 + Math.sin((midArc + tipArc) * 0.5) * (whipR * 1.06) },
+          { x: aimCos * 3 + Math.cos(tipArc) * (whipR * 0.88), y: aimSin * 3 + Math.sin(tipArc) * (whipR * 0.88) },
+        ],
+        2,
+        2
+      );
+    }
     ctx.restore();
   };
 
@@ -1381,12 +1417,10 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(arrowX + 14.5, -1, 2, 2);
       } else if (atkProgress < 0.52) {
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.94)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(5, 0);
-        ctx.lineTo(20, 0);
-        ctx.stroke();
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.72)';
+        ctx.fillRect(4, -2, 16, 4);
+        ctx.fillStyle = 'rgba(253, 224, 71, 0.96)';
+        ctx.fillRect(6, -1, 16, 2);
       }
     } else {
       ctx.fillStyle = '#78350F';
@@ -1662,7 +1696,7 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
   if (!offArmBehind) drawRangerOffArm();
   drawRangerMainHandAndBow(!bowBehind, !mainArmBehind);
 
-  // Eclipse Siege Longbow charge-up sight halo on limbs before release
+  // Eclipse Siege Longbow charge-up sight halo around drawn arrow tip before release
   if (combatPose.isCharging && !isUnarmed) {
     const chT = Math.max(0, Math.min(1, combatPose.chargeRatio));
     const snapCharge = Math.round(chT * 4) / 4;
@@ -1670,7 +1704,7 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
     const sightY = Math.round((aimSin * 12 + torso.y - 1) / 2) * 2;
     const ringR = Math.max(6, Math.round((14 - snapCharge * 6) / 2) * 2);
     ctx.save();
-    ctx.globalAlpha = 0.45 + chT * 0.48;
+    ctx.globalAlpha = 0.45 + chT * 0.45;
     ctx.fillStyle = chT >= 0.85 ? '#FDE047' : '#C084FC';
     drawPixelRing(ctx, sightX, sightY, ringR, 2, 2, 2, 2, Math.floor(s.now * 0.015));
     ctx.fillStyle = '#FFFFFF';
@@ -1755,7 +1789,18 @@ function drawRanger(ctx: CanvasRenderingContext2D, s: DrawHeroPartsContext): voi
         drawPixelChevron(ctx, waveX + perpX, waveY + perpY, localAim - 0.14, Math.max(8, chevSize * 0.65), 2, 2);
         drawPixelChevron(ctx, waveX - perpX, waveY - perpY, localAim + 0.14, Math.max(8, chevSize * 0.65), 2, 2);
       } else if (isEclipse) {
-        // Eclipse Longbow: stepping cosmic purple/gold sonic ring at bow launch
+        // Eclipse Longbow: stepping cosmic purple/gold sonic ring + beam discharge rail at bow launch
+        const beamReach = Math.round((42 + easeT * 52) / 2) * 2;
+        const beamEndX = Math.round((originX + aimCos * beamReach) / 2) * 2;
+        const beamEndY = Math.round((originY + aimSin * beamReach) / 2) * 2;
+        ctx.globalAlpha = 0.48 * fade;
+        ctx.fillStyle = '#A855F7';
+        drawPixelOrientedRect(ctx, originX, originY, beamEndX, beamEndY, 4, 2);
+        ctx.globalAlpha = 0.86 * fade;
+        ctx.fillStyle = '#FDE047';
+        drawPixelLine(ctx, originX, originY, beamEndX, beamEndY, 2, 2);
+        ctx.fillStyle = '#FFFFFF';
+        drawPixelLine(ctx, originX, originY, Math.round((originX + aimCos * (beamReach * 0.6)) / 2) * 2, Math.round((originY + aimSin * (beamReach * 0.6)) / 2) * 2, 2, 2);
         ctx.globalAlpha = 0.85 * fade;
         ctx.fillStyle = '#FDE047';
         drawPixelRing(ctx, originX, originY, 8 + easeT * 10, 2, 2, 3, 2);

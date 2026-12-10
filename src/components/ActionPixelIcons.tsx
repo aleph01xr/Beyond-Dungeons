@@ -360,17 +360,54 @@ export const UltimateSkillIcon: React.FC<{
   const spans = getCachedSpans(`ult:${heroClass}`, 16, (p) => {
     switch (heroClass) {
       case 'vanguard': {
-        // Tempest Spin: Wide Sweeping Golden-Steel Crescent Cleave
-        p.rect(2, 6, 12, 3, '#F59E0B');
-        p.rect(3, 4, 10, 3, '#FEF08A');
-        p.rect(5, 3, 6, 2, '#FFFFFF');
-        // Central greatsword hilt & blade spark
-        p.rect(7, 7, 2, 7, '#CBD5E1');
-        p.rect(5, 11, 6, 2, '#D97706');
-        p.outline('#1A1006');
-        p.rect(4, 5, 8, 2, '#FFFFFF');
-        p.px(2, 10, '#F97316'); p.px(13, 10, '#F97316');
-        p.px(3, 12, '#FDE047'); p.px(12, 12, '#FDE047');
+        // Aegis Ward: Fortified Sapphire-Gold Bastion Shield + Deflecting Barrier Spark
+        p.rect(4, 2, 8, 1, '#FACC15');
+        p.rect(3, 3, 10, 7, '#2563EB');
+        p.rect(4, 10, 8, 2, '#1D4ED8');
+        p.rect(5, 12, 6, 1, '#1E40AF');
+        p.rect(6, 13, 4, 1, '#1E3A8A');
+        p.rect(7, 14, 2, 1, '#1E3A8A');
+        p.outline('#090E21');
+        // Gold ward trim & crown
+        p.rect(4, 2, 8, 1, '#FEF08A');
+        p.rect(3, 3, 10, 1, '#F59E0B');
+        p.rect(3, 4, 1, 6, '#F59E0B');
+        p.rect(12, 4, 1, 6, '#D97706');
+        p.px(4, 10, '#F59E0B'); p.px(11, 10, '#D97706');
+        p.px(4, 11, '#D97706'); p.px(11, 11, '#B45309');
+        p.px(5, 12, '#D97706'); p.px(10, 12, '#B45309');
+        p.px(6, 13, '#B45309'); p.px(9, 13, '#92400E');
+        p.rect(7, 14, 2, 1, '#D97706');
+        // Beveled azure shield plate
+        p.rect(4, 4, 4, 6, '#3B82F6');
+        p.rect(5, 10, 3, 2, '#2563EB');
+        p.rect(6, 12, 2, 1, '#2563EB');
+        p.rect(4, 4, 2, 3, '#60A5FA');
+        p.px(4, 4, '#BAE6FD');
+        p.rect(8, 4, 4, 6, '#1D4ED8');
+        p.rect(8, 10, 3, 2, '#1E40AF');
+        p.rect(8, 12, 2, 1, '#1E3A8A');
+        // Central silver-white sanctuary diamond ward boss
+        p.rect(7, 5, 2, 6, '#E0F2FE');
+        p.rect(6, 7, 4, 2, '#FFFFFF');
+        p.px(7, 6, '#FFFFFF'); p.px(8, 6, '#FFFFFF');
+        p.px(7, 9, '#BAE6FD'); p.px(8, 9, '#BAE6FD');
+        // Left azure barrier halo arc
+        p.px(2, 3, '#7DD3FC');
+        p.px(1, 5, '#38BDF8');
+        p.px(1, 6, '#7DD3FC');
+        p.px(1, 7, '#7DD3FC');
+        p.px(1, 8, '#38BDF8');
+        p.px(2, 10, '#38BDF8');
+        // Deflected projectile spark glancing off upper-right shield rim
+        p.px(11, 4, '#E0F2FE');
+        p.px(12, 4, '#FFFFFF');
+        p.px(12, 5, '#BAE6FD');
+        p.px(13, 4, '#7DD3FC');
+        p.px(14, 2, '#FFFFFF');
+        p.px(15, 1, '#38BDF8');
+        p.px(14, 5, '#BAE6FD');
+        p.px(15, 6, '#7DD3FC');
         break;
       }
       case 'ranger': {

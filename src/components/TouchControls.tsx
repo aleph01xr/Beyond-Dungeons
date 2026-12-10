@@ -297,7 +297,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
     const maxDist =
       typeof maxRangeOverride === 'number'
         ? maxRangeOverride
-        : getPrimaryAttackRange(livePlayer.heroClass);
+        : getPrimaryAttackRange(livePlayer.heroClass, livePlayer.equippedWeapon);
 
     return findBestAutoTarget({
       playerX: livePlayer.x,
@@ -305,6 +305,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       maxRange: maxDist,
       preferredAngle: baseAngle,
       minDot: -1,
+      includeCandidateRadius: true,
       map: mapRef.current,
       props: liveSnap?.props,
       enemies: liveEnemies,
@@ -468,13 +469,14 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
         attackAimingRef.current = false;
         lastSentTouchAimRef.current = null;
         setAttackAiming(false);
-        onAttackPress(false);
+        const releaseAngle = getAutoTargetAngle();
+        onAttackPress(false, releaseAngle);
         break;
       }
     }
   };
 
-  // Continuous auto-target tracking while holding attack button (only emits on meaningful aim change)
+  // Continuous auto-target tracking while holding attack button (snappy 28ms MLBB acquisition)
   useEffect(() => {
     if (!attackAiming) return;
     const interval = setInterval(() => {
@@ -482,11 +484,11 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       const prev = lastSentTouchAimRef.current;
       let diff = prev === null ? Math.PI : Math.abs(angle - prev);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      if (diff >= 0.04) {
+      if (diff >= 0.025) {
         lastSentTouchAimRef.current = angle;
         onAttackPressRef.current(true, angle);
       }
-    }, 65);
+    }, 28);
     return () => clearInterval(interval);
   }, [attackAiming]);
 

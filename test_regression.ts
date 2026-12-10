@@ -17599,6 +17599,746 @@ async function runRegressionTests() {
     }
   });
 
+  await test('186. Eclipse Siege Longbow: Hold Gathering Particles (No Hold Beam) & Cosmic Pixel Beam Trail With Fired Arrow', async () => {
+    const { drawEclipseArrowBeamTrailPixel } = await import('./src/client/pixelSkillVfx.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { ParticleManager, drawEnhancedProjectile } = await import('./src/client/canvasEffects.ts');
+    const gameCanvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+
+    const createProbeCtx = () => {
+      const counts = { rect: 0, arc: 0, ellipse: 0, lineTo: 0 };
+      const noop = () => {};
+      const ctx = {
+        fillStyle: '#000',
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: () => { counts.lineTo++; },
+        quadraticCurveTo: () => { throw new Error('smooth quadraticCurveTo must not be called'); },
+        bezierCurveTo: () => { throw new Error('smooth bezierCurveTo must not be called'); },
+        arc: () => { counts.arc++; },
+        ellipse: () => { counts.ellipse++; },
+        fillRect: () => { counts.rect++; },
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, counts };
+    };
+
+    // 1. drawEclipseArrowBeamTrailPixel renders pure 2px stepped fillRect cosmic beam trail following fired arrow from origin
+    const earlyTrail = createProbeCtx();
+    drawEclipseArrowBeamTrailPixel(earlyTrail.ctx, 145, 100, 100, 100, 0, false, 1000);
+    const fullTrail = createProbeCtx();
+    drawEclipseArrowBeamTrailPixel(fullTrail.ctx, 360, 100, 100, 100, 0, true, 1000);
+
+    for (const probe of [earlyTrail, fullTrail]) {
+      assert.strictEqual(probe.counts.arc, 0, 'Arrow beam trail must emit 0 smooth vector arc calls');
+      assert.strictEqual(probe.counts.ellipse, 0, 'Arrow beam trail must emit 0 smooth vector ellipse calls');
+      assert.strictEqual(probe.counts.lineTo, 0, 'Arrow beam trail must emit 0 smooth vector lineTo calls');
+    }
+    assert.ok(earlyTrail.counts.rect > 30, `Newly fired Eclipse arrow beam trail should draw stepped pixel corridor (got ${earlyTrail.counts.rect})`);
+    assert.ok(fullTrail.counts.rect > earlyTrail.counts.rect * 2, `Charged flying Eclipse arrow trail (${fullTrail.counts.rect}) should span further than initial launch (${earlyTrail.counts.rect})`);
+
+    // 2. drawEnhancedProjectile renders Eclipse arrow with the attached beam trail cleanly
+    const arrowProbe = createProbeCtx();
+    drawEnhancedProjectile(
+      arrowProbe.ctx,
+      {
+        id: 'eclipse_arrow_trail',
+        ownerType: 'player',
+        ownerId: 'r1',
+        style: 'arrow',
+        weaponId: 'ranger_eclipse_longbow',
+        x: 320,
+        y: 100,
+        originX: 100,
+        originY: 100,
+        vx: 620,
+        vy: 0,
+        angle: 0,
+        radius: 8,
+        damage: 90,
+        pierce: 3,
+        ttlMs: 380,
+      },
+      1200
+    );
+    assert.ok(arrowProbe.counts.rect > 80, `drawEnhancedProjectile for Eclipse arrow must render attached beam trail pixels (got ${arrowProbe.counts.rect})`);
+
+    // 3. drawHeroSprite while holding keeps charge ring without solid beam, and on release emits cosmic discharge rail
+    const idleProbe = createProbeCtx();
+    drawHeroSprite(
+      idleProbe.ctx,
+      { heroClass: 'ranger', attackAnimMs: 0, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: 'ranger_eclipse_longbow', eclipseChargeRatio: 0 },
+      120,
+      120,
+      { aimAngle: 0.4, bob: 0, moving: false, now: 2000, swingProgress: -1, comboStep: 0, swingKind: 'primary', eclipseChargeRatio: 0, facingDirection: 'SE' }
+    );
+    const holdProbe = createProbeCtx();
+    drawHeroSprite(
+      holdProbe.ctx,
+      { heroClass: 'ranger', attackAnimMs: 0, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: 'ranger_eclipse_longbow', eclipseChargeRatio: 0.65 },
+      120,
+      120,
+      { aimAngle: 0.4, bob: 0, moving: false, now: 2000, swingProgress: -1, comboStep: 0, swingKind: 'primary', eclipseChargeRatio: 0.65, facingDirection: 'SE' }
+    );
+    assert.strictEqual(holdProbe.counts.arc - idleProbe.counts.arc, 0);
+    assert.strictEqual(holdProbe.counts.ellipse - idleProbe.counts.ellipse, 0);
+    assert.strictEqual(holdProbe.counts.lineTo - idleProbe.counts.lineTo, 0);
+    assert.ok(holdProbe.counts.rect > idleProbe.counts.rect + 3, 'Holding Eclipse Bow keeps stepped charge halo ring pixels');
+
+    const releaseProbe = createProbeCtx();
+    drawHeroSprite(
+      releaseProbe.ctx,
+      { heroClass: 'ranger', attackAnimMs: 140, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: 'ranger_eclipse_longbow', eclipseChargeRatio: 0 },
+      120,
+      120,
+      { aimAngle: 0.4, bob: 0, moving: false, now: 2100, swingProgress: 0.45, comboStep: 0, swingKind: 'primary', eclipseChargeRatio: 0, facingDirection: 'SE' }
+    );
+    assert.strictEqual(releaseProbe.counts.arc - idleProbe.counts.arc, 0);
+    assert.strictEqual(releaseProbe.counts.lineTo - idleProbe.counts.lineTo, 0);
+    assert.ok(releaseProbe.counts.rect > idleProbe.counts.rect + 12, 'Releasing Eclipse Bow draws cosmic pixel discharge rail');
+
+    // 4. ParticleManager keeps hold-charge gathering particles AND spawns multi-particle beam wake along fired arrow
+    const prevRandom = Math.random;
+    Math.random = () => 0.15;
+    try {
+      const pm = new ParticleManager({ maxParticles: 300, reserveForCritical: 40, reserveForHigh: 60 });
+      pm.spawnEclipseChargeParticles(100, 100, 114, 100, 0.35, 3000);
+      const midCount = pm.count;
+      assert.ok(midCount >= 2, `Mid-charge Eclipse hold should emit surrounding gather & orbit particles (got ${midCount})`);
+
+      pm.spawnEclipseChargeParticles(100, 100, 114, 100, 1.0, 3020);
+      const fullDelta = pm.count - midCount;
+      assert.ok(fullDelta >= 3, `Full-draw Eclipse hold should add corona starburst + gather + orbit particles around player (got ${fullDelta})`);
+      const internalParticles = (pm as unknown as { particles: Array<{ x: number; y: number }> }).particles;
+      for (const pt of internalParticles) {
+        assert.ok(Math.hypot(pt.x - 100, pt.y - 100) < 48, `Hold charge particle (${pt.x}, ${pt.y}) must surround player character with zero forward ray emission`);
+      }
+
+      const beforeWake = pm.count;
+      pm.spawnProjectileWake(
+        {
+          id: 'eclipse_wake_186',
+          ownerType: 'player',
+          ownerId: 'r1',
+          style: 'arrow',
+          weaponId: 'ranger_eclipse_longbow',
+          x: 240,
+          y: 100,
+          vx: 560,
+          vy: 0,
+          angle: 0,
+          radius: 8,
+          damage: 90,
+          pierce: 3,
+          ttlMs: 360,
+        },
+        3100
+      );
+      const wakeDelta = pm.count - beforeWake;
+      assert.ok(wakeDelta >= 3, `Flying Eclipse arrow wake must emit multi-particle cosmic beam trail (got ${wakeDelta})`);
+    } finally {
+      Math.random = prevRandom;
+    }
+
+    // 5. Server snapshot syncs originX/originY for ranger_eclipse_longbow & GameCanvas removes hold beam while keeping hold particles
+    const room = new GameRoom({ roomId: 'ECLIPSE-TRAIL-186', name: 'Eclipse Trail', hostName: 'Archer', difficulty: 'Normal', seed: 8186 });
+    room.addOrReconnectPlayer('r1', 'Archer', 'ranger');
+    room.startExpedition();
+    const rp = room.getPlayerState('r1')!;
+    room.grantArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+    room.equipArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+    rp.aimAngle = 0;
+    room.fireEclipseChargedShot(rp, 950);
+    const snapProj = room.buildNetworkSnapshot().projectiles.find((p) => p.weaponId === 'ranger_eclipse_longbow');
+    assert.ok(snapProj && typeof snapProj.originX === 'number' && typeof snapProj.originY === 'number', 'Snapshot must carry originX/originY for fired Eclipse arrows');
+
+    assert.strictEqual(gameCanvasSrc.includes('drawEclipseChargeBeamPixel('), false, 'GameCanvas must NOT draw holding beam while aiming');
+    assert.ok(gameCanvasSrc.includes('spawnEclipseChargeParticles('), 'GameCanvas must keep spawnEclipseChargeParticles while holding');
+    assert.ok(gameCanvasSrc.includes('eclipseLocalHoldStartRef'), 'GameCanvas must track instant local hold charge prediction');
+  });
+
+  await test('187. Black Sun Multi-Frame Choreography & Detailed Eclipse Arrow + Cosmic Helix Beam Trail', async () => {
+    const { drawTacticalSkillZonePixel, drawEclipseArrowBeamTrailPixel, drawDetailedCelestialArrowPixel } = await import('./src/client/pixelSkillVfx.ts');
+    const { ParticleManager, drawEnhancedProjectile } = await import('./src/client/canvasEffects.ts');
+
+    const createProbeCtx = () => {
+      const counts = { rect: 0, arc: 0, ellipse: 0, lineTo: 0, skyBeamRects: 0 };
+      const colors = new Set<string>();
+      const noop = () => {};
+      let fillStyleVal = '#000';
+      const ctx = {
+        get fillStyle() { return fillStyleVal; },
+        set fillStyle(v: string) { fillStyleVal = v; if (typeof v === 'string') colors.add(v); },
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: () => { counts.lineTo++; },
+        quadraticCurveTo: () => { throw new Error('smooth quadraticCurveTo must not be called in pixel VFX'); },
+        bezierCurveTo: () => { throw new Error('smooth bezierCurveTo must not be called in pixel VFX'); },
+        arc: () => { counts.arc++; },
+        ellipse: () => { counts.ellipse++; },
+        fillRect: (_x: number, _y: number, _w: number, h: number) => {
+          counts.rect++;
+          if (h >= 180) counts.skyBeamRects++;
+        },
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, counts, colors };
+    };
+
+    // 1. Extended Black Sun burst TTL lets all impact frames play cleanly
+    assert.ok(
+      ARMAMENT_TUNING.weapons.eclipse.blackSunBurstZoneTtlMs >= 500,
+      `blackSunBurstZoneTtlMs should be >= 500ms for multi-frame detonation clarity (got ${ARMAMENT_TUNING.weapons.eclipse.blackSunBurstZoneTtlMs})`
+    );
+
+    // 2. drawDetailedCelestialArrowPixel draws ornate multi-frame 16-bit celestial lance without smooth vector curves
+    const descArrow0 = createProbeCtx();
+    drawDetailedCelestialArrowPixel(descArrow0.ctx, 200, 120, 1, 0, { isDescending: true, wingSpread: 4, ghostPass: false });
+    const descArrow1 = createProbeCtx();
+    drawDetailedCelestialArrowPixel(descArrow1.ctx, 200, 120, 1, 1, { isDescending: true, wingSpread: 6, ghostPass: false });
+    assert.strictEqual(descArrow0.counts.arc, 0);
+    assert.strictEqual(descArrow0.counts.ellipse, 0);
+    assert.strictEqual(descArrow0.counts.lineTo, 0);
+    assert.ok(descArrow0.counts.rect >= 65, `Detailed descending celestial arrow must render >= 65 stepped pixel blocks (got ${descArrow0.counts.rect})`);
+    assert.ok(descArrow1.counts.rect >= 65, `Animated frame 1 of descending celestial arrow must render >= 65 stepped pixel blocks (got ${descArrow1.counts.rect})`);
+
+    // 3. black_sun_zone renders pure stepped pixels across all choreography phases including Stage A portal & Stage B plunging arrow + afterimages
+    const zonePhases = [1320, 900, 700, 280, 140];
+    const zoneProbes: Array<{ rect: number; skyBeamRects: number }> = [];
+    for (const ttlMs of zonePhases) {
+      const p = createProbeCtx();
+      const rendered = drawTacticalSkillZonePixel(
+        p.ctx,
+        { id: `bs_zone_${ttlMs}`, kind: 'black_sun_zone', x: 200, y: 200, radius: 115, ttlMs, maxTtlMs: 1400, ownerId: 'r1' },
+        5000 + (1400 - ttlMs)
+      );
+      assert.strictEqual(rendered, true, 'black_sun_zone must be handled by pixelSkillVfx');
+      assert.strictEqual(p.counts.arc, 0, 'black_sun_zone must emit 0 smooth vector arc calls');
+      assert.strictEqual(p.counts.ellipse, 0, 'black_sun_zone must emit 0 smooth vector ellipse calls');
+      assert.strictEqual(p.counts.lineTo, 0, 'black_sun_zone must emit 0 smooth vector lineTo calls');
+      assert.ok(p.counts.rect > 800, `black_sun_zone phase ttl=${ttlMs} must draw dense multi-layer pixel choreography (got ${p.counts.rect})`);
+      zoneProbes.push({ rect: p.counts.rect, skyBeamRects: p.counts.skyBeamRects });
+    }
+    assert.strictEqual(zoneProbes[1].skyBeamRects, 0, 'Mid-phase black_sun_zone must not show celestial sky lock before progress >= 0.42');
+    assert.ok(zoneProbes[2].skyBeamRects >= 2, `Stage A manifestation (ttl=700) must open sky-beam gate (got ${zoneProbes[2].skyBeamRects})`);
+    assert.ok(zoneProbes[3].skyBeamRects >= 2 && zoneProbes[4].skyBeamRects >= 2, 'Stage B plunging arrow must keep descending sky-beam corridor active');
+
+    // 4. black_sun_burst renders multi-stage sky pillar, crater fractures, and quivering/discharging celestial arrow
+    for (const ttlMs of [530, 380, 220, 80]) {
+      const bp = createProbeCtx();
+      const rendered = drawTacticalSkillZonePixel(
+        bp.ctx,
+        { id: `bs_burst_${ttlMs}`, kind: 'black_sun_burst', x: 200, y: 200, radius: 115, ttlMs, maxTtlMs: 560, ownerId: 'r1' },
+        6500 + (560 - ttlMs)
+      );
+      assert.strictEqual(rendered, true, 'black_sun_burst must be handled by pixelSkillVfx');
+      assert.strictEqual(bp.counts.arc, 0, 'black_sun_burst must emit 0 smooth vector arc calls');
+      assert.strictEqual(bp.counts.ellipse, 0, 'black_sun_burst must emit 0 smooth vector ellipse calls');
+      assert.strictEqual(bp.counts.lineTo, 0, 'black_sun_burst must emit 0 smooth vector lineTo calls');
+      assert.ok(bp.counts.rect > 110, `black_sun_burst stage ttl=${ttlMs} must draw rich multi-layer pixel art (got ${bp.counts.rect})`);
+    }
+
+    // 5. drawEclipseArrowBeamTrailPixel draws cosmic helix ribbons & swept sonic chevrons cleanly
+    const helixBeam = createProbeCtx();
+    drawEclipseArrowBeamTrailPixel(helixBeam.ctx, 360, 120, 100, 120, 0, true, 7000);
+    assert.strictEqual(helixBeam.counts.arc, 0);
+    assert.strictEqual(helixBeam.counts.ellipse, 0);
+    assert.strictEqual(helixBeam.counts.lineTo, 0);
+    assert.ok(helixBeam.counts.rect >= 60, `Charged Eclipse cosmic helix beam trail should render >= 60 pixel blocks (got ${helixBeam.counts.rect})`);
+
+    // 6. Detailed Eclipse Siege Longbow projectile draws multi-faceted lance & distinct gold/obsidian/violet palette
+    const detailedArrow = createProbeCtx();
+    drawEnhancedProjectile(
+      detailedArrow.ctx,
+      {
+        id: 'eclipse_detailed_arrow_187',
+        ownerType: 'player',
+        ownerId: 'r1',
+        style: 'arrow',
+        weaponId: 'ranger_eclipse_longbow',
+        x: 340,
+        y: 120,
+        originX: 100,
+        originY: 120,
+        vx: 620,
+        vy: 0,
+        angle: 0,
+        radius: 9,
+        damage: 95,
+        pierce: 3,
+        ttlMs: 380,
+      },
+      7100
+    );
+    assert.ok(detailedArrow.colors.has('#1E1B4B') && detailedArrow.colors.has('#F59E0B') && detailedArrow.colors.has('#FDE047'), 'Detailed Eclipse arrow must render obsidian shaft + multi-tone solar broadhead');
+
+    // 7. ParticleManager emits Black Sun zone motes + corona sparks + descending arrow sparks, multi-ring Black Sun strike, and Eclipse forward pierce streaks
+    const prevRandom = Math.random;
+    Math.random = () => 0.15;
+    try {
+      const pm = new ParticleManager({ maxParticles: 400, reserveForCritical: 50, reserveForHigh: 80 });
+      pm.spawnBlackSunZoneMotes(200, 200, 115, 8000, 0.8);
+      assert.ok(pm.count >= 3, `spawnBlackSunZoneMotes during plunge must emit inward runes + corona sparks + descending arrow wake (got ${pm.count})`);
+
+      const beforeStrike = pm.count;
+      pm.spawnRangerBlackSunStrike(200, 200, 115, 8100);
+      const strikeDelta = pm.count - beforeStrike;
+      assert.ok(strikeDelta >= 30, `spawnRangerBlackSunStrike must emit triple shockwave + sky ribbons + radial debris (got ${strikeDelta})`);
+
+      const beforeImpact = pm.count;
+      pm.spawnCategorizedHitImpact(280, 120, { weaponId: 'ranger_eclipse_longbow', angle: 0, isCrit: true }, 8200);
+      const impactDelta = pm.count - beforeImpact;
+      assert.ok(impactDelta >= 12, `Eclipse hit impact should include radial arcane burst + forward pierce streaks (got ${impactDelta})`);
+    } finally {
+      Math.random = prevRandom;
+    }
+  });
+
+  await test('188. Stormbreaker Flail 3-Beat Basic Attack Visual Variety & Pure Pixel Purity', async () => {
+    const { drawTacticalSkillZonePixel } = await import('./src/client/pixelSkillVfx.ts');
+    const { drawHeroSprite } = await import('./src/client/heroSprites.ts');
+    const { ParticleManager } = await import('./src/client/canvasEffects.ts');
+
+    // 1. Server emits stormbreaker_slam with stage cycling 0 -> 1 -> 2 across 3 basic attacks
+    const room = new GameRoom({ roomId: 'STORMBREAKER-188', name: 'Stormbreaker Beats', hostName: 'Vanguard', difficulty: 'Normal', seed: 9188 });
+    room.addOrReconnectPlayer('v1', 'Vanguard', 'vanguard');
+    room.startExpedition();
+    const vp = room.getPlayerState('v1')!;
+    room.grantArmament('v1', 'weapon', 'vanguard_stormbreaker_flail');
+    room.equipArmament('v1', 'weapon', 'vanguard_stormbreaker_flail');
+    vp.aimAngle = 0;
+
+    const stages: number[] = [];
+    for (let beat = 0; beat < 3; beat++) {
+      room.zones = [];
+      room.firePrimaryAttack(vp);
+      const snapZones = room.buildNetworkSnapshot().zones.filter((z) => z.kind === 'stormbreaker_slam');
+      assert.strictEqual(snapZones.length, 1, `Beat ${beat} should emit 1 stormbreaker_slam zone`);
+      stages.push(snapZones[0].stage ?? -1);
+    }
+    assert.deepStrictEqual(stages, [0, 1, 2], `Stormbreaker basic attack combo stages must cycle [0, 1, 2] (got ${JSON.stringify(stages)})`);
+
+    // 2. drawTacticalSkillZonePixel renders distinct stepped pixel VFX for Beat 0, 1, 2 with 0 smooth arcs/lines
+    const createProbeCtx = () => {
+      const counts = { rect: 0, arc: 0, ellipse: 0, lineTo: 0, skyBoltRects: 0 };
+      const sig: string[] = [];
+      const noop = () => {};
+      let fillStyleVal = '#000';
+      const ctx = {
+        get fillStyle() { return fillStyleVal; },
+        set fillStyle(v: string) { fillStyleVal = v; },
+        strokeStyle: '#000',
+        lineWidth: 1,
+        lineCap: 'butt',
+        lineJoin: 'miter',
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        save: noop,
+        restore: noop,
+        translate: noop,
+        rotate: noop,
+        scale: noop,
+        beginPath: noop,
+        closePath: noop,
+        moveTo: noop,
+        lineTo: () => { counts.lineTo++; },
+        quadraticCurveTo: () => { throw new Error('smooth quadraticCurveTo must not be called'); },
+        bezierCurveTo: () => { throw new Error('smooth bezierCurveTo must not be called'); },
+        arc: () => { counts.arc++; },
+        ellipse: () => { counts.ellipse++; },
+        fillRect: (_x: number, _y: number, _w: number, h: number) => {
+          counts.rect++;
+          if (h >= 120) counts.skyBoltRects++;
+          if (sig.length < 40) sig.push(fillStyleVal);
+        },
+        strokeRect: noop,
+        fill: noop,
+        stroke: noop,
+      } as unknown as CanvasRenderingContext2D;
+      return { ctx, counts, sig };
+    };
+
+    const beatProbes = [0, 1, 2].map((stage) => {
+      const p = createProbeCtx();
+      const ok = drawTacticalSkillZonePixel(
+        p.ctx,
+        { id: `sb_${stage}`, kind: 'stormbreaker_slam', x: 180, y: 180, radius: 62, angle: 0.25, stage, ttlMs: 220, maxTtlMs: 260, ownerId: 'v1' },
+        5000
+      );
+      assert.strictEqual(ok, true);
+      assert.strictEqual(p.counts.arc, 0, `stormbreaker_slam beat ${stage} must emit 0 arc calls`);
+      assert.strictEqual(p.counts.ellipse, 0, `stormbreaker_slam beat ${stage} must emit 0 ellipse calls`);
+      assert.strictEqual(p.counts.lineTo, 0, `stormbreaker_slam beat ${stage} must emit 0 lineTo calls`);
+      assert.ok(p.counts.rect > 60, `stormbreaker_slam beat ${stage} must draw dense pixel blocks (got ${p.counts.rect})`);
+      return p;
+    });
+    assert.notStrictEqual(beatProbes[0].counts.rect, beatProbes[1].counts.rect, 'Beat 0 and Beat 1 Stormbreaker zone visuals must differ');
+    assert.ok(beatProbes[2].counts.skyBoltRects >= 2, `Beat 2 Stormbreaker finisher must crash a vertical sky-thunderbolt beam (got ${beatProbes[2].counts.skyBoltRects})`);
+    assert.strictEqual(beatProbes[0].counts.skyBoltRects, 0, 'Beat 0 forehand whip must not show Beat 2 sky-thunderbolt');
+
+    // 3. drawHeroSprite renders pure stepped pixels across all 3 Stormbreaker combo steps without adding smooth arcs/lines over idle body
+    const idleHp = createProbeCtx();
+    drawHeroSprite(
+      idleHp.ctx,
+      { heroClass: 'vanguard', attackAnimMs: 0, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: 'vanguard_stormbreaker_flail', attackComboStep: 0 },
+      120,
+      120,
+      { aimAngle: 0.3, bob: 0, moving: false, now: 2000, swingProgress: -1, comboStep: 0, swingKind: 'primary', facingDirection: 'SE' }
+    );
+    for (const comboStep of [0, 1, 2]) {
+      const hp = createProbeCtx();
+      drawHeroSprite(
+        hp.ctx,
+        { heroClass: 'vanguard', attackAnimMs: 140, vx: 0, vy: 0, hasteMs: 0, shield: 0, equippedWeapon: 'vanguard_stormbreaker_flail', attackComboStep: comboStep },
+        120,
+        120,
+        { aimAngle: 0.3, bob: 0, moving: false, now: 2000, swingProgress: 0.42, comboStep, swingKind: 'primary', facingDirection: 'SE' }
+      );
+      assert.strictEqual(hp.counts.arc - idleHp.counts.arc, 0, `Stormbreaker hero swing step ${comboStep} must add 0 smooth arc calls`);
+      assert.strictEqual(hp.counts.lineTo - idleHp.counts.lineTo, 0, `Stormbreaker hero swing step ${comboStep} must add 0 smooth lineTo calls`);
+      assert.ok(hp.counts.rect > idleHp.counts.rect + 12, `Stormbreaker hero swing step ${comboStep} must render stepped slash/slam pixels`);
+    }
+
+    // 4. ParticleManager spawns distinct Stormbreaker particle bursts & shapes per combo beat
+    const prevRandom = Math.random;
+    Math.random = () => 0.15;
+    try {
+      const shapesByBeat: Set<string>[] = [];
+      for (const beat of [0, 1, 2]) {
+        const pm = new ParticleManager({ maxParticles: 300, reserveForCritical: 40, reserveForHigh: 60 });
+        pm.spawnVanguardStormbreakerSlamBurst(150, 150, 0, 62, beat, 3000 + beat * 200);
+        pm.spawnWeaponComboSwingParticles(150, 150, { heroClass: 'vanguard', weaponId: 'vanguard_stormbreaker_flail', aimAngle: 0, comboStep: beat }, 3000 + beat * 200);
+        pm.spawnCategorizedHitImpact(180, 150, { weaponId: 'vanguard_stormbreaker_flail', comboStep: beat, angle: 0 }, 3000 + beat * 200);
+        const internal = (pm as unknown as { particles: Array<{ shape?: string }> }).particles;
+        shapesByBeat.push(new Set(internal.map((pt) => pt.shape || 'circle')));
+      }
+      assert.ok(shapesByBeat[0].has('lightning_fork') && !shapesByBeat[0].has('shard'), 'Beat 0 focuses on whip lightning forks & streaks');
+      assert.ok(shapesByBeat[1].has('bolt') && shapesByBeat[1].has('crescent'), 'Beat 1 features reverse voltage bolts & crescents');
+      assert.ok(shapesByBeat[2].has('ring') && shapesByBeat[2].has('shard') && shapesByBeat[2].has('starburst'), 'Beat 2 adds crater shockwave rings, debris shards & starburst');
+    } finally {
+      Math.random = prevRandom;
+    }
+  });
+
+  await test('189. MLBB instant-lock basic attack auto-targeting immediately acquires and hits enemies entering range while moving', async () => {
+    const {
+      getPrimaryAttackRange,
+      findBestAutoTarget,
+    } = await import('./src/shared/abilityTargeting.ts');
+
+    // 1. Weapon rangeBonusPx & candidate hitbox-edge acquisition
+    const baseVanRange = getPrimaryAttackRange('vanguard');
+    const halberdRange = getPrimaryAttackRange('vanguard', 'vanguard_crimson_halberd');
+    const flailRange = getPrimaryAttackRange('vanguard', 'vanguard_stormbreaker_flail');
+    assert.strictEqual(baseVanRange, 81, 'Base Vanguard range must remain 81px');
+    assert.ok(halberdRange > baseVanRange, `Crimson War Axe range (${halberdRange}) must include rangeBonusPx`);
+    assert.ok(flailRange > baseVanRange, `Stormbreaker Flail range (${flailRange}) must include rangeBonusPx`);
+
+    const edgeEntry = findBestAutoTarget({
+      playerX: 200,
+      playerY: 200,
+      maxRange: baseVanRange,
+      preferredAngle: Math.PI,
+      minDot: -1,
+      includeCandidateRadius: true,
+      enemies: [{ id: 'edge_goblin', x: 200 + baseVanRange + 6, y: 200, hp: 100, radius: 14 }],
+    });
+    assert.ok(edgeEntry && edgeEntry.target.id === 'edge_goblin', 'Enemy whose hitbox crosses basic attack circle must lock immediately');
+
+    const overlapEnemy = findBestAutoTarget({
+      playerX: 200,
+      playerY: 200,
+      maxRange: baseVanRange,
+      preferredAngle: 0,
+      minDot: -1,
+      includeCandidateRadius: true,
+      enemies: [{ id: 'hug_goblin', x: 200, y: 200, hp: 100, radius: 14 }],
+    });
+    assert.ok(overlapEnemy && overlapEnemy.target.id === 'hug_goblin', 'Overlapping enemy at distance 0 must never be skipped');
+
+    // 2. Server auto-lock while moving away/perpendicular across Vanguard, Stormbreaker, Ranger, Eclipse, Arcanist & Cleric
+    const spawnStunnedEnemy = (room: GameRoom, id: string, x: number, y: number) => {
+      const en = room.spawnEnemyForTesting('goblin', x, y);
+      en.id = id;
+      en.hp = 1000;
+      en.maxHp = 1000;
+      en.stunnedMs = 8000;
+      return en;
+    };
+
+    // 2a. Vanguard kiting West while enemy enters near edge of 81px ring to the East
+    const vRoom = new GameRoom({ roomId: 'MLBB-VAN-189', name: 'MLBB Van', hostName: 'V', difficulty: 'Normal', seed: 9189 });
+    vRoom.addOrReconnectPlayer('v1', 'Van', 'vanguard');
+    vRoom.startExpedition();
+    const vp = vRoom.getPlayerState('v1')!;
+    const vPos = carveOpenArena(vRoom, 25, 25, 20);
+    vp.x = vPos.x;
+    vp.y = vPos.y;
+    vp.noCooldownMode = false;
+    const vanEnemy = spawnStunnedEnemy(vRoom, 'van_east', vp.x + 76, vp.y);
+    vRoom.enemies = [vanEnemy];
+    // Walking West with autoTarget=true while attacking -> must snap East & land hit despite backward kiting!
+    vRoom.updateInput('v1', { up: false, down: false, left: true, right: false, attack: true, aimAngle: Math.PI, autoTarget: true }, 1);
+    for (let i = 0; i < 6; i++) vRoom.tick(50);
+    assert.ok(vanEnemy.hp < 1000, `Vanguard moving West with autoTarget must hit enemy entering 81px East range (hp=${vanEnemy.hp})`);
+    assert.ok(Math.abs(vp.aimAngle) < 0.35, `Vanguard aimAngle must snap East toward locked enemy (got ${vp.aimAngle.toFixed(2)})`);
+
+    // 2b. Stormbreaker Flail moving North while enemy is South -> slam locks South onto enemy
+    vRoom.grantArmament('v1', 'weapon', 'vanguard_stormbreaker_flail');
+    vRoom.equipArmament('v1', 'weapon', 'vanguard_stormbreaker_flail');
+    vp.x = vPos.x;
+    vp.y = vPos.y;
+    const southEnemy = spawnStunnedEnemy(vRoom, 'sb_south', vp.x, vp.y + 68);
+    vRoom.enemies = [southEnemy];
+    vRoom.updateInput('v1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: -Math.PI / 2, autoTarget: true }, 2);
+    for (let i = 0; i < 20; i++) vRoom.tick(50); // clear attack cooldown
+    vRoom.zones = [];
+    vRoom.updateInput('v1', { up: true, down: false, left: false, right: false, attack: true, aimAngle: -Math.PI / 2, autoTarget: true }, 3);
+    vRoom.tick(50);
+    assert.ok(southEnemy.hp < 1000, 'Stormbreaker Flail moving North must immediately snap slam South onto enemy in range');
+    const sbZone = vRoom.zones.find((z) => z.kind === 'stormbreaker_slam');
+    assert.ok(sbZone && Math.abs((sbZone.angle ?? 0) - Math.PI / 2) < 0.25, 'Stormbreaker slam zone must orient South toward locked target');
+
+    // 2c. Ranger kiting West while an enemy runs into range East during hold-attack, plus Eclipse Longbow release snap
+    const rRoom = new GameRoom({ roomId: 'MLBB-RNG-189', name: 'MLBB Rng', hostName: 'R', difficulty: 'Normal', seed: 9190 });
+    rRoom.addOrReconnectPlayer('r1', 'Rng', 'ranger');
+    rRoom.startExpedition();
+    const rp = rRoom.getPlayerState('r1')!;
+    const rPos = carveOpenArena(rRoom, 25, 25, 20);
+    rp.x = rPos.x;
+    rp.y = rPos.y;
+    const farEast = spawnStunnedEnemy(rRoom, 'rng_east', rp.x + 320, rp.y);
+    rRoom.enemies = [farEast];
+    // Start walking West while already holding attack before enemy enters range
+    rRoom.updateInput('r1', { up: false, down: false, left: true, right: false, attack: true, aimAngle: Math.PI, autoTarget: true }, 1);
+    rRoom.tick(50); // fires West since farEast is out of range (320px > 210px)
+    // Enemy now steps inside Ranger basic attack range while Ranger keeps walking West & holding attack
+    for (let i = 0; i < 14; i++) rRoom.tick(50); // expire cooldown & cycle hold shot
+    farEast.x = rp.x + 140;
+    farEast.y = rp.y;
+    rRoom.projectiles = [];
+    for (let i = 0; i < 16; i++) rRoom.tick(50);
+    assert.ok(farEast.hp < 1000, `Ranger continuing to walk West while holding attack must immediately lock & hit enemy upon entering range (hp=${farEast.hp})`);
+
+    // Eclipse Longbow release snap while moving West
+    rRoom.grantArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+    rRoom.equipArmament('r1', 'weapon', 'ranger_eclipse_longbow');
+    rp.x = rPos.x;
+    rp.y = rPos.y;
+    farEast.x = rp.x + 125;
+    farEast.y = rp.y;
+    farEast.hp = 1000;
+    rRoom.updateInput('r1', { up: false, down: false, left: false, right: false, attack: false, aimAngle: Math.PI, autoTarget: true }, 2);
+    for (let i = 0; i < 18; i++) rRoom.tick(50);
+    rRoom.updateInput('r1', { up: false, down: false, left: true, right: false, attack: true, aimAngle: Math.PI, autoTarget: true }, 3);
+    for (let i = 0; i < 6; i++) rRoom.tick(50);
+    rRoom.updateInput('r1', { up: false, down: false, left: true, right: false, attack: false, aimAngle: Math.PI, autoTarget: true }, 4);
+    for (let i = 0; i < 12; i++) rRoom.tick(50);
+    assert.ok(farEast.hp < 1000, `Eclipse Longbow release while moving away must snap onto enemy in range (hp=${farEast.hp})`);
+
+    // 2d. Arcanist & Cleric moving North while enemy enters South -> both snap South and hit
+    for (const cls of ['arcanist', 'cleric'] as const) {
+      const mRoom = new GameRoom({ roomId: `MLBB-${cls.toUpperCase()}-189`, name: cls, hostName: 'M', difficulty: 'Normal', seed: 9191 });
+      mRoom.addOrReconnectPlayer('m1', cls, cls);
+      mRoom.startExpedition();
+      const mp = mRoom.getPlayerState('m1')!;
+      const mPos = carveOpenArena(mRoom, 25, 25, 20);
+      mp.x = mPos.x;
+      mp.y = mPos.y;
+      const mEnemy = spawnStunnedEnemy(mRoom, `${cls}_south`, mp.x, mp.y + 140);
+      mRoom.enemies = [mEnemy];
+      mRoom.updateInput('m1', { up: true, down: false, left: false, right: false, attack: true, aimAngle: -Math.PI / 2, autoTarget: true }, 1);
+      for (let i = 0; i < 12; i++) mRoom.tick(50);
+      assert.ok(mEnemy.hp < 1000, `${cls} moving North with autoTarget must snap South and hit enemy (hp=${mEnemy.hp})`);
+    }
+
+    // 3. Client input wiring checks
+    const touchSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/TouchControls.tsx'), 'utf8');
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    assert.ok(touchSrc.includes('includeCandidateRadius: true'), 'TouchControls must enable candidate hitbox-edge acquisition');
+    assert.ok(touchSrc.includes('getPrimaryAttackRange(livePlayer.heroClass, livePlayer.equippedWeapon)'), 'TouchControls must account for equipped weapon rangeBonusPx');
+    assert.ok(canvasSrc.includes('resolveLivePrimaryAutoTarget') && canvasSrc.includes('autoTarget'), 'GameCanvas must resolve live primary auto-targets and sync autoTarget flag');
+    assert.ok(runViewSrc.includes('hudMatch?.angle'), 'HUD Attack button must snap onto best auto-target in range');
+  });
+
+  // --- Test 190: Aegis Ward Shield Button Icon, Domed Barrier VFX & Projectile Deflection ---
+  await test('190. Aegis Ward renders Sanctuary Shield icon, stepped dome VFX, and outward projectile deflection', async () => {
+    const iconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/ActionPixelIcons.tsx'), 'utf8');
+    const ultSwitchIdx = iconSrc.indexOf('export const UltimateSkillIcon');
+    const ultVanIdx = iconSrc.indexOf("case 'vanguard':", ultSwitchIdx);
+    const ultRngIdx = iconSrc.indexOf("case 'ranger':", ultVanIdx);
+    const vanguardUltSnippet = iconSrc.slice(ultVanIdx, ultRngIdx);
+    assert.ok(vanguardUltSnippet.includes('Aegis Ward'), 'Vanguard UltimateSkillIcon must be Aegis Ward shield art');
+    assert.ok(
+      vanguardUltSnippet.includes('#2563EB') && vanguardUltSnippet.includes('#7DD3FC') && !vanguardUltSnippet.includes('#F97316'),
+      'Vanguard UltimateSkillIcon must render sapphire shield + barrier sparks without orange explosion cleave'
+    );
+
+    const vfx = await import('./src/client/pixelSkillVfx.ts');
+    let fillRects = 0;
+    let arcCalls = 0;
+    let rotateCalls = 0;
+    const noop = () => {};
+    const mockCtx = {
+      save: noop,
+      restore: noop,
+      translate: noop,
+      beginPath: noop,
+      closePath: noop,
+      moveTo: noop,
+      lineTo: noop,
+      quadraticCurveTo: noop,
+      fill: noop,
+      stroke: noop,
+      arc: () => { arcCalls++; },
+      ellipse: () => { arcCalls++; },
+      rotate: () => { rotateCalls++; },
+      fillRect: () => { fillRects++; },
+      fillStyle: '#fff',
+      strokeStyle: '#fff',
+      lineWidth: 1,
+      globalAlpha: 1,
+    } as unknown as CanvasRenderingContext2D;
+
+    const { getAbilityTargetSpec } = await import('./src/shared/abilityTargeting.ts');
+    const aegisSpec = getAbilityTargetSpec('vanguard', 'ult');
+    assert.strictEqual(aegisSpec.aoeRadius, 70, 'Aegis Ward targeting AoE radius must be compact (70)');
+
+    const ok = vfx.drawTacticalSkillZonePixel(
+      mockCtx,
+      { id: 'aegis_190', kind: 'aegis_dome', x: 240, y: 240, radius: 70, ttlMs: 2400, maxTtlMs: 3600, ownerId: 'p1' },
+      12500
+    );
+    assert.strictEqual(ok, true, 'aegis_dome must render cleanly');
+    assert.ok(fillRects >= 120, `aegis_dome dome + orbiting mini shields must emit rich pixel blocks (got ${fillRects})`);
+    assert.strictEqual(arcCalls, 0, 'aegis_dome must emit zero smooth arc/ellipse calls');
+    assert.strictEqual(rotateCalls, 0, 'aegis_dome must emit zero rotate calls');
+
+    fillRects = 0;
+    vfx.drawAegisDeflectionFlarePixel(mockCtx, 240, 240, 70, 0, 0.35);
+    assert.ok(fillRects >= 15, 'drawAegisDeflectionFlarePixel must draw stepped rim deflection flare');
+    assert.strictEqual(arcCalls, 0, 'drawAegisDeflectionFlarePixel must emit zero smooth arcs');
+
+    fillRects = 0;
+    vfx.drawAegisShieldForegroundPixel(mockCtx, 240, 240, 70, 12500, 0.9);
+    assert.ok(fillRects >= 60, `drawAegisShieldForegroundPixel must draw stepped 3D dome canopy & hit glow (got ${fillRects})`);
+    assert.strictEqual(arcCalls, 0, 'drawAegisShieldForegroundPixel must emit zero smooth arcs');
+    assert.strictEqual(rotateCalls, 0, 'drawAegisShieldForegroundPixel must emit zero rotate calls');
+
+    const { ParticleManager } = await import('./src/client/canvasEffects.ts');
+    const pm = new ParticleManager();
+    const t0 = 50000;
+    pm.spawnVanguardAegisDeflect(310, 240, 240, 240, t0);
+    const active = ((pm as any).particles as any[]).slice(0, pm.count);
+    assert.ok(active.length >= 7, `spawnVanguardAegisDeflect must spawn impact ripple + outward sparks (got ${active.length})`);
+    const outwardSparks = active.filter((p: any) => p.vx > 20 && (p.shape === 'streak' || p.shape === 'shard'));
+    assert.ok(outwardSparks.length >= 4, 'Deflected projectile sparks must ricochet outward along dome surface normal');
+
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    assert.ok(
+      canvasSrc.includes('spawnVanguardAegisDeflect') &&
+        canvasSrc.includes('drawAegisDeflectionFlarePixel') &&
+        canvasSrc.includes('drawAegisShieldForegroundPixel') &&
+        canvasSrc.includes('reflectedByAegis'),
+      'GameCanvas must trigger deflection particles, rim flare, and reactive foreground shield canopy glow when enemy projectiles reflect off aegis_dome'
+    );
+
+    // Server reflection test: enemy projectile contacting outer shell z.radius + proj.radius reflects back onto the firing enemy!
+    const room = new GameRoom({ roomId: 'AEGIS-DEFLECT-190', name: 'Aegis', hostName: 'V', difficulty: 'Normal', seed: 1901 });
+    room.addOrReconnectPlayer('v1', 'Bulwark', 'vanguard');
+    room.startExpedition();
+    const vp = room.getPlayerState('v1')!;
+    const arena = carveOpenArena(room, 25, 25, 20);
+    vp.x = arena.x;
+    vp.y = arena.y;
+    vp.hp = vp.maxHp;
+
+    room.performAction('v1', 'ult', 0);
+    const castDome = room.zones.find((z) => z.kind === 'aegis_dome' && z.ownerId === 'v1');
+    assert.ok(castDome && castDome.radius === 70, `Vanguard ultimate must spawn aegis_dome with compact radius 70 (got ${castDome?.radius})`);
+    room.zones = [];
+
+    const archer = room.spawnEnemyForTesting('goblin', vp.x + 210, vp.y);
+    archer.id = 'archer_190';
+    archer.hp = 500;
+    archer.maxHp = 500;
+    archer.stunnedMs = 8000;
+    room.enemies = [archer];
+    room.zones.push({
+      id: 'z_aegis_190',
+      kind: 'aegis_dome',
+      x: vp.x,
+      y: vp.y,
+      radius: 70,
+      ttlMs: 3600,
+      maxTtlMs: 3600,
+      ownerId: 'v1',
+    });
+    room.projectiles.push({
+      id: 'enemy_bolt_190',
+      ownerId: 'archer_190',
+      ownerType: 'enemy',
+      style: 'arrow',
+      angle: Math.PI,
+      x: vp.x + 75, // within 70 + 8 = 78 outer rim shell
+      y: vp.y,
+      vx: -320,
+      vy: 0,
+      radius: 8,
+      damage: 45,
+      pierce: 1,
+      ttlMs: 1200,
+      color: '#EF4444',
+    } as any);
+    room.tick(50);
+    const reflected = room.projectiles.find((pr) => pr.id === 'enemy_bolt_190');
+    assert.ok(reflected, 'Reflected projectile must remain in flight heading back toward the enemy');
+    assert.strictEqual(reflected!.ownerType, 'player', 'Reflected projectile must convert to friendly player ownership');
+    assert.strictEqual(reflected!.reflectedByAegis, true, 'Reflected projectile must carry reflectedByAegis flag');
+    assert.ok(reflected!.vx > 0, `Reflected projectile must reverse velocity toward enemy (vx=${reflected!.vx})`);
+    assert.strictEqual(reflected!.targetEnemyId, 'archer_190', 'Reflected projectile must target firing enemy');
+
+    // Verify drawEnhancedProjectile & spawnProjectileWake handle reflectedByAegis cleanly
+    drawEnhancedProjectile(mockCtx as any, reflected!, t0);
+    pm.spawnProjectileWake(reflected!, t0 + 50);
+
+    // Advance simulation until reflected projectile hits archer_190
+    for (let tickIdx = 0; tickIdx < 16; tickIdx++) {
+      room.tick(50);
+    }
+    assert.ok(archer.hp < 500, `Reflected projectile must fly back and damage enemy (archer.hp=${archer.hp})`);
+    assert.strictEqual(vp.hp, vp.maxHp, 'Protected hero inside Aegis dome must take zero damage from reflected projectile');
+  });
+
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);
   if (passed !== total) {
     throw new Error(`Some regression tests failed: ${passed}/${total}`);

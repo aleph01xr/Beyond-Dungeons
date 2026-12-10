@@ -14,7 +14,7 @@ services:
       - key: MIGRATION_ADMIN_SECRET
         generateValue: true
       - key: ADMIN_BOOTSTRAP_PASSWORD
-        generateValue: true
+        sync: false
       - key: ALLOWED_ORIGINS
         value: "https://beyond-game-sg.onrender.com"
       - key: DATABASE_URL
