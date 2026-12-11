@@ -130,6 +130,11 @@ import {
   isEditableEventTarget,
 } from '../client/desktopInput.ts';
 import { voiceManager } from '../client/voice/voiceClient.ts';
+import { drawStatusPixelIcon } from '../client/statusPixelSprites.ts';
+import {
+  collectEnemyActiveStatuses,
+  collectPlayerActiveStatuses,
+} from '../shared/statusEffects.ts';
 import {
   getDamageTypeColor,
   getDamageTypeFamily,
@@ -1433,11 +1438,14 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
       number,
       GameSnapshot['roomClearedFlags'][number]
     >();
-    const enemyStatusIcons: string[] = [];
-    const enemyStatusColors: string[] = [];
     const scratchProj = {} as ProjectileState;
     const floatOffsetsBuf: number[] = [];
     const textWidthCache = new Map<string, number>();
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        textWidthCache.clear();
+      });
+    }
     const measureTextCached = (font: string, text: string): number => {
       const key = `${font}|${text}`;
       let w = textWidthCache.get(key);
@@ -5892,63 +5900,24 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
           sfx.stopFootstepsForPlayer(p.id);
         }
 
-        // Floor Status Effects Visual Feedback
+        // Ground AoE Status Telegraphs for Voidmarked & Condemned (crisp icons drawn in Pass 2C)
         if (p.statuses && p.statuses.length > 0) {
-          const statusCount = p.statuses.length;
-          p.statuses.forEach((s, sIdx) => {
-            const angle = (now * 0.002) + (sIdx * (Math.PI * 2) / statusCount);
-            const dist = 22 + Math.sin(now * 0.003 + sIdx) * 3;
-            const sx = hx + Math.cos(angle) * dist;
-            const sy = hy - 10 + Math.sin(angle) * (dist * 0.4);
-
-            let color = '#CBD5E1';
-            let char = '●';
-
-            if (s.type === 'guard_broken') { color = '#60A5FA'; char = '!'; }
-            else if (s.type === 'frostbite') { color = '#38BDF8'; char = '*'; }
-            else if (s.type === 'scorched') { color = '#EF4444'; char = '^'; }
-            else if (s.type === 'voidmarked') { 
-              color = '#A855F7'; char = 'o'; 
-              // Pulsing radius for voidmark detonation
-              if (s.detonationTimerMs !== undefined) {
-                const pct = 1 - (s.detonationTimerMs / 3000);
-                ctx.strokeStyle = `rgba(168, 85, 247, ${0.4 + Math.sin(now * 0.02) * 0.2})`;
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.arc(hx, hy, 95 * pct, 0, Math.PI * 2);
-                ctx.stroke();
-              }
+          for (const s of p.statuses) {
+            if (s.type === 'voidmarked' && s.detonationTimerMs !== undefined) {
+              const pct = Math.max(0, Math.min(1, 1 - s.detonationTimerMs / 3000));
+              ctx.strokeStyle = `rgba(168, 85, 247, ${0.4 + Math.sin(now * 0.02) * 0.2})`;
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(hx, hy, 95 * pct, 0, Math.PI * 2);
+              ctx.stroke();
+            } else if (s.type === 'condemned' && s.detonationTimerMs !== undefined) {
+              const pulse = 0.5 + Math.sin(now * 0.01) * 0.2;
+              ctx.fillStyle = `rgba(253, 224, 71, ${0.05 * pulse})`;
+              ctx.beginPath();
+              ctx.arc(hx, hy, 45, 0, Math.PI * 2);
+              ctx.fill();
             }
-            else if (s.type === 'disoriented') { color = '#818CF8'; char = '?'; }
-            else if (s.type === 'charmed') { color = '#FDE68A'; char = '+'; }
-            else if (s.type === 'ashen_curse') { color = '#D9AA52'; char = 'x'; }
-            else if (s.type === 'silenced') { color = '#A855F7'; char = 'X'; }
-            else if (s.type === 'impaled') { color = '#FBBF24'; char = '|'; }
-            else if (s.type === 'condemned') { 
-              color = '#FDE047'; char = '!'; 
-              // Radiant judgment circle
-              if (s.detonationTimerMs !== undefined) {
-                const pulse = 0.5 + Math.sin(now * 0.01) * 0.2;
-                ctx.fillStyle = `rgba(253, 224, 71, ${0.05 * pulse})`;
-                ctx.beginPath();
-                ctx.arc(hx, hy, 45, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-
-            ctx.fillStyle = color;
-            ctx.font = 'bold 10px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(char, sx, sy);
-            
-            // Draw small timer arc
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(sx, sy, 7, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (s.durationMs / s.maxDurationMs)));
-            ctx.stroke();
-          });
+          }
         }
 
         // True 8-directional character facing:
@@ -6374,29 +6343,30 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             ctx.fillText(bossTitle, ex, barY - 8);
           }
 
-          enemyStatusIcons.length = 0;
-          enemyStatusColors.length = 0;
-          if ((en.burnedMs ?? 0) > 0) { enemyStatusIcons.push('BRN'); enemyStatusColors.push('#F97316'); }
-          if ((en.frozenMs ?? 0) > 0) { enemyStatusIcons.push('FRZ'); enemyStatusColors.push('#38BDF8'); }
-          if ((en.shockedMs ?? 0) > 0) { enemyStatusIcons.push('SHK'); enemyStatusColors.push('#FBBF24'); }
-          if ((en.poisonedMs ?? 0) > 0) { enemyStatusIcons.push('PSN'); enemyStatusColors.push('#22C55E'); }
-          if ((en.bleedingMs ?? 0) > 0) { enemyStatusIcons.push('BLD'); enemyStatusColors.push('#EF4444'); }
-          if ((en.stunnedMs ?? 0) > 0) { enemyStatusIcons.push('STN'); enemyStatusColors.push('#EAB308'); }
-
-          if (enemyStatusIcons.length > 0) {
-            const badgeSpacing = 18;
-            const totalW = enemyStatusIcons.length * badgeSpacing;
-            const startX = ex - totalW / 2 + 9;
-            const badgeY = ey - rScaled - 8;
-            ctx.font = '700 9px "Pixelify Sans", "JetBrains Mono", monospace';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            for (let idx = 0; idx < enemyStatusIcons.length; idx++) {
-              const bx = startX + idx * badgeSpacing;
-              ctx.fillStyle = 'rgba(15, 15, 22, 0.85)';
-              ctx.fillRect(bx - 8, badgeY - 6, 16, 12);
-              ctx.fillStyle = enemyStatusColors[idx];
-              ctx.fillText(enemyStatusIcons[idx], bx, badgeY);
+          const enemyStatuses = collectEnemyActiveStatuses(en);
+          if (enemyStatuses.length > 0) {
+            const boxSize = 16;
+            const iconSize = 12;
+            const spacing = 18;
+            const totalW = enemyStatuses.length * spacing - 2;
+            const startX = Math.round(ex - totalW / 2);
+            const topY = en.kind === 'boss' ? Math.round(barY - 34) : Math.round(barY - 21);
+            for (let idx = 0; idx < enemyStatuses.length; idx++) {
+              const st = enemyStatuses[idx];
+              const bx = startX + idx * spacing;
+              const ratio = Math.max(0, Math.min(1, st.durationMs / Math.max(1, st.maxDurationMs)));
+              ctx.fillStyle = '#090810';
+              ctx.fillRect(bx, topY, boxSize, boxSize + 3);
+              ctx.fillStyle = st.meta.color;
+              ctx.fillRect(bx, topY, boxSize, 1);
+              ctx.fillRect(bx, topY + boxSize - 1, boxSize, 1);
+              ctx.fillRect(bx, topY, 1, boxSize);
+              ctx.fillRect(bx + boxSize - 1, topY, 1, boxSize);
+              drawStatusPixelIcon(ctx, st.id, bx + 2, topY + 2, iconSize);
+              ctx.fillStyle = '#181624';
+              ctx.fillRect(bx + 1, topY + boxSize + 1, boxSize - 2, 2);
+              ctx.fillStyle = st.meta.color;
+              ctx.fillRect(bx + 1, topY + boxSize + 1, Math.max(1, Math.round((boxSize - 2) * ratio)), 2);
             }
           }
         }
@@ -6525,6 +6495,39 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
             ctx.strokeStyle = '#C4B5FD';
             ctx.lineWidth = 1;
             ctx.strokeRect(ebX - 1.5, ebY - 1.5, ebW + 3, 7);
+          }
+
+          const playerStatuses = collectPlayerActiveStatuses(p);
+          if (playerStatuses.length > 0) {
+            const boxSize = 16;
+            const iconSize = 12;
+            const spacing = 18;
+            const totalW = playerStatuses.length * spacing - 2;
+            const startX = Math.round(hx - totalW / 2);
+            const hasCrown = p.id === pvpLeaderId;
+            const hasCast = Boolean((p.spellCastState && p.spellCastState.totalMs > 0) || barEclipseCharge > 0);
+            let topAnchor = badgeY - 12;
+            if (isLocalPlayer) topAnchor = Math.min(topAnchor, badgeY - 24);
+            if (hasCrown) topAnchor = Math.min(topAnchor, (isLocalPlayer ? badgeY - 25 : badgeY - 16) - 12);
+            if (hasCast) topAnchor = Math.min(topAnchor, hy - Math.round(52 * zoom) - 6);
+            const topY = Math.round(topAnchor - boxSize - 4);
+            for (let idx = 0; idx < playerStatuses.length; idx++) {
+              const st = playerStatuses[idx];
+              const bx = startX + idx * spacing;
+              const ratio = Math.max(0, Math.min(1, st.durationMs / Math.max(1, st.maxDurationMs)));
+              ctx.fillStyle = '#090810';
+              ctx.fillRect(bx, topY, boxSize, boxSize + 3);
+              ctx.fillStyle = st.meta.color;
+              ctx.fillRect(bx, topY, boxSize, 1);
+              ctx.fillRect(bx, topY + boxSize - 1, boxSize, 1);
+              ctx.fillRect(bx, topY, 1, boxSize);
+              ctx.fillRect(bx + boxSize - 1, topY, 1, boxSize);
+              drawStatusPixelIcon(ctx, st.id, bx + 2, topY + 2, iconSize);
+              ctx.fillStyle = '#181624';
+              ctx.fillRect(bx + 1, topY + boxSize + 1, boxSize - 2, 2);
+              ctx.fillStyle = st.meta.color;
+              ctx.fillRect(bx + 1, topY + boxSize + 1, Math.max(1, Math.round((boxSize - 2) * ratio)), 2);
+            }
           }
         }
 
@@ -6674,7 +6677,7 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
               ctx.translate(sx, sy);
               if (isMajorStatus) {
                 const statusFont = isDialogue
-                  ? '600 13px "Pixelify Sans", "Plus Jakarta Sans", sans-serif'
+                  ? '600 13px "DungeonFont", "Pixelify Sans", "Plus Jakarta Sans", sans-serif'
                   : '700 13px "Pixelify Sans", "JetBrains Mono", monospace';
                 const textW = measureTextCached(statusFont, ft.text);
                 ctx.font = statusFont;
@@ -6834,8 +6837,8 @@ const GameCanvasComponent: React.FC<GameCanvasProps> = ({
         const maxLineChars = isMobileScreen ? 27 : 34;
         const wrappedLines = wrapDialogueLines(tw.fullText, maxLineChars);
         const bodyFont = isMobileScreen
-          ? '500 12.5px "Pixelify Sans", "Plus Jakarta Sans", sans-serif'
-          : '500 13px "Pixelify Sans", "Plus Jakarta Sans", sans-serif';
+          ? '500 12.5px "DungeonFont", "Pixelify Sans", "Plus Jakarta Sans", sans-serif'
+          : '500 13px "DungeonFont", "Pixelify Sans", "Plus Jakarta Sans", sans-serif';
         const headerFont = '700 10.5px "Pixelify Sans", "JetBrains Mono", monospace';
         const hintFont = '700 9px "Pixelify Sans", "JetBrains Mono", monospace';
 

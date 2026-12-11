@@ -257,7 +257,7 @@ export const PixelRpgDialogBox: React.FC<{
         {speaker}
       </div>
     )}
-    <div className="space-y-0.5 font-display text-xs sm:text-sm text-[#F4EFE4] leading-snug">
+    <div className="space-y-0.5 font-dialogue text-xs sm:text-sm text-[#F4EFE4] leading-snug">
       {lines.map((line, i) => (
         <p key={i} className="m-0">
           {line}

@@ -22,6 +22,7 @@ import { PixelHeroPreview } from './PixelHeroPreview.tsx';
 import { ArmamentFrame } from './ArmamentIcon.tsx';
 import { TacticalSkillIcon } from './TacticalSkillIcon.tsx';
 import { ArcanistScrollIcon } from './ArcanistScrollIcon.tsx';
+import { RelicPixelFrame } from './RelicPixelIcon.tsx';
 import { StatIcon } from './StatIcon.tsx';
 import { COMBAT_STAT_COLORS, PRIMARY_STAT_ORDER, PRIMARY_STAT_THEME, getPrimaryStatColor } from '../shared/statTheme.ts';
 import { PixelCornerRivets } from './PixelUiChrome.tsx';
@@ -572,24 +573,33 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                             }`}
                           >
                             <div
-                              className="flex-1 cursor-pointer space-y-1"
+                              className="flex-1 cursor-pointer flex items-start gap-3 min-w-0"
                               onClick={() => {
                                 sfx.playUiClick();
                                 setSelectedRelic(isSelected ? null : relic);
                               }}
                             >
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-[#FCD34D]">
-                                  Slot {slotIndex + 1}
-                                </span>
-                                <span className="font-mono text-xs font-bold" style={{ color: relic.accent }}>
-                                  {relic.name}
-                                </span>
-                                <span className="text-[9px] font-mono px-1.5 py-0.2 border bg-[#252336]" style={{ borderColor: `${relic.accent}66`, color: relic.accent }}>
-                                  {relic.category}
-                                </span>
+                              <RelicPixelFrame
+                                relicId={relic.id}
+                                accent={relic.accent}
+                                size={28}
+                                boxSize={40}
+                                className="mt-0.5"
+                              />
+                              <div className="flex-1 min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-[#FCD34D]">
+                                    Slot {slotIndex + 1}
+                                  </span>
+                                  <span className="font-mono text-xs font-bold" style={{ color: relic.accent }}>
+                                    {relic.name}
+                                  </span>
+                                  <span className="text-[9px] font-mono px-1.5 py-0.2 border bg-[#252336]" style={{ borderColor: `${relic.accent}66`, color: relic.accent }}>
+                                    {relic.category}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-[#A19FAF] leading-relaxed">{relic.summary}</p>
                               </div>
-                              <p className="text-[11px] text-[#A19FAF] leading-relaxed">{relic.summary}</p>
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0 self-end sm:self-start">
@@ -655,8 +665,13 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                 {selectedRelic && (
                   <div className="pixel-plaque p-4 space-y-2 border-2 border-[#FCD34D]">
                     <div className="flex items-center justify-between border-b border-[#353442] pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono font-bold text-[#FCD34D] bg-[#252336] px-1.5 py-0.5 border border-[#353442]">[RELIC]</span>
+                      <div className="flex items-center gap-2.5">
+                        <RelicPixelFrame
+                          relicId={selectedRelic.id}
+                          accent={selectedRelic.accent}
+                          size={30}
+                          boxSize={42}
+                        />
                         <div>
                           <h4 className="font-mono text-sm font-bold" style={{ color: selectedRelic.accent }}>
                             {selectedRelic.name}
@@ -1076,26 +1091,35 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
                         }`}
                       >
                         <div
-                          className="cursor-pointer space-y-1.5"
+                          className="cursor-pointer flex items-start gap-3 min-w-0"
                           onClick={() => {
                             sfx.playUiClick();
                             setSelectedRelic(isSelected ? null : relic);
                           }}
                         >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-[#38BDF8]">
-                                Vault {slotIdx + 1}
-                              </span>
-                              <span className="font-mono text-xs font-bold" style={{ color: relic.accent }}>
-                                {relic.name}
+                          <RelicPixelFrame
+                            relicId={relic.id}
+                            accent={relic.accent}
+                            size={28}
+                            boxSize={38}
+                            className="mt-0.5"
+                          />
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#252336] border border-[#353442] text-[#38BDF8] shrink-0">
+                                  Vault {slotIdx + 1}
+                                </span>
+                                <span className="font-mono text-xs font-bold truncate" style={{ color: relic.accent }}>
+                                  {relic.name}
+                                </span>
+                              </div>
+                              <span className="text-[9px] font-mono px-1.5 py-0.2 border bg-[#252336] shrink-0" style={{ borderColor: `${relic.accent}66`, color: relic.accent }}>
+                                {relic.category}
                               </span>
                             </div>
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 border bg-[#252336]" style={{ borderColor: `${relic.accent}66`, color: relic.accent }}>
-                              {relic.category}
-                            </span>
+                            <p className="text-[11px] text-[#A19FAF] leading-relaxed line-clamp-2">{relic.summary}</p>
                           </div>
-                          <p className="text-[11px] text-[#A19FAF] leading-relaxed line-clamp-2">{relic.summary}</p>
                         </div>
 
                         <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#353442]">
@@ -1441,14 +1465,22 @@ export const CharacterInventoryModal: React.FC<CharacterInventoryModalProps> = (
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center gap-2 font-mono text-xs">
-                  <span className="text-[#A19FAF]">Artifact:</span>
-                  <span className="font-bold text-white" style={{ color: confirmDelete.relic.accent }}>
-                    {confirmDelete.relic.name}
-                  </span>
-                  <span className="text-[10px] text-[#A19FAF]">
-                    ({confirmDelete.fromStorage ? 'From Vault' : 'Equipped'})
-                  </span>
+                <div className="flex items-center gap-3 font-mono text-xs">
+                  <RelicPixelFrame
+                    relicId={confirmDelete.relic.id}
+                    accent={confirmDelete.relic.accent}
+                    size={28}
+                    boxSize={38}
+                  />
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="text-[#A19FAF]">Artifact:</span>
+                    <span className="font-bold text-white" style={{ color: confirmDelete.relic.accent }}>
+                      {confirmDelete.relic.name}
+                    </span>
+                    <span className="text-[10px] text-[#A19FAF]">
+                      ({confirmDelete.fromStorage ? 'From Vault' : 'Equipped'})
+                    </span>
+                  </div>
                 </div>
                 <p className="text-xs text-[#E2E8F0] font-mono leading-relaxed">
                   Destroy <span className="font-bold text-white">{confirmDelete.relic.name}</span> for <span className="font-bold text-[#FCD34D]">+{DISMANTLE_GOLD_REWARD}g</span>?

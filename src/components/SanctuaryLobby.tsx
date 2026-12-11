@@ -14,6 +14,8 @@ import {
   ALL_STATUS_EFFECTS,
 } from '../shared/statusEffects.ts';
 import { PixelHeroPreview } from './PixelHeroPreview.tsx';
+import { RelicPixelFrame } from './RelicPixelIcon.tsx';
+import { StatusPixelFrame } from './StatusPixelIcon.tsx';
 import { StatIcon } from './StatIcon.tsx';
 import {
   resolveActiveTacticalDef,
@@ -992,19 +994,28 @@ export const SanctuaryLobby: React.FC<SanctuaryLobbyProps> = ({
                     if (relicFilter === 'coop') return relic.category === 'Co-op';
                     return true;
                   }).map((relic) => (
-                    <div key={relic.id} className="stone-plaque p-3.5 space-y-1.5 relative">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3
-                          style={{ color: relic.accent }}
-                          className="font-display text-base font-bold [text-shadow:1px_1px_0_#09080E]"
-                        >
-                          {relic.name}
-                        </h3>
-                        <span className="text-[10px] text-[#9E9CAE] font-mono uppercase">
-                          {relic.category}
-                        </span>
+                    <div key={relic.id} className="stone-plaque p-3.5 flex items-start gap-3 relative">
+                      <RelicPixelFrame
+                        relicId={relic.id}
+                        accent={relic.accent}
+                        size={30}
+                        boxSize={42}
+                        className="mt-0.5"
+                      />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3
+                            style={{ color: relic.accent }}
+                            className="font-display text-base font-bold [text-shadow:1px_1px_0_#09080E] truncate"
+                          >
+                            {relic.name}
+                          </h3>
+                          <span className="text-[10px] text-[#9E9CAE] font-mono uppercase shrink-0">
+                            {relic.category}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#C7C5D5] leading-snug">{relic.summary}</p>
                       </div>
-                      <p className="text-xs text-[#C7C5D5] leading-snug">{relic.summary}</p>
                     </div>
                   ))}
                 </div>
@@ -1045,19 +1056,28 @@ export const SanctuaryLobby: React.FC<SanctuaryLobbyProps> = ({
                       ? Object.values(GUARDIAN_STATUS_EFFECTS)
                       : Object.values(COMBAT_STATUS_EFFECTS)
                   ).map((meta) => (
-                    <div key={meta.id} className="stone-plaque p-3.5 space-y-1.5 relative">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3
-                          style={{ color: meta.color }}
-                          className="font-display text-base font-bold [text-shadow:1px_1px_0_#09080E]"
-                        >
-                          {meta.name}
-                        </h3>
-                        <span className="text-[10px] text-[#9E9CAE] font-mono uppercase">
-                          {meta.category === 'guardian' ? 'Boss Affliction' : 'Combat Proc'}
-                        </span>
+                    <div key={meta.id} className="stone-plaque p-3.5 flex items-start gap-3 relative">
+                      <StatusPixelFrame
+                        statusId={meta.id}
+                        color={meta.color}
+                        size={28}
+                        boxSize={40}
+                        className="mt-0.5"
+                      />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3
+                            style={{ color: meta.color }}
+                            className="font-display text-base font-bold [text-shadow:1px_1px_0_#09080E] truncate"
+                          >
+                            {meta.name}
+                          </h3>
+                          <span className="text-[10px] text-[#9E9CAE] font-mono uppercase shrink-0">
+                            {meta.category === 'guardian' ? 'Boss Affliction' : 'Combat Proc'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#C7C5D5] leading-snug">{meta.summary}</p>
                       </div>
-                      <p className="text-xs text-[#C7C5D5] leading-snug">{meta.summary}</p>
                     </div>
                   ))}
                 </div>

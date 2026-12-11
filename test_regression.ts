@@ -18339,6 +18339,138 @@ async function runRegressionTests() {
     assert.strictEqual(vp.hp, vp.maxHp, 'Protected hero inside Aegis dome must take zero damage from reflected projectile');
   });
 
+  // --- Test 191: DungeonFont.ttf Scoped Strictly to Dialogues ---
+  await test('191. Custom DungeonFont.ttf loads via @font-face and applies strictly to dialogue UI and world dialogue boxes', async () => {
+    assert.ok(fs.existsSync(path.join(process.cwd(), 'DungeonFont.ttf')), 'DungeonFont.ttf must exist at project root');
+    const cssSrc = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
+    assert.ok(cssSrc.includes('@font-face') && cssSrc.includes('DungeonFont.ttf') && cssSrc.includes('"DungeonFont"'), 'index.css must declare @font-face for DungeonFont pointing to DungeonFont.ttf');
+    assert.ok(
+      cssSrc.includes('--font-display: "Pixelify Sans"') &&
+        cssSrc.includes('--font-sans: "Plus Jakarta Sans"') &&
+        cssSrc.includes('--font-mono: "JetBrains Mono"') &&
+        cssSrc.includes('.font-dialogue') &&
+        cssSrc.includes('font-family: "DungeonFont"'),
+      'index.css must keep original global theme font tokens and scope DungeonFont to .font-dialogue'
+    );
+
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+    const chromeSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/PixelUiChrome.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const npcSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/npcSprites.ts'), 'utf8');
+    const decoSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/dungeonDecorations.ts'), 'utf8');
+    const fallenSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/fallenPlayerSprite.ts'), 'utf8');
+    const dungeonFontCount = (canvasSrc.match(/"DungeonFont"/g) || []).length;
+    assert.strictEqual(dungeonFontCount, 3, `GameCanvas must use DungeonFont strictly on spoken dialogue body & quotes while keeping NPC header name in normal font (got ${dungeonFontCount})`);
+    assert.ok(chromeSrc.includes('font-dialogue') && chromeSrc.includes('font-display text-xs sm:text-sm font-bold'), 'PixelRpgDialogBox must keep speaker name in normal font-display and lines in font-dialogue');
+    assert.ok(runViewSrc.includes('font-dialogue'), 'DungeonRunView NPC dialogue option buttons must apply font-dialogue');
+    assert.ok(!npcSrc.includes('"DungeonFont"') && !decoSrc.includes('"DungeonFont"') && !fallenSrc.includes('"DungeonFont"'), 'Non-dialogue world labels must keep original fonts');
+  });
+
+  // --- Test 192: Distinct 24x24 Pixel-Art Relic Icons Across All UI Surfaces ---
+  await test('192. Distinct 24x24 Pixel-Art Relic Icons for All 16 Relics Across Draft Modal, Inventory, Sanctuary Codex & Admin Picker', async () => {
+    const { RELIC_CATALOG } = await import('./src/shared/types.ts');
+    const { getRelicIconSpans } = await import('./src/components/RelicPixelIcon.tsx');
+    const relicIconSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/RelicPixelIcon.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const invSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/CharacterInventoryModal.tsx'), 'utf8');
+    const lobbySrc = fs.readFileSync(path.join(process.cwd(), 'src/components/SanctuaryLobby.tsx'), 'utf8');
+    const adminSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/AdminPanel.tsx'), 'utf8');
+
+    assert.ok(relicIconSrc.includes('shapeRendering="crispEdges"') && relicIconSrc.includes('PixelSprite24'));
+    assert.strictEqual(RELIC_CATALOG.length, 16, 'Expected 16 relics in RELIC_CATALOG');
+
+    const signatures = new Set<string>();
+    for (const relic of RELIC_CATALOG) {
+      assert.ok(relicIconSrc.includes(`case '${relic.id}':`), `RelicPixelIcon must define dedicated art for ${relic.id}`);
+      const spans = getRelicIconSpans(relic.id);
+      assert.ok(spans.length >= 18, `${relic.id} sprite must have detailed pixel spans (got ${spans.length})`);
+      const sig = JSON.stringify(spans);
+      assert.ok(!signatures.has(sig), `Relic ${relic.id} must have a distinct sprite silhouette/palette`);
+      signatures.add(sig);
+    }
+
+    assert.ok(runViewSrc.includes('RelicPixelIcon.tsx') && runViewSrc.includes('<RelicPixelFrame'), 'DungeonRunView must render RelicPixelFrame in Relic Draft modal');
+    const invMatches = invSrc.match(/<RelicPixelFrame/g) || [];
+    assert.ok(invMatches.length >= 4, `CharacterInventoryModal must render RelicPixelFrame across Equipped Slots, Inspector, Vault Storage, and Dismantle modal (got ${invMatches.length})`);
+    assert.ok(lobbySrc.includes('RelicPixelIcon.tsx') && lobbySrc.includes('<RelicPixelFrame'), 'SanctuaryLobby codex must render RelicPixelFrame');
+    assert.ok(adminSrc.includes('RelicPixelIcon.tsx') && adminSrc.includes('<RelicPixelFrame'), 'AdminPanel relic picker must render RelicPixelFrame');
+  });
+
+  // --- Test 193: Distinct 16x16 Status Effect Pixel Icons Across Combat Canvas, HUD & Codex ---
+  await test('193. All 19 Status Effects Render Distinct 16x16 Pixel Icons in Combat Canvas, HUD & Codex', async () => {
+    const {
+      ALL_STATUS_EFFECTS,
+      collectEnemyActiveStatuses,
+      collectPlayerActiveStatuses,
+    } = await import('./src/shared/statusEffects.ts');
+    const { getStatusIconSpans } = await import('./src/client/statusPixelSprites.ts');
+
+    const spriteSrc = fs.readFileSync(path.join(process.cwd(), 'src/client/statusPixelSprites.ts'), 'utf8');
+    const iconCompSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/StatusPixelIcon.tsx'), 'utf8');
+    const lobbySrc = fs.readFileSync(path.join(process.cwd(), 'src/components/SanctuaryLobby.tsx'), 'utf8');
+    const runViewSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/DungeonRunView.tsx'), 'utf8');
+    const canvasSrc = fs.readFileSync(path.join(process.cwd(), 'src/components/GameCanvas.tsx'), 'utf8');
+
+    assert.strictEqual(ALL_STATUS_EFFECTS.length, 19, 'Expected 19 total status effects (10 guardian + 9 combat)');
+    assert.ok(iconCompSrc.includes('shapeRendering="crispEdges"'), 'StatusPixelIcon must use crispEdges SVG');
+
+    const signatures = new Set<string>();
+    for (const meta of ALL_STATUS_EFFECTS) {
+      assert.ok(spriteSrc.includes(`case '${meta.id}':`), `statusPixelSprites must define dedicated pixel art for ${meta.id}`);
+      const spans = getStatusIconSpans(meta.id);
+      assert.ok(spans.length >= 10, `${meta.id} status sprite must have rich pixel spans (got ${spans.length})`);
+      const sig = JSON.stringify(spans);
+      assert.ok(!signatures.has(sig), `Status ${meta.id} must have a distinct sprite silhouette/palette`);
+      signatures.add(sig);
+    }
+
+    const enemyStatuses = collectEnemyActiveStatuses({
+      burnedMs: 1200,
+      frozenMs: 900,
+      shockedMs: 2100,
+      poisonedMs: 3000,
+      bleedingMs: 1800,
+      stunnedMs: 700,
+      slowedMs: 1500,
+      silencedMs: 1400,
+      markedMs: 4000,
+    });
+    assert.deepStrictEqual(
+      enemyStatuses.map((s) => s.id),
+      ['burn', 'freeze', 'shock', 'poison', 'bleed', 'stun', 'slow', 'silence', 'marked'],
+      'collectEnemyActiveStatuses must return all 9 combat procs'
+    );
+
+    const playerStatuses = collectPlayerActiveStatuses({
+      statuses: [
+        { id: 's1', type: 'voidmarked', durationMs: 2200, maxDurationMs: 3000 },
+        { id: 's2', type: 'silenced', durationMs: 1500, maxDurationMs: 2500 },
+      ],
+      burnedMs: 800,
+      frozenMs: 0,
+      shockedMs: 0,
+      poisonedMs: 0,
+      bleedingMs: 0,
+      stunnedMs: 600,
+      slowedMs: 0,
+      silencedMs: 1200,
+    });
+    assert.deepStrictEqual(
+      playerStatuses.map((s) => s.id),
+      ['voidmarked', 'silenced', 'burn', 'stun'],
+      'collectPlayerActiveStatuses must merge guardian statuses and combat procs without duplicating silence'
+    );
+
+    assert.ok(lobbySrc.includes('<StatusPixelFrame'), 'SanctuaryLobby codex must render StatusPixelFrame');
+    assert.ok((runViewSrc.match(/<StatusPixelIcon/g) || []).length >= 4, 'DungeonRunView must render StatusPixelIcon in Boss HUD, Party Cards, Player HUD & Hotbar');
+    assert.ok(
+      canvasSrc.includes('drawStatusPixelIcon') &&
+        canvasSrc.includes('collectEnemyActiveStatuses') &&
+        canvasSrc.includes('collectPlayerActiveStatuses'),
+      'GameCanvas must draw crisp pixel status icons in combat for enemies, bosses, and players'
+    );
+  });
+
   console.log(`\nAll regression tests completed: ${passed}/${total} passed.`);
   if (passed !== total) {
     throw new Error(`Some regression tests failed: ${passed}/${total}`);

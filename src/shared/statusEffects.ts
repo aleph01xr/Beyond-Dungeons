@@ -1,4 +1,4 @@
-import type { PlayerStatusType } from './types.ts';
+import type { EnemyState, PlayerState, PlayerStatusType } from './types.ts';
 
 export type StatusCategory = 'guardian' | 'combat';
 
@@ -336,3 +336,96 @@ export function getStatusEffectMeta(id: string): StatusEffectMeta {
     iconSlotId: `icon_status_${id}`,
   };
 }
+
+export interface ActiveStatusEntry {
+  id: string;
+  durationMs: number;
+  maxDurationMs: number;
+  meta: StatusEffectMeta;
+}
+
+export function collectEnemyActiveStatuses(
+  en: Pick<
+    EnemyState,
+    | 'burnedMs'
+    | 'frozenMs'
+    | 'shockedMs'
+    | 'poisonedMs'
+    | 'bleedingMs'
+    | 'stunnedMs'
+    | 'slowedMs'
+    | 'silencedMs'
+    | 'markedMs'
+  >
+): ActiveStatusEntry[] {
+  const out: ActiveStatusEntry[] = [];
+  if ((en.burnedMs ?? 0) > 0) out.push({ id: 'burn', durationMs: en.burnedMs, maxDurationMs: 4500, meta: getStatusEffectMeta('burn') });
+  if ((en.frozenMs ?? 0) > 0) out.push({ id: 'freeze', durationMs: en.frozenMs, maxDurationMs: 2500, meta: getStatusEffectMeta('freeze') });
+  if ((en.shockedMs ?? 0) > 0) out.push({ id: 'shock', durationMs: en.shockedMs, maxDurationMs: 5000, meta: getStatusEffectMeta('shock') });
+  if ((en.poisonedMs ?? 0) > 0) out.push({ id: 'poison', durationMs: en.poisonedMs, maxDurationMs: 6000, meta: getStatusEffectMeta('poison') });
+  if ((en.bleedingMs ?? 0) > 0) out.push({ id: 'bleed', durationMs: en.bleedingMs, maxDurationMs: 5000, meta: getStatusEffectMeta('bleed') });
+  if ((en.stunnedMs ?? 0) > 0) out.push({ id: 'stun', durationMs: en.stunnedMs, maxDurationMs: 2000, meta: getStatusEffectMeta('stun') });
+  if ((en.slowedMs ?? 0) > 0) out.push({ id: 'slow', durationMs: en.slowedMs, maxDurationMs: 3500, meta: getStatusEffectMeta('slow') });
+  if ((en.silencedMs ?? 0) > 0) out.push({ id: 'silence', durationMs: en.silencedMs, maxDurationMs: 3500, meta: getStatusEffectMeta('silence') });
+  if ((en.markedMs ?? 0) > 0) out.push({ id: 'marked', durationMs: en.markedMs, maxDurationMs: 6500, meta: getStatusEffectMeta('marked') });
+  return out;
+}
+
+export function collectPlayerActiveStatuses(
+  p: Pick<
+    PlayerState,
+    | 'statuses'
+    | 'burnedMs'
+    | 'frozenMs'
+    | 'shockedMs'
+    | 'poisonedMs'
+    | 'bleedingMs'
+    | 'stunnedMs'
+    | 'slowedMs'
+    | 'silencedMs'
+  >
+): ActiveStatusEntry[] {
+  const out: ActiveStatusEntry[] = [];
+  const seenIds = new Set<string>();
+
+  if (p.statuses && p.statuses.length > 0) {
+    for (const s of p.statuses) {
+      if (s.durationMs <= 0) continue;
+      seenIds.add(s.type);
+      out.push({
+        id: s.type,
+        durationMs: s.durationMs,
+        maxDurationMs: Math.max(1, s.maxDurationMs || s.durationMs),
+        meta: getStatusEffectMeta(s.type),
+      });
+    }
+  }
+
+  if ((p.burnedMs ?? 0) > 0 && !seenIds.has('scorched') && !seenIds.has('burn')) {
+    out.push({ id: 'burn', durationMs: p.burnedMs, maxDurationMs: 4500, meta: getStatusEffectMeta('burn') });
+  }
+  if ((p.frozenMs ?? 0) > 0 && !seenIds.has('frostbite') && !seenIds.has('freeze')) {
+    out.push({ id: 'freeze', durationMs: p.frozenMs, maxDurationMs: 2500, meta: getStatusEffectMeta('freeze') });
+  }
+  if ((p.shockedMs ?? 0) > 0 && !seenIds.has('shock')) {
+    out.push({ id: 'shock', durationMs: p.shockedMs, maxDurationMs: 5000, meta: getStatusEffectMeta('shock') });
+  }
+  if ((p.poisonedMs ?? 0) > 0 && !seenIds.has('poison')) {
+    out.push({ id: 'poison', durationMs: p.poisonedMs, maxDurationMs: 6000, meta: getStatusEffectMeta('poison') });
+  }
+  if ((p.bleedingMs ?? 0) > 0 && !seenIds.has('bleed')) {
+    out.push({ id: 'bleed', durationMs: p.bleedingMs, maxDurationMs: 5000, meta: getStatusEffectMeta('bleed') });
+  }
+  if ((p.stunnedMs ?? 0) > 0 && !seenIds.has('stun')) {
+    out.push({ id: 'stun', durationMs: p.stunnedMs, maxDurationMs: 2000, meta: getStatusEffectMeta('stun') });
+  }
+  if ((p.slowedMs ?? 0) > 0 && !seenIds.has('frostbite') && !seenIds.has('impaled') && !seenIds.has('slow')) {
+    out.push({ id: 'slow', durationMs: p.slowedMs, maxDurationMs: 3000, meta: getStatusEffectMeta('slow') });
+  }
+  if ((p.silencedMs ?? 0) > 0 && !seenIds.has('silenced') && !seenIds.has('silence')) {
+    out.push({ id: 'silence', durationMs: p.silencedMs, maxDurationMs: 3500, meta: getStatusEffectMeta('silence') });
+  }
+
+  return out;
+}
+

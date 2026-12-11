@@ -40,6 +40,8 @@ import {
   PixelDivider,
   PixelSkullCrest,
 } from './PixelUiChrome.tsx';
+import { RelicPixelFrame } from './RelicPixelIcon.tsx';
+import { StatusPixelIcon } from './StatusPixelIcon.tsx';
 import {
   HERO_CLASSES,
   MAX_ATTRIBUTE,
@@ -54,7 +56,11 @@ import {
   type PlayerInputState,
   type RoomSummary,
 } from '../shared/types.ts';
-import { getStatusEffectMeta } from '../shared/statusEffects.ts';
+import {
+  collectEnemyActiveStatuses,
+  collectPlayerActiveStatuses,
+  getStatusEffectMeta,
+} from '../shared/statusEffects.ts';
 import {
   computeArcanistSpellDamage,
   getArcanistScrollDef,
@@ -1253,6 +1259,29 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 <span className="text-[#34D399]">Wards Shattered</span>
               )}
             </div>
+            {(() => {
+              const bossStatuses = collectEnemyActiveStatuses(boss);
+              if (bossStatuses.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-1 mt-1 pt-1 border-t border-white/10">
+                  {bossStatuses.map((st) => {
+                    const sec = (st.durationMs / 1000).toFixed(1);
+                    return (
+                      <div
+                        key={st.id}
+                        className="px-1 py-0.5 border flex items-center gap-1 text-[9px] font-mono leading-none bg-[#0D0C14]/90"
+                        style={{ borderColor: `${st.meta.color}88` }}
+                      >
+                        <StatusPixelIcon statusId={st.id} size={13} />
+                        <span style={{ color: st.meta.color }} className="font-bold">
+                          {sec}s
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         );
       })()}
@@ -1377,6 +1406,24 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                       <span>{p.downed ? 'FALLEN' : 'ACTIVE'}</span>
                     </div>
                   )}
+                  {(() => {
+                    const allyStatuses = collectPlayerActiveStatuses(p);
+                    if (allyStatuses.length === 0) return null;
+                    return (
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {allyStatuses.slice(0, 5).map((st) => (
+                          <div
+                            key={st.id}
+                            title={`${st.meta.name} (${(st.durationMs / 1000).toFixed(1)}s)`}
+                            className="p-0.5 border bg-[#0E0D15]"
+                            style={{ borderColor: `${st.meta.color}88` }}
+                          >
+                            <StatusPixelIcon statusId={st.id} size={12} />
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -1424,45 +1471,50 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
           </div>
 
           {/* Status Effects directly below the HP bar */}
-          {me.statuses && me.statuses.length > 0 && (
-            <div className="pt-1 border-t border-[#2E2B3D] flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar">
-              {me.statuses.map((s) => {
-                const meta = getStatusEffectMeta(s.type);
-                const remainSec = (s.durationMs / 1000).toFixed(1);
-                const pct = Math.max(0, Math.min(100, (s.durationMs / s.maxDurationMs) * 100));
-                return (
-                  <div
-                    key={s.id}
-                    title={`${meta.name} (${remainSec}s): ${meta.summary}`}
-                    className="px-1.5 py-0.5 border flex items-center gap-1 text-[9px]"
-                    style={{
-                      borderColor: `${meta.color}88`,
-                      backgroundColor: `${meta.color}22`,
-                    }}
-                  >
-                    <span
-                      className="font-bold font-mono leading-none"
-                      style={{ color: meta.color }}
+          {(() => {
+            const activeMyStatuses = collectPlayerActiveStatuses(me);
+            if (activeMyStatuses.length === 0) return null;
+            return (
+              <div className="pt-1 border-t border-[#2E2B3D] flex flex-wrap gap-1 max-h-24 overflow-y-auto custom-scrollbar">
+                {activeMyStatuses.map((s) => {
+                  const meta = s.meta || getStatusEffectMeta(s.id);
+                  const remainSec = (s.durationMs / 1000).toFixed(1);
+                  const pct = Math.max(0, Math.min(100, (s.durationMs / s.maxDurationMs) * 100));
+                  return (
+                    <div
+                      key={s.id}
+                      title={`${meta.name} (${remainSec}s): ${meta.summary}`}
+                      className="px-1.5 py-0.5 border flex items-center gap-1 text-[9px]"
+                      style={{
+                        borderColor: `${meta.color}88`,
+                        backgroundColor: `${meta.color}22`,
+                      }}
                     >
-                      {meta.badge}
-                    </span>
-                    <span className="font-mono text-white/90 leading-none">
-                      {remainSec}s
-                    </span>
-                    <div className="w-4 h-1 bg-[#08070D] overflow-hidden">
-                      <div
-                        className="h-full"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: meta.color,
-                        }}
-                      />
+                      <StatusPixelIcon statusId={s.id} size={14} />
+                      <span
+                        className="font-bold font-mono leading-none"
+                        style={{ color: meta.color }}
+                      >
+                        {meta.badge}
+                      </span>
+                      <span className="font-mono text-white/90 leading-none">
+                        {remainSec}s
+                      </span>
+                      <div className="w-4 h-1 bg-[#08070D] overflow-hidden">
+                        <div
+                          className="h-full"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: meta.color,
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            );
+          })()}
           {/* Armament / Tactical Buff & Channel Status Indicators */}
           {(myShieldLocked ||
             (me.spawnProtectionMs ?? 0) > 0 ||
@@ -1767,45 +1819,50 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
       {/* DESKTOP PIXEL-ART ICON HOTBAR (Visible when touch gamepad is not active) */}
       {me && !(isTouchDevice || forceTouchGamepad) && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 hidden sm:flex flex-col items-center gap-1.5">
-          {me.statuses && me.statuses.length > 0 && (
-            <div className="flex gap-1.5 items-center justify-center">
-              {me.statuses.map((s) => {
-                const meta = getStatusEffectMeta(s.type);
-                const remainSec = (s.durationMs / 1000).toFixed(1);
-                const pct = Math.max(0, Math.min(100, (s.durationMs / s.maxDurationMs) * 100));
-                return (
-                  <div
-                    key={s.id}
-                    title={`${meta.name} (${remainSec}s): ${meta.summary}`}
-                    className={`px-1.5 py-0.5 border flex items-center gap-1.5 ${meta.iconSlotId}`}
-                    style={{
-                      borderColor: `${meta.color}88`,
-                      backgroundColor: `${meta.color}22`,
-                    }}
-                  >
-                    <span
-                      className="text-[9px] font-bold font-mono leading-none"
-                      style={{ color: meta.color }}
+          {(() => {
+            const activeHotbarStatuses = collectPlayerActiveStatuses(me);
+            if (activeHotbarStatuses.length === 0) return null;
+            return (
+              <div className="flex gap-1.5 items-center justify-center flex-wrap max-w-[440px]">
+                {activeHotbarStatuses.map((s) => {
+                  const meta = s.meta || getStatusEffectMeta(s.id);
+                  const remainSec = (s.durationMs / 1000).toFixed(1);
+                  const pct = Math.max(0, Math.min(100, (s.durationMs / s.maxDurationMs) * 100));
+                  return (
+                    <div
+                      key={s.id}
+                      title={`${meta.name} (${remainSec}s): ${meta.summary}`}
+                      className={`px-1.5 py-0.5 border flex items-center gap-1.5 ${meta.iconSlotId}`}
+                      style={{
+                        borderColor: `${meta.color}88`,
+                        backgroundColor: `${meta.color}22`,
+                      }}
                     >
-                      {meta.badge}
-                    </span>
-                    <span className="text-[9px] font-mono text-white/90 leading-none">
-                      {remainSec}s
-                    </span>
-                    <div className="w-5 h-1 bg-[#08070D] overflow-hidden">
-                      <div
-                        className="h-full"
-                        style={{
-                          width: `${pct}%`,
-                          backgroundColor: meta.color,
-                        }}
-                      />
+                      <StatusPixelIcon statusId={s.id} size={16} />
+                      <span
+                        className="text-[9px] font-bold font-mono leading-none"
+                        style={{ color: meta.color }}
+                      >
+                        {meta.badge}
+                      </span>
+                      <span className="text-[9px] font-mono text-white/90 leading-none">
+                        {remainSec}s
+                      </span>
+                      <div className="w-5 h-1 bg-[#08070D] overflow-hidden">
+                        <div
+                          className="h-full"
+                          style={{
+                            width: `${pct}%`,
+                            backgroundColor: meta.color,
+                          }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            );
+          })()}
 
           <div className="pixel-banner-plaque flex items-center justify-center gap-2 px-3 py-2">
             <PixelCornerRivets />
@@ -2190,15 +2247,25 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                     }}
                     className="stone-choice-card h-full p-4 gap-3 hover:border-[#F4D378]"
                   >
-                    <div className="space-y-1.5 w-full min-w-0">
-                      <div className="text-[10px] font-mono uppercase tracking-wider text-[#BDBBC9]">
-                        {relic.category}
-                      </div>
-                      <div
-                        style={{ color: relic.accent }}
-                        className="font-display text-base font-semibold leading-snug break-words"
-                      >
-                        {relic.name}
+                    <div className="space-y-2 w-full min-w-0">
+                      <div className="flex items-center gap-3 w-full min-w-0">
+                        <RelicPixelFrame
+                          relicId={relic.id}
+                          accent={relic.accent}
+                          size={34}
+                          boxSize={46}
+                        />
+                        <div className="min-w-0 flex-1 text-left">
+                          <div className="text-[10px] font-mono uppercase tracking-wider text-[#BDBBC9]">
+                            {relic.category}
+                          </div>
+                          <div
+                            style={{ color: relic.accent }}
+                            className="font-display text-base font-semibold leading-snug break-words"
+                          >
+                            {relic.name}
+                          </div>
+                        </div>
                       </div>
                       <p className="text-xs font-sans normal-case tracking-normal font-normal text-[#E8E6F2] leading-relaxed break-words">
                         {relic.summary}
@@ -2395,7 +2462,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => handlePickOption(opt.id)}
-                className="stone-button stone-button-gold text-[10px] sm:text-[11px] font-mono py-1 px-2.5 min-h-0"
+                className="stone-button stone-button-gold font-dialogue text-[10px] sm:text-[11px] py-1 px-2.5 min-h-0"
               >
                 [{idx + 1}] {opt.label}
               </button>
@@ -2406,7 +2473,7 @@ export const DungeonRunView: React.FC<DungeonRunViewProps> = ({
                 sfx.playUiClick();
                 onSendAdminCommand?.({ type: 'player:dialogue_close' });
               }}
-              className="stone-button stone-button-dark text-[10px] sm:text-[11px] font-mono py-1 px-2 min-h-0"
+              className="stone-button stone-button-dark font-dialogue text-[10px] sm:text-[11px] py-1 px-2 min-h-0"
               title="Close [Esc]"
             >
               [Esc] Close

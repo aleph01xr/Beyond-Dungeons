@@ -713,7 +713,7 @@ export function drawFallenAndGhostPlayer(
   ctx.closePath();
   ctx.fill();
 
-  // Monospace Player Name
+  // Player Name
   ctx.font = '600 11px "JetBrains Mono", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
